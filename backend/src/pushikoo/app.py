@@ -1,4 +1,5 @@
 from importlib.resources import as_file, files
+from pathlib import Path
 import sys
 from typing import Optional
 
@@ -35,6 +36,16 @@ def main() -> None:
             sys.stdout,
             level="INFO",
         )
+
+    if settings.ENVIRONMENT == "local" and not Path("pyproject.toml").exists():
+        logger.warning(
+            "\n================================== ⚠️ LOCAL MODE ⚠️ ==================================\n"
+            "Application is running in LOCAL mode. This mode disables production-level security "
+            "checks and should NEVER be used in a production environment. If this instance is"
+            " intended for production, please set environment $ENVIRONMENT=PRODUCTION."
+            "\n=======================================================================================\n"
+        )
+
     logger.add(
         "data/log/app.log",
         rotation="100 MB",
