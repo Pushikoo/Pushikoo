@@ -1,18 +1,13 @@
-import dataclasses
 import hashlib
 import logging
 import mimetypes
-import os
 import re
 import uuid
 from pathlib import Path
-from typing import Any
 from urllib.parse import urlparse
 
 import diskcache
-import git
 import requests
-from diskcache import Cache
 from PIL import Image
 
 from pushikoo.util.setting import CACHE_DIR as BASE_CACHE_DIR
@@ -114,81 +109,6 @@ def is_valid_url(url):
 
 def byte_to_MB(byte):
     return byte / (1024**2)
-
-
-def get_git_version(repo_path) -> str:
-    try:
-        repo = git.Repo(repo_path)
-        current_commit = repo.head.commit
-        tags = [tag.name for tag in repo.tags if tag.commit == current_commit]
-        if tags:
-            return tags[0]
-        return current_commit.hexsha[:7]
-    except Exception:
-        return ""
-
-
-def get_current_commit(repo_path: Path) -> str:
-    try:
-        repo = git.Repo(str(repo_path))
-        return repo.head.commit.hexsha
-    except Exception:
-        return ""
-
-
-def dataclass_to_jsonschema(cls: type) -> dict[str, Any]:
-    if not dataclasses.is_dataclass(cls):
-        raise ValueError("Provided class is not a dataclass")
-
-    schema = {"type": "object", "properties": {}, "required": []}
-
-    for field in dataclasses.fields(cls):
-        field_schema = {"type": get_json_type(field.type)}
-        schema["properties"][field.name] = field_schema
-        if field.default is None and field.default_factory is dataclasses.MISSING:
-            schema["required"].append(field.name)
-
-    return schema
-
-
-def get_json_type(field_type: Any) -> str:
-    if field_type in {str, int, float, bool}:
-        return field_type.__name__
-    elif field_type == list:
-        return "array"
-    elif field_type == dict:
-        return "object"
-    elif dataclasses.is_dataclass(field_type):
-        return dataclass_to_jsonschema(field_type)
-    return "string"
-
-
-def get_nested_value(d: dict, path):
-    keys = path.split(".")
-    for key in keys:
-        d = d[key]
-    return d
-
-
-def remove_nested_key(d: dict, path):
-    keys = path.split(".")
-    for i, key in enumerate(keys):
-        if i == len(keys) - 1:
-            try:
-                del d[key]
-            except Exception:
-                pass
-        else:
-            d = d.setdefault(key, {})
-
-
-def set_nested_value(d: dict, path, value):
-    keys = path.split(".")
-    for i, key in enumerate(keys):
-        if i == len(keys) - 1:
-            d[key] = value
-        else:
-            d = d.setdefault(key, {})
 
 
 def is_local_or_url(path_str: str) -> str:
