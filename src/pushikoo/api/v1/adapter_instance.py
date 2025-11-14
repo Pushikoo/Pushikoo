@@ -28,6 +28,22 @@ def create_adapter_instance(adapter_name: str, identifier: str) -> AdapterInstan
         )
 
 
+@router.get("/{adapter_name}/{identifier}/config")
+def get_adapter_instance_config(adapter_name: str, identifier: str) -> dict:
+    try:
+        config = AdapterInstanceService.get_config(adapter_name, identifier)
+        return config.model_dump()
+    except KeyError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Adapter not found"
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal Server Error",
+        )
+
+
 @router.get("")
 def list_adapter_instances(
     adapter_name: str | None = None,

@@ -9,6 +9,7 @@ from pushikoo_interface import (
 )
 from pushikoo_interface import Adapter as InterfaceAdapter
 from pushikoo_interface import AdapterMeta, get_adapter_config_types
+from pydantic import BaseModel
 from sqlmodel import select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
@@ -86,6 +87,25 @@ class AdapterService:
         logger.debug(f"Created adapter instance: {name}.{identifier}")
         return instance
 
+    @staticmethod
+    def get_config(name: str) -> dict:
+        obj = AdapterService.get_clsobj_by_name(name)
+        adapter_config_type, _ = get_adapter_config_types(obj)
+
+        return ConfigService(name, adapter_config_type).get().model_dump()
+
+    @staticmethod
+    def get_config_jsonschema(name: str) -> dict:
+        obj = AdapterService.get_clsobj_by_name(name)
+        adapter_config_type, adapter_config_inst_type = get_adapter_config_types(obj)
+        return adapter_config_type.model_json_schema()
+
+    @staticmethod
+    def get_instance_config_jsonschema(name: str) -> dict:
+        obj = AdapterService.get_clsobj_by_name(name)
+        adapter_config_type, adapter_config_inst_type = get_adapter_config_types(obj)
+        return adapter_config_inst_type.model_json_schema()
+
 
 class AdapterInstanceService:
     instance_objects: list[InterfaceAdapter] = []
@@ -156,10 +176,10 @@ class AdapterInstanceService:
                     & (AdapterInstanceDB.identifier == identifier)
                 )
             ).first()
-            
+
             if not instance_record:
                 raise ValueError("Not found")
-            
+
             session.delete(instance_record)
             session.commit()
 
@@ -169,6 +189,12 @@ class AdapterInstanceService:
             if i.adapter_name == adapter_name and i.identifier == identifier
         ]
         logger.info(f"Deleted adapter instance: {adapter_name}.{identifier}")
+
+    @staticmethod
+    def get_config(name, identifier):
+        obj = AdapterService.get_clsobj_by_name(name)
+        _, adapter_inst_config_type = get_adapter_config_types(obj)
+        return ConfigService(f"{name}.{identifier}", adapter_inst_config_type).get()
 
 
 class PairService:
@@ -284,17 +310,17 @@ class PairService:
                     & (AdapterInstanceDB.identifier == pusher_identifier)
                 )
             ).one()
-            
+
             pair_record = session.exec(
                 select(AdapterInstancePairDB).where(
                     (AdapterInstancePairDB.getter_instance_id == getter_db.id)
                     & (AdapterInstancePairDB.pusher_instance_id == pusher_db.id)
                 )
             ).first()
-            
+
             if not pair_record:
                 raise ValueError("Not found")
-            
+
             session.delete(pair_record)
             session.commit()
         logger.info(
