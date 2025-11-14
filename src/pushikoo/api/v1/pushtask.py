@@ -27,28 +27,15 @@ def list_push_tasks(
     limit: int | None = None,
     offset: int | None = None,
 ) -> list[PushTask]:
-    filter_obj = None
-    if any(
-        param is not None
-        for param in [
-            pusher_adapter_name,
-            pusher_identifier,
-            message_identifier,
-            getter_name,
-            status,
-            limit,
-            offset,
-        ]
-    ):
-        filter_obj = PushTaskListFilter(
-            pusher_adapter_name=pusher_adapter_name,
-            pusher_identifier=pusher_identifier,
-            message_identifier=message_identifier,
-            getter_name=getter_name,
-            status=status,
-            limit=limit,
-            offset=offset,
-        )
+    filter_obj = PushTaskListFilter(
+        pusher_adapter_name=pusher_adapter_name,
+        pusher_identifier=pusher_identifier,
+        message_identifier=message_identifier,
+        getter_name=getter_name,
+        status=status,
+        limit=limit,
+        offset=offset,
+    )
     return PushTaskService.list(filter_obj)
 
 

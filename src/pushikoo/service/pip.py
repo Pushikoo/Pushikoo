@@ -93,10 +93,17 @@ class PIPService:
             return url
 
     @staticmethod
-    def list_extra_index_urls() -> list[str]:
+    def list_extra_index_urls(
+        *, limit: int | None = None, offset: int | None = None
+    ) -> list[str]:
         """List all extra index URLs."""
         with get_session() as session:
-            rows = session.exec(select(PipExtraIndexUrlDB)).all()
+            q = select(PipExtraIndexUrlDB).order_by(PipExtraIndexUrlDB.url)
+            if offset is not None:
+                q = q.offset(offset)
+            if limit is not None:
+                q = q.limit(limit)
+            rows = session.exec(q).all()
             return [row.url for row in rows]
 
     @staticmethod

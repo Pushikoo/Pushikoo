@@ -82,8 +82,11 @@ def uninstall(
 
 
 @router.get("/extra-index-urls")
-def list_extra_index_urls() -> list[str]:
-    return PIPService.list_extra_index_urls()
+def list_extra_index_urls(
+    limit: int | None = None,
+    offset: int | None = None,
+) -> list[str]:
+    return PIPService.list_extra_index_urls(limit=limit, offset=offset)
 
 
 @router.get("/extra-index-urls/{url:path}")

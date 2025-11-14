@@ -17,14 +17,16 @@ def list_crons(
     getter_name: str | None = None,
     getter_identifier: str | None = None,
     cron: str | None = None,
+    limit: int | None = None,
+    offset: int | None = None,
 ) -> list[Cron]:
-    filter_obj = None
-    if getter_name is not None or getter_identifier is not None or cron is not None:
-        filter_obj = CronListFilter(
-            getter_name=getter_name,
-            getter_identifier=getter_identifier,
-            cron=cron,
-        )
+    filter_obj = CronListFilter(
+        getter_name=getter_name,
+        getter_identifier=getter_identifier,
+        cron=cron,
+        limit=limit,
+        offset=offset,
+    )
     return CronService.list(filter_obj)
 
 

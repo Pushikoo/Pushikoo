@@ -11,6 +11,8 @@ class CronListFilter(BaseModel):
     getter_name: str | None = None
     getter_identifier: str | None = None
     cron: str | None = None
+    limit: int | None = None
+    offset: int | None = None
 
 
 class CronUpdate(BaseModel):

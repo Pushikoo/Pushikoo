@@ -88,11 +88,19 @@ class WarningService:
             )
 
     @staticmethod
-    def list_recipients() -> list[AdapterInstance]:
+    def list_recipients(
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> list[AdapterInstance]:
         with get_session() as session:
-            recipients = session.exec(
-                select(WarningRecipientDB).join(AdapterInstanceDB)
-            ).all()
+            q = select(WarningRecipientDB).join(AdapterInstanceDB).order_by(
+                WarningRecipientDB.created_at.desc()
+            )
+            if offset is not None:
+                q = q.offset(offset)
+            if limit is not None:
+                q = q.limit(limit)
+            recipients = session.exec(q).all()
             return [
                 AdapterInstance(
                     adapter_name=r.adapter_instance.adapter_name,

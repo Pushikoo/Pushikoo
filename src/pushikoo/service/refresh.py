@@ -383,6 +383,11 @@ class CronService:
                     q = q.where(GetterInstanceCronDB.instance_id == db_inst.id)
                 if filter.cron is not None:
                     q = q.where(GetterInstanceCronDB.cron == filter.cron)
+            q = q.order_by(GetterInstanceCronDB.id)
+            if filter and filter.offset is not None:
+                q = q.offset(filter.offset)
+            if filter and filter.limit is not None:
+                q = q.limit(filter.limit)
             rows = session.exec(q).all()
             result: list[Cron] = []
             for c in rows:

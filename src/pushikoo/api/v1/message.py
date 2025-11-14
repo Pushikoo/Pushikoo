@@ -4,6 +4,7 @@ from pushikoo.model.message import (
     Message,
     MessageCreate,
     MessageListFilter,
+    MessageOrder,
     MessageUpdate,
 )
 from pushikoo.service.message import MessageService
@@ -26,34 +27,18 @@ def list_messages(
     ts_to: float | None = None,
     limit: int | None = None,
     offset: int | None = None,
-    newest_first: bool = True,
+    order: MessageOrder = MessageOrder.TS_DESC,
 ) -> list[Message]:
-    filter_obj = None
-    if (
-        any(
-            param is not None
-            for param in [
-                message_identifier,
-                getter_name,
-                ts,
-                ts_from,
-                ts_to,
-                limit,
-                offset,
-            ]
-        )
-        or not newest_first
-    ):
-        filter_obj = MessageListFilter(
-            message_identifier=message_identifier,
-            getter_name=getter_name,
-            ts=ts,
-            ts_from=ts_from,
-            ts_to=ts_to,
-            limit=limit,
-            offset=offset,
-            newest_first=newest_first,
-        )
+    filter_obj = MessageListFilter(
+        message_identifier=message_identifier,
+        getter_name=getter_name,
+        ts=ts,
+        ts_from=ts_from,
+        ts_to=ts_to,
+        limit=limit,
+        offset=offset,
+        order=order,
+    )
     return MessageService.list(filter_obj)
 
 
@@ -75,7 +60,9 @@ def delete_message(message_identifier: str, getter_name: str) -> Response:
         MessageService.delete(message_identifier, getter_name)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Message not found"
+        )
 
 
 @router.patch(

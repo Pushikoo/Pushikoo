@@ -23,8 +23,11 @@ def add_recipient(payload: AdapterInstance) -> Response:
 
 
 @router.get("/recipient")
-def list_recipients() -> list[AdapterInstance]:
-    return WarningService.list_recipients()
+def list_recipients(
+    limit: int | None = None,
+    offset: int | None = None,
+) -> list[AdapterInstance]:
+    return WarningService.list_recipients(limit=limit, offset=offset)
 
 
 @router.delete(

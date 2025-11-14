@@ -9,6 +9,7 @@ from pushikoo.model.message import (
     Message,
     MessageCreate,
     MessageListFilter,
+    MessageOrder,
     MessageUpdate,
 )
 
@@ -56,9 +57,20 @@ class MessageService:
                     q = q.where(MessageDB.ts >= filter.ts_from)
                 if filter.ts_to is not None:
                     q = q.where(MessageDB.ts <= filter.ts_to)
-                q = q.order_by(
-                    MessageDB.ts.desc() if filter.newest_first else MessageDB.ts.asc()
-                )
+                if filter.order == MessageOrder.TS_ASC:
+                    q = q.order_by(MessageDB.ts.asc())
+                elif filter.order == MessageOrder.TS_DESC:
+                    q = q.order_by(MessageDB.ts.desc())
+                elif filter.order == MessageOrder.IDENTIFIER_ASC:
+                    q = q.order_by(MessageDB.message_identifier.asc())
+                elif filter.order == MessageOrder.IDENTIFIER_DESC:
+                    q = q.order_by(MessageDB.message_identifier.desc())
+                elif filter.order == MessageOrder.GETTER_NAME_ASC:
+                    q = q.order_by(MessageDB.getter_name.asc(), MessageDB.ts.desc())
+                elif filter.order == MessageOrder.GETTER_NAME_DESC:
+                    q = q.order_by(MessageDB.getter_name.desc(), MessageDB.ts.desc())
+                else:
+                    q = q.order_by(MessageDB.ts.desc())
                 if filter.offset is not None:
                     q = q.offset(filter.offset)
                 if filter.limit is not None:

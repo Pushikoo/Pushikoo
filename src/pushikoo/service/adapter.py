@@ -161,6 +161,11 @@ class AdapterInstanceService:
                     q = q.where(AdapterInstanceDB.adapter_name == filter.adapter_name)
                 if filter.identifier is not None:
                     q = q.where(AdapterInstanceDB.identifier == filter.identifier)
+            q = q.order_by(AdapterInstanceDB.adapter_name, AdapterInstanceDB.identifier)
+            if filter and filter.offset is not None:
+                q = q.offset(filter.offset)
+            if filter and filter.limit is not None:
+                q = q.limit(filter.limit)
             rows = session.exec(q).all()
             return [
                 AdapterInstance(adapter_name=i.adapter_name, identifier=i.identifier)

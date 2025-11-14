@@ -38,13 +38,15 @@ def get_adapter_instance_config(adapter_name: str, identifier: str) -> dict:
 def list_adapter_instances(
     adapter_name: str | None = None,
     identifier: str | None = None,
+    limit: int | None = None,
+    offset: int | None = None,
 ) -> list[AdapterInstance]:
-    filter_obj = None
-    if adapter_name is not None or identifier is not None:
-        filter_obj = AdapterInstanceListFilter(
-            adapter_name=adapter_name,
-            identifier=identifier,
-        )
+    filter_obj = AdapterInstanceListFilter(
+        adapter_name=adapter_name,
+        identifier=identifier,
+        limit=limit,
+        offset=offset,
+    )
     return AdapterInstanceService.list(filter_obj)
 
 
