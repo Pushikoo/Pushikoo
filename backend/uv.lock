@@ -1010,7 +1010,7 @@ requires-dist = [
     { name = "loguru" },
     { name = "pillow" },
     { name = "pre-commit", marker = "extra == 'dev'" },
-    { name = "pushikoo-interface", specifier = ">=0.0.5" },
+    { name = "pushikoo-interface", specifier = ">=0.0.10" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyinstaller", marker = "extra == 'build'" },
@@ -1027,14 +1027,14 @@ provides-extras = ["dev", "build"]
 
 [[package]]
 name = "pushikoo-interface"
-version = "0.0.5"
+version = "0.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/87/079b096d2bb275ca250d1891a13a9f35fab99005c9190f25b6da76e2ecdb/pushikoo_interface-0.0.5.tar.gz", hash = "sha256:b4572281313d65b5ce572f8450b16d76200bfc484257d226003c45eb48fdd741", size = 4381, upload-time = "2025-11-02T14:15:04.098Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/a5/d2430f7af13a8c5b43083acb9813ed432faa2266277678b5b8578d10909d/pushikoo_interface-0.0.11.tar.gz", hash = "sha256:ff78243614223be690573a37ab8b834899804ffef59d5d716d48997145e1303c", size = 8662, upload-time = "2025-11-14T20:24:25.033Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e6/7f/166bbd5ebb0971f0803fc920c4ee856463ce9b71bec80bba6ebddf5bca0a/pushikoo_interface-0.0.5-py3-none-any.whl", hash = "sha256:bfad185746b68640fe2d0e9b0b88128f572e856f02e6d672d5101d0b5f186200", size = 5158, upload-time = "2025-11-02T14:15:03.066Z" },
+    { url = "https://files.pythonhosted.org/packages/de/60/1a071efb9b1442156a99e682fe0d28e78643221ab0c9d6a8a6239127493b/pushikoo_interface-0.0.11-py3-none-any.whl", hash = "sha256:6b65ca92a7cc21108d7b531cf717f342df9df1cc5088cc9ba9e159d773c0711e", size = 6192, upload-time = "2025-11-14T20:24:23.717Z" },
 ]
 
 [[package]]

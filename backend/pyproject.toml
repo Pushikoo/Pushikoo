@@ -31,7 +31,7 @@ dependencies = [
     "APScheduler",
     "SQLAlchemy",
     "starlette",
-    "pushikoo-interface>=0.0.5",
+    "pushikoo-interface>=0.0.10",
     "python-multipart>=0.0.20",
 ]
 
@@ -61,6 +61,7 @@ pythonpath = ["src"]
 testpaths = ["test"]
 
 [tool.setuptools_scm]
+root = ".."
 version_scheme = "post-release"
 local_scheme = "node-and-date"
 
