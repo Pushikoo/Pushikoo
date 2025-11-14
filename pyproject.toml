@@ -22,7 +22,6 @@ dependencies = [
     "requests",
     "uvicorn",
     "diskcache",
-    "pushikoo_interface",
     "alembic",
     "loguru",
     "authlib",
@@ -32,6 +31,8 @@ dependencies = [
     "APScheduler",
     "SQLAlchemy",
     "starlette",
+    "pushikoo-interface>=0.0.5",
+    "python-multipart>=0.0.20",
 ]
 
 [project.optional-dependencies]

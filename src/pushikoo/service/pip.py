@@ -1,3 +1,4 @@
+import ensurepip
 import logging
 import subprocess
 import sys
@@ -9,12 +10,20 @@ from typing import Iterable
 from loguru import logger
 from sqlmodel import select
 
-from pushikoo.db import PipExtraIndexUrl as PipExtraIndexUrlDB, get_session
+from pushikoo.db import PipExtraIndexUrl as PipExtraIndexUrlDB
+from pushikoo.db import get_session
 from pushikoo.util.setting import DATA_DIR
 
 
 class PIPService:
     """Service for managing adapter packages using pip."""
+
+    @staticmethod
+    def _ensure_pip():
+        try:
+            subprocess.check_call([sys.executable, "-m", "pip", "--version"])
+        except:
+            ensurepip.bootstrap()
 
     @staticmethod
     def _purge_modules_by_distribution(dist_name: str) -> None:
@@ -119,6 +128,7 @@ class PIPService:
             upgrade: Upgrade package if already installed
             extra_args: Additional arguments to pass to pip
         """
+        PIPService._ensure_pip()
         target = (
             str(spec.expanduser().resolve()) if isinstance(spec, Path) else spec.strip()
         )
@@ -157,6 +167,7 @@ class PIPService:
             package_name: Name of the package to uninstall
             remove_loaded_modules: Whether to remove loaded modules from memory
         """
+        PIPService._ensure_pip()
         logger.info(f"Uninstalling package: {package_name}")
 
         cmd = [sys.executable, "-m", "pip", "uninstall", "-y", package_name]
