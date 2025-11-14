@@ -21,8 +21,10 @@ class PIPService:
     @staticmethod
     def _ensure_pip():
         try:
-            subprocess.check_call([sys.executable, "-m", "pip", "--version"])
-        except:
+            import pip
+
+            return
+        except ModuleNotFoundError:
             ensurepip.bootstrap()
 
     @staticmethod

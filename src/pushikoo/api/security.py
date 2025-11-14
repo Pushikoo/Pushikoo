@@ -25,8 +25,8 @@ def _as_key_list(value: Optional[object]) -> list[str]:
 async def verify_token(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ) -> str:
-    # if settings.ENVIRONMENT == "local":
-    #    return "local"
+    if settings.ENVIRONMENT == "local":
+        return "whatever"
     if (
         credentials is None
         or not credentials.scheme
