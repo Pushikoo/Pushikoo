@@ -20,22 +20,11 @@ def add_recipient(payload: AdapterInstance) -> Response:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Recipient already exists"
         )
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
 
 
 @router.get("/recipient")
 def list_recipients() -> list[AdapterInstance]:
-    try:
-        return WarningService.list_recipients()
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
+    return WarningService.list_recipients()
 
 
 @router.delete(
@@ -51,9 +40,4 @@ def delete_recipient(adapter_name: str, identifier: str) -> Response:
     except (KeyError, LookupError):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Recipient not found"
-        )
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
         )

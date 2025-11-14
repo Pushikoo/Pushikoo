@@ -83,29 +83,15 @@ def uninstall(
 
 @router.get("/extra-index-urls")
 def list_extra_index_urls() -> list[str]:
-    try:
-        return PIPService.list_extra_index_urls()
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
+    return PIPService.list_extra_index_urls()
 
 
 @router.get("/extra-index-urls/{url:path}")
 def get_extra_index_url(url: str) -> str:
-    try:
-        urls = PIPService.list_extra_index_urls()
-        if url in urls:
-            return url
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
+    urls = PIPService.list_extra_index_urls()
+    if url in urls:
+        return url
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 
 @router.post("/extra-index-urls/{url:path}", status_code=status.HTTP_201_CREATED)
@@ -118,11 +104,5 @@ def add_extra_index_url(url: str) -> str:
 
 @router.delete("/extra-index-urls/{url:path}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_extra_index_url(url: str) -> Response:
-    try:
-        PIPService.delete_extra_index_url(url)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
+    PIPService.delete_extra_index_url(url)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

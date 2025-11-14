@@ -14,13 +14,7 @@ router = APIRouter(prefix="/pushtask", tags=["pushtask"])
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_push_task(payload: PushTaskCreate) -> PushTask:
-    try:
-        return PushTaskService.create(payload)
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
+    return PushTaskService.create(payload)
 
 
 @router.get("")
@@ -33,35 +27,29 @@ def list_push_tasks(
     limit: int | None = None,
     offset: int | None = None,
 ) -> list[PushTask]:
-    try:
-        filter_obj = None
-        if any(
-            param is not None
-            for param in [
-                pusher_adapter_name,
-                pusher_identifier,
-                message_identifier,
-                getter_name,
-                status,
-                limit,
-                offset,
-            ]
-        ):
-            filter_obj = PushTaskListFilter(
-                pusher_adapter_name=pusher_adapter_name,
-                pusher_identifier=pusher_identifier,
-                message_identifier=message_identifier,
-                getter_name=getter_name,
-                status=status,
-                limit=limit,
-                offset=offset,
-            )
-        return PushTaskService.list(filter_obj)
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
+    filter_obj = None
+    if any(
+        param is not None
+        for param in [
+            pusher_adapter_name,
+            pusher_identifier,
+            message_identifier,
+            getter_name,
+            status,
+            limit,
+            offset,
+        ]
+    ):
+        filter_obj = PushTaskListFilter(
+            pusher_adapter_name=pusher_adapter_name,
+            pusher_identifier=pusher_identifier,
+            message_identifier=message_identifier,
+            getter_name=getter_name,
+            status=status,
+            limit=limit,
+            offset=offset,
         )
+    return PushTaskService.list(filter_obj)
 
 
 @router.get(
@@ -106,8 +94,3 @@ def delete_push_task(
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Push task not found")
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )

@@ -14,13 +14,7 @@ router = APIRouter(prefix="/message", tags=["message"])
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_message(payload: MessageCreate) -> Message:
-    try:
-        return MessageService.create(payload)
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
+    return MessageService.create(payload)
 
 
 @router.get("")
@@ -34,39 +28,33 @@ def list_messages(
     offset: int | None = None,
     newest_first: bool = True,
 ) -> list[Message]:
-    try:
-        filter_obj = None
-        if (
-            any(
-                param is not None
-                for param in [
-                    message_identifier,
-                    getter_name,
-                    ts,
-                    ts_from,
-                    ts_to,
-                    limit,
-                    offset,
-                ]
-            )
-            or not newest_first
-        ):
-            filter_obj = MessageListFilter(
-                message_identifier=message_identifier,
-                getter_name=getter_name,
-                ts=ts,
-                ts_from=ts_from,
-                ts_to=ts_to,
-                limit=limit,
-                offset=offset,
-                newest_first=newest_first,
-            )
-        return MessageService.list(filter_obj)
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
+    filter_obj = None
+    if (
+        any(
+            param is not None
+            for param in [
+                message_identifier,
+                getter_name,
+                ts,
+                ts_from,
+                ts_to,
+                limit,
+                offset,
+            ]
         )
+        or not newest_first
+    ):
+        filter_obj = MessageListFilter(
+            message_identifier=message_identifier,
+            getter_name=getter_name,
+            ts=ts,
+            ts_from=ts_from,
+            ts_to=ts_to,
+            limit=limit,
+            offset=offset,
+            newest_first=newest_first,
+        )
+    return MessageService.list(filter_obj)
 
 
 @router.get("/{getter_name}/{message_identifier}")
@@ -88,11 +76,6 @@ def delete_message(message_identifier: str, getter_name: str) -> Response:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
 
 
 @router.patch(
@@ -101,11 +84,5 @@ def delete_message(message_identifier: str, getter_name: str) -> Response:
 def update_message(
     message_identifier: str, getter_name: str, payload: MessageUpdate
 ) -> Response:
-    try:
-        MessageService.update(message_identifier, getter_name, payload)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal Server Error",
-        )
+    MessageService.update(message_identifier, getter_name, payload)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
