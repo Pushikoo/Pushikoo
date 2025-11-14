@@ -1,0 +1,182 @@
+import logging
+import subprocess
+import sys
+from importlib import metadata
+from importlib.metadata import EntryPoint, entry_points
+from pathlib import Path
+from typing import Iterable
+
+from loguru import logger
+from sqlmodel import select
+
+from pushikoo.db import PipExtraIndexUrl as PipExtraIndexUrlDB, get_session
+from pushikoo.util.setting import DATA_DIR
+
+
+class PIPService:
+    """Service for managing adapter packages using pip."""
+
+    @staticmethod
+    def _purge_modules_by_distribution(dist_name: str) -> None:
+        """Purge all modules belonging to a given installed distribution, using importlib.metadata."""
+        try:
+            dist = metadata.distribution(dist_name)
+        except metadata.PackageNotFoundError:
+            logger.warning(f"Distribution '{dist_name}' not found; nothing to purge.")
+            return
+
+        # Gets all top-level packages (directory names) corresponding to this distribution package
+        top_levels = set()
+        try:
+            top_level_text = dist.read_text("top_level.txt")
+            if top_level_text:
+                for line in top_level_text.splitlines():
+                    name = line.strip()
+                    if name:
+                        top_levels.add(name)
+        except FileNotFoundError:
+            # Some packages do not have top_level.txt, so the next best choice is to use the package name to infer
+            top_levels.add(dist.metadata["Name"].replace("-", "_"))
+
+        logger.debug(f"Purging modules for dist '{dist_name}': {sorted(top_levels)}")
+
+        removed_any = False
+        for mod in list(sys.modules):
+            if any(mod == top or mod.startswith(top + ".") for top in top_levels):
+                del sys.modules[mod]
+                removed_any = True
+                logger.debug(f"Unloaded module: {mod}")
+
+        if removed_any:
+            logger.info(f"Purged modules from distribution '{dist_name}'.")
+        else:
+            logger.info(f"No loaded modules found for distribution '{dist_name}'.")
+
+    @staticmethod
+    def _get_extra_index_args() -> list[str]:
+        """Get extra index URL arguments for pip commands."""
+        extra_urls = PIPService.list_extra_index_urls()
+        if not extra_urls:
+            return []
+
+        args = []
+        for url in extra_urls:
+            args.extend(["--extra-index-url", url])
+        return args
+
+    @staticmethod
+    def add_extra_index_url(url: str) -> str:
+        """Add a new extra index URL."""
+        with get_session() as session:
+            # Check if URL already exists
+            existing = session.exec(
+                select(PipExtraIndexUrlDB).where(PipExtraIndexUrlDB.url == url)
+            ).first()
+            if existing:
+                raise ValueError(f"Extra index URL '{url}' already exists")
+
+            db_obj = PipExtraIndexUrlDB(url=url)
+            session.add(db_obj)
+            session.commit()
+            logger.info(f"Added extra index URL: {url}")
+            return url
+
+    @staticmethod
+    def list_extra_index_urls() -> list[str]:
+        """List all extra index URLs."""
+        with get_session() as session:
+            rows = session.exec(select(PipExtraIndexUrlDB)).all()
+            return [row.url for row in rows]
+
+    @staticmethod
+    def delete_extra_index_url(url: str) -> bool:
+        """Delete an extra index URL by URL string."""
+        with get_session() as session:
+            db_obj = session.exec(
+                select(PipExtraIndexUrlDB).where(PipExtraIndexUrlDB.url == url)
+            ).first()
+            if db_obj:
+                session.delete(db_obj)
+                session.commit()
+                logger.info(f"Deleted extra index URL: {url}")
+                return True
+            return False
+
+    @staticmethod
+    def install(
+        spec: str | Path,
+        *,
+        force: bool = False,
+        upgrade: bool = False,
+        extra_args: Iterable[str] | None = None,
+    ) -> None:
+        """
+        Install a package using pip.
+
+        Args:
+            spec: Package specification or path to install
+            force: Force reinstall even if already installed
+            upgrade: Upgrade package if already installed
+            extra_args: Additional arguments to pass to pip
+        """
+        target = (
+            str(spec.expanduser().resolve()) if isinstance(spec, Path) else spec.strip()
+        )
+        cmd = [sys.executable, "-m", "pip", "install", target]
+        if force:
+            cmd.append("--force-reinstall")
+        if upgrade:
+            cmd.append("--upgrade")
+        # Add extra index URLs
+        cmd.extend(PIPService._get_extra_index_args())
+
+        if extra_args:
+            cmd.extend(list(extra_args))
+
+        logger.info(f"Installing package: {target}")
+        logger.debug(f"Executing command: {' '.join(cmd)}")
+
+        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        logger.debug(f"pip stdout:\n{result.stdout.strip()}")
+        if result.stderr.strip():
+            logger.warning(f"pip stderr:\n{result.stderr.strip()}")
+
+        if result.returncode != 0:
+            logger.error(f"Installation failed for {target} (code={result.returncode})")
+            raise RuntimeError(f"Install failed: {result.stderr.strip()}")
+
+        logger.info(f"Successfully installed package: {target}")
+
+    @staticmethod
+    def uninstall(package_name: str, *, remove_loaded_modules: bool = True) -> None:
+        """
+        Uninstall a package using pip.
+
+        Args:
+            package_name: Name of the package to uninstall
+            remove_loaded_modules: Whether to remove loaded modules from memory
+        """
+        logger.info(f"Uninstalling package: {package_name}")
+
+        cmd = [sys.executable, "-m", "pip", "uninstall", "-y", package_name]
+        logger.debug(f"Executing command: {' '.join(cmd)}")
+
+        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        logger.debug(f"pip stdout:\n{result.stdout.strip()}")
+        if result.stderr.strip():
+            logger.warning(f"pip stderr:\n{result.stderr.strip()}")
+
+        if result.returncode != 0:
+            logger.error(
+                f"Uninstallation failed for {package_name} (code={result.returncode})"
+            )
+            raise RuntimeError(f"Uninstall failed: {result.stderr.strip()}")
+
+        logger.info(f"Package uninstalled successfully: {package_name}")
+
+        if remove_loaded_modules:
+            logger.debug(f"Purging loaded modules for distribution: {package_name}")
+            PIPService._purge_modules_by_distribution(package_name)
+            logger.info(f"Modules purged for distribution: {package_name}")

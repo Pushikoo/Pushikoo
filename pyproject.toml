@@ -1,10 +1,10 @@
 [build-system]
 build-backend = "setuptools.build_meta"
-requires = ["setuptools", "wheel"]
+requires = ["setuptools", "wheel", "setuptools-scm"]
 
 [project]
 name = "pushikoo"
-version = "0.0.1"
+dynamic = ['version']
 description = "A message synchronization framework."
 readme = "README.md"
 authors = [{ name = "Pushikoo" }]
@@ -14,9 +14,11 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = [
+    "pydantic_settings",
     "colorlog",
+    "croniter",
     "fastapi",
-    "peewee",
+    "sqlmodel",
     "Pillow",
     "pydantic",
     "pyyaml",
@@ -24,6 +26,12 @@ dependencies = [
     "uvicorn",
     "diskcache",
     "pushikoo_interface",
+    "alembic",
+    "loguru",
+    "authlib",
+    "python-jose[cryptography]",
+    "httpx",
+    "itsdangerous",
 ]
 
 [project.optional-dependencies]
@@ -50,6 +58,14 @@ no-emit-index-url = true
 addopts = "--rootdir=."
 pythonpath = ["src"]
 testpaths = ["test"]
+
+[tool.setuptools_scm]
+version_scheme = "post-release"
+local_scheme = "node-and-date"
+
+
+[project.scripts]
+pushikoo = "pushikoo.main:main"
 
 [tool.setuptools.package-dir]
 "" = "src"
