@@ -201,11 +201,10 @@ class AdapterInstanceService:
             session.delete(instance_record)
             session.commit()
 
-        [
-            AdapterInstanceService.instance_objects.remove(i)
-            for i in AdapterInstanceService.instance_objects.copy()
-            if i.adapter_name == adapter_name and i.identifier == identifier
-        ]
+        for i in AdapterInstanceService.instance_objects.copy():
+            if i.adapter_name == adapter_name and i.identifier == identifier:
+                AdapterInstanceService.instance_objects.remove(i)
+
         logger.info(f"Deleted adapter instance: {adapter_name}.{identifier}")
 
     @staticmethod
