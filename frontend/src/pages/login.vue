@@ -1,7 +1,7 @@
 <template>
   <v-container class="fill-height d-flex align-center justify-center px-4" fluid>
     <v-row class="w-100" justify="center">
-      <v-col cols="12" sm="8" md="5" lg="4">
+      <v-col cols="12" sm="8" md="5" lg="4" xl="3">
         <v-card elevation="2" rounded="lg">
           <v-card-text class="pt-6 pa-9">
             <div class="text-h5 font-weight-medium mb-1">
@@ -32,7 +32,8 @@
               <span class="text-caption text-medium-emphasis px-3">or</span>
             </v-divider>
 
-            <v-btn block variant="outlined" color="primary" size="large" @click="handleSsoLogin" prepend-icon="mdi-account-arrow-right">
+            <v-btn block variant="outlined" color="primary" size="large" @click="handleSsoLogin"
+              prepend-icon="mdi-account-arrow-right">
               Sign in with SSO
             </v-btn>
 
