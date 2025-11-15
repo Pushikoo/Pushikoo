@@ -39,15 +39,35 @@ class Settings(BaseSettings):
     API_PORT: int = 11589
 
     SECRET_TOKENS: list[str] = Field(default_factory=list)
-    # 60 minutes * 24 hours * 8 days = 8 days
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
 
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
-    BASE_HOST: str = "http://0.0.0.0:11589"
 
-    CORS_ORIGINS: Annotated[list[AnyUrl] | str, BeforeValidator(_parse_cors)] = Field(
-        default_factory=list, alias="BACKEND_CORS_ORIGINS"
+    # ------------------------------------------------------------------
+    # Raw host values loaded from environment variables
+    # These represent the *direct* values from .env (or default values),
+    # and should never be used directly by business logic.
+    # Instead, the public computed fields (BACKEND_BASE_HOST / FRONTEND_BASE_HOST)
+    # determine the effective host based on ENVIRONMENT.
+    # Pattern:
+    #     - In local/staging → use these raw env values
+    #     - In production → ignore these and derive from _BASE_HOST automatically
+
+    raw_backend_host: str = Field(
+        default="http://127.0.0.1:11589", alias="BACKEND_BASE_HOST"
     )
+    raw_frontend_host: str = Field(
+        default="http://127.0.0.1:3000", alias="FRONTEND_BASE_HOST"
+    )
+    raw_base_host: str = Field(default="https://your.website.com", alias="BASE_HOST")
+
+    raw_cors_origins: Annotated[list[AnyUrl] | str, BeforeValidator(_parse_cors)] = (
+        Field(
+            default_factory=list,
+            alias="CORS_ORIGINS",
+        )
+    )
+    # ------------------------------------------------------------------
 
     # OIDC / SSO configuration
     SSO_CLIENT_ID: str | None = None
@@ -59,14 +79,24 @@ class Settings(BaseSettings):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def all_cors_origins(self) -> list[str]:
-        return [str(origin).rstrip("/") for origin in self.CORS_ORIGINS]
+    def BACKEND_BASE_HOST(self) -> str:
+        if self.ENVIRONMENT == "production":
+            return self.raw_base_host
+        return self.raw_backend_host
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def SSO_REDIRECT_URI(self) -> str:
-        base = self.BASE_HOST.rstrip("/")
-        return f"{base}/v1/oauth/callback"
+    def FRONTEND_BASE_HOST(self) -> str:
+        if self.ENVIRONMENT == "production":
+            return self.raw_base_host
+        return self.raw_frontend_host
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def CORS_ORIGINS(self) -> list[str]:
+        return [str(origin).rstrip("/") for origin in self.raw_cors_origins] + [
+            self.FRONTEND_BASE_HOST
+        ]
 
 
 settings = Settings()  # type: ignore

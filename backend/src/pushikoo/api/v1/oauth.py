@@ -1,6 +1,6 @@
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from pushikoo.api.security import create_access_token
 from pushikoo.util.setting import settings
@@ -37,7 +37,11 @@ async def sso_login(request: Request):
     client = oauth.create_client("sso")
     if client is None:
         raise HTTPException(status_code=503, detail="SSO client init failed")
-    return await client.authorize_redirect(request, settings.SSO_REDIRECT_URI)
+
+    sso_redirect_url = "{}/v1/oauth/callback".format(
+        settings.BACKEND_BASE_HOST.rstrip("/")
+    )
+    return await client.authorize_redirect(request, sso_redirect_url)
 
 
 @router.get("/callback")
@@ -77,10 +81,6 @@ async def sso_callback(request: Request):
         raise HTTPException(status_code=403, detail="User not allowed")
 
     access_token = create_access_token({"sub": identifier, "email": email or ""})
-    return JSONResponse(
-        {
-            "access_token": access_token,
-            "token_type": "bearer",
-            "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        }
-    )
+
+    redirect_url = f"{settings.FRONTEND_BASE_HOST}?token={access_token}"
+    return RedirectResponse(url=redirect_url)
