@@ -10,6 +10,7 @@ from pushikoo.api.v1.cron import router as cron_router
 from pushikoo.api.v1.system import router as system_router
 from pushikoo.api.v1.oauth import router as oauth_router
 
+__all__ = ["oauth_router"]
 
 router = APIRouter(prefix="/v1", tags=["v1"], dependencies=[Depends(verify_token)])
 router.include_router(pip_router)

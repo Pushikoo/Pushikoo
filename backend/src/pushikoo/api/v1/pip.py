@@ -1,7 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Body, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 
 from pushikoo.service.pip import PIPService
 from pushikoo.util.setting import CACHE_DIR as BASE_CACHE_DIR
@@ -25,7 +25,7 @@ def install(
             upgrade=upgrade,
         )
         return Response(status_code=status.HTTP_200_OK)
-    except RuntimeError as e:
+    except RuntimeError:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Installation failed",
@@ -53,7 +53,7 @@ def install_whl(
                 f.write(chunk)
         PIPService.install(dest_path, force=force, upgrade=upgrade)
         return Response(status_code=status.HTTP_200_OK)
-    except RuntimeError as e:
+    except RuntimeError:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Installation failed",
@@ -73,7 +73,7 @@ def uninstall(
     try:
         PIPService.uninstall(package_name, remove_loaded_modules=remove_loaded_modules)
         return Response(status_code=status.HTTP_200_OK)
-    except RuntimeError as e:
+    except RuntimeError:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Uninstallation failed",
@@ -100,7 +100,7 @@ def get_extra_index_url(url: str) -> str:
 def add_extra_index_url(url: str) -> str:
     try:
         return PIPService.add_extra_index_url(url)
-    except ValueError as e:
+    except ValueError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Conflict")
 
 

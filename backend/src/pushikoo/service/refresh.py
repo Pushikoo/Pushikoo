@@ -1,13 +1,10 @@
 import threading
-import time
-import uuid
-from typing import Any, List, Tuple
+from typing import List, Tuple
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from loguru import logger
-from pushikoo_interface import Adapter, Detail, Getter, Pusher, Struct, StructText
-from sqlalchemy import delete
+from pushikoo_interface import Detail, Getter, Struct, StructText
 from sqlmodel import select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
@@ -15,8 +12,8 @@ from pushikoo.db import GetterInstanceCron as GetterInstanceCronDB
 from pushikoo.db import get_session
 from pushikoo.model.adapter import PairListFilter
 from pushikoo.model.config import SystemConfig
-from pushikoo.model.cron import Cron, CronCreate, CronListFilter, CronUpdate
-from pushikoo.model.message import Message, MessageCreate, MessageListFilter
+from pushikoo.model.cron import Cron, CronCreate, CronListFilter
+from pushikoo.model.message import MessageCreate, MessageListFilter
 from pushikoo.model.push_task import PushTaskCreate
 from pushikoo.service.adapter import AdapterInstanceService, PairService
 from pushikoo.service.config import ConfigService

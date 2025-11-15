@@ -6,7 +6,6 @@ from loguru import logger
 from pydantic import BaseModel
 
 from pushikoo.db import Config as ConfigDB, get_session
-from pushikoo.model.config import SystemConfig
 
 TCONFIG = TypeVar("TCONFIG", bound=BaseModel)
 

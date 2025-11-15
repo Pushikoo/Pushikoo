@@ -1,9 +1,8 @@
 import ensurepip
-import logging
+import importlib
 import subprocess
 import sys
 from importlib import metadata
-from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
 from typing import Iterable
 
@@ -12,7 +11,6 @@ from sqlmodel import select
 
 from pushikoo.db import PipExtraIndexUrl as PipExtraIndexUrlDB
 from pushikoo.db import get_session
-from pushikoo.util.setting import DATA_DIR
 
 
 class PIPService:
@@ -21,9 +19,8 @@ class PIPService:
     @staticmethod
     def _ensure_pip():
         try:
-            import pip
-
-            return
+            if importlib.util.find_spec("pip") is not None:
+                return
         except ModuleNotFoundError:
             ensurepip.bootstrap()
 

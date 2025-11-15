@@ -1,6 +1,5 @@
 from datetime import datetime
 from sqlmodel import select
-from sqlalchemy import delete
 from pushikoo_interface import Detail, Struct, StructImage, StructText
 from loguru import logger
 

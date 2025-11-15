@@ -1,15 +1,12 @@
 from loguru import logger
-from pushikoo_interface import Adapter, Pusher, Struct
-from sqlalchemy import delete
+from pushikoo_interface import Pusher, Struct
 from sqlmodel import select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
-from pushikoo.db import GetterInstanceCron as GetterInstanceCronDB
 from pushikoo.db import Message as MessageDB
 from pushikoo.db import PushTask as PushTaskDB
 from pushikoo.db import WarningRecipient as WarningRecipientDB
 from pushikoo.db import get_session
-from pushikoo.model.config import SystemConfig
 from pushikoo.model.push_task import (
     PushStatus,
     PushTask,
@@ -17,7 +14,6 @@ from pushikoo.model.push_task import (
     PushTaskListFilter,
 )
 from pushikoo.service.adapter import AdapterInstanceService
-from pushikoo.service.config import ConfigService
 from pushikoo.model.adapter import AdapterInstance
 
 

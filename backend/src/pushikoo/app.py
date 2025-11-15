@@ -11,9 +11,8 @@ from sqlalchemy.engine import Engine
 
 from pushikoo.api import app
 from pushikoo.db import engine as app_engine
-from pushikoo.service.adapter import AdapterInstanceService, AdapterService
+from pushikoo.service.adapter import AdapterInstanceService
 from pushikoo.service.refresh import CronService
-from pushikoo.util import setting
 from pushikoo.util.setting import settings
 
 

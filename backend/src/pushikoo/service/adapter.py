@@ -1,6 +1,6 @@
 from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
-from typing import Any, Type
+from typing import Any
 
 from loguru import logger
 from pushikoo_interface import (
@@ -9,7 +9,7 @@ from pushikoo_interface import (
 )
 from pushikoo_interface import Adapter as InterfaceAdapter
 from pushikoo_interface import AdapterMeta, get_adapter_config_types
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 from sqlmodel import select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
@@ -19,11 +19,9 @@ from pushikoo.model.adapter import (
     AdapterInstance,
     AdapterInstanceCreate,
     AdapterInstanceListFilter,
-    AdapterInstanceUpdate,
     Pair,
     PairCreate,
     PairListFilter,
-    PairUpdate,
 )
 from pushikoo.model.config import SystemConfig
 from pushikoo.service.config import ConfigService

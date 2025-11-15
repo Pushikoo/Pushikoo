@@ -1,7 +1,6 @@
 import datetime
 import uuid
-from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 from sqlalchemy import JSON, Column, UniqueConstraint
 from sqlmodel import Field, Relationship, Session, SQLModel, create_engine
