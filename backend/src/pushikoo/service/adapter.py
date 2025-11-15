@@ -1,6 +1,6 @@
 from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
-from typing import Type
+from typing import Any, Type
 
 from loguru import logger
 from pushikoo_interface import (
@@ -9,7 +9,7 @@ from pushikoo_interface import (
 )
 from pushikoo_interface import Adapter as InterfaceAdapter
 from pushikoo_interface import AdapterMeta, get_adapter_config_types
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlmodel import select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
@@ -93,6 +93,21 @@ class AdapterService:
         adapter_config_type, _ = get_adapter_config_types(obj)
 
         return ConfigService(name, adapter_config_type).get().model_dump()
+
+    @staticmethod
+    def set_config(name: str, config_data: dict[str, Any]) -> dict:
+        obj = AdapterService.get_clsobj_by_name(name)
+        adapter_config_type, _ = get_adapter_config_types(obj)
+        try:
+            config_model = adapter_config_type.model_validate(config_data)
+        except ValidationError as e:
+            logger.warning(
+                f"Failed to validate adapter config for {name} when setting: {e}"
+            )
+            raise
+
+        ConfigService(name, adapter_config_type).set(config_model)
+        return config_model.model_dump()
 
     @staticmethod
     def get_config_jsonschema(name: str) -> dict:
@@ -200,6 +215,23 @@ class AdapterInstanceService:
         obj = AdapterService.get_clsobj_by_name(name)
         _, adapter_inst_config_type = get_adapter_config_types(obj)
         return ConfigService(f"{name}.{identifier}", adapter_inst_config_type).get()
+
+    @staticmethod
+    def set_config(name: str, identifier: str, config_data: dict[str, Any]) -> dict:
+        obj = AdapterService.get_clsobj_by_name(name)
+        _, adapter_inst_config_type = get_adapter_config_types(obj)
+        try:
+            config_model = adapter_inst_config_type.model_validate(config_data)
+        except ValidationError as e:
+            logger.warning(
+                f"Failed to validate adapter instance config for {name}.{identifier} when setting: {e}"
+            )
+            raise
+
+        ConfigService(f"{name}.{identifier}", adapter_inst_config_type).set(
+            config_model
+        )
+        return config_model.model_dump()
 
 
 class PairService:

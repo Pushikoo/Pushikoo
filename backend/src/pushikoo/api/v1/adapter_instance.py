@@ -1,4 +1,8 @@
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Response, status
+from fastapi.encoders import jsonable_encoder
+from pydantic import ValidationError
 
 from pushikoo.model.adapter import (
     AdapterInstance,
@@ -34,6 +38,23 @@ def get_adapter_instance_config(adapter_name: str, identifier: str) -> dict:
         )
 
 
+@router.post("/{adapter_name}/{identifier}/config")
+def set_adapter_instance_config(
+    adapter_name: str, identifier: str, config: dict[str, Any]
+) -> dict:
+    try:
+        return AdapterInstanceService.set_config(adapter_name, identifier, config)
+    except KeyError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Adapter not found"
+        )
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=jsonable_encoder(e.errors()),
+        )
+
+
 @router.get("")
 def list_adapter_instances(
     adapter_name: str | None = None,
@@ -56,4 +77,6 @@ def delete_adapter_instance(adapter_name: str, identifier: str) -> Response:
         AdapterInstanceService.delete(adapter_name, identifier)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Adapter instance not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Adapter instance not found"
+        )
