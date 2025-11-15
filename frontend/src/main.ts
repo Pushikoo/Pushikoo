@@ -4,20 +4,25 @@
  * Bootstraps Vuetify and other plugins then mounts the App`
  */
 
-// Plugins
-import { registerPlugins } from '@/plugins'
-
 // Components
-import App from './App.vue'
+import App from "./App.vue";
 
 // Composables
-import { createApp } from 'vue'
+import { createApp } from "vue";
+
+// Plugins
+import { registerPlugins } from "@/plugins";
+
+// API client
+import { OpenAPI } from "@/client";
 
 // Styles
-import 'unfonts.css'
+import "unfonts.css";
 
-const app = createApp(App)
+const app = createApp(App);
 
-registerPlugins(app)
+OpenAPI.BASE = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:11589";
 
-app.mount('#app')
+registerPlugins(app);
+
+app.mount("#app");
