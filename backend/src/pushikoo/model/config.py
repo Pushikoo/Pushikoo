@@ -2,31 +2,6 @@ from pydantic import BaseModel, Field
 
 
 class SystemConfig(BaseModel):
-    class Logging(BaseModel):
-        verbose: bool = Field(
-            False,
-            description="Enable verbose logging (debug mode)",
-        )
-
-    class API(BaseModel):
-        token: list[str] = Field(
-            default_factory=list,
-            description="List of API authentication tokens",
-        )
-        port: int = Field(
-            11589,
-            description="Port number for the API server. Effective after restart",
-        )
-        cors_allow_origins: list[str] = Field(
-            default_factory=list,
-            description="Allowed origins for CORS requests",
-        )
-
-    class Warning(BaseModel):
-        to: list[str] = Field(
-            default_factory=list,
-            description="Recipients for warning notifications",
-        )
 
     class Network(BaseModel):
         proxies: dict[str, str] = Field(
@@ -72,9 +47,5 @@ class SystemConfig(BaseModel):
 
         attempt: Attempt = Attempt()
 
-    logging: Logging = Logging()
-    api: API = API()
-    warning: Warning = Warning()
     network: Network = Network()
     policy: Policy = Policy()
-
