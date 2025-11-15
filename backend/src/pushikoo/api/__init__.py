@@ -7,12 +7,12 @@ from pushikoo.api.v1 import oauth_router as v1_oauth_router
 from pushikoo.api.v1 import router as v1_router
 from pushikoo.util.setting import settings
 
-router = APIRouter(prefix="")
-router.include_router(v1_oauth_router)
-router.include_router(v1_router)
+apirouter = APIRouter(prefix="/api")
+apirouter.include_router(v1_oauth_router)
+apirouter.include_router(v1_router)
 
 app = FastAPI()
-app.include_router(router)
+app.include_router(apirouter)
 
 app.add_middleware(
     CORSMiddleware,

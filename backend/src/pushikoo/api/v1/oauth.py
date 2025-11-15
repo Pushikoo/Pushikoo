@@ -38,7 +38,7 @@ async def sso_login(request: Request):
     if client is None:
         raise HTTPException(status_code=503, detail="SSO client init failed")
 
-    sso_redirect_url = "{}/v1/oauth/callback".format(
+    sso_redirect_url = "{}/api/v1/oauth/callback".format(
         settings.BACKEND_BASE_HOST.rstrip("/")
     )
     return await client.authorize_redirect(request, sso_redirect_url)
