@@ -82,5 +82,5 @@ async def sso_callback(request: Request):
 
     access_token = create_access_token({"sub": identifier, "email": email or ""})
 
-    redirect_url = f"{settings.FRONTEND_BASE_HOST}?token={access_token}"
+    redirect_url = f"{settings.FRONTEND_BASE_HOST}/login?token={access_token}"
     return RedirectResponse(url=redirect_url)
