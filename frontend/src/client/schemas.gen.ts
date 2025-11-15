@@ -108,7 +108,7 @@ export const AttemptSchema = {
     title: 'Attempt'
 } as const;
 
-export const Body_install_whl_v1_pip_install_whl_postSchema = {
+export const Body_install_whl_api_v1_pip_install_whl_postSchema = {
     properties: {
         file: {
             type: 'string',
@@ -118,7 +118,7 @@ export const Body_install_whl_v1_pip_install_whl_postSchema = {
     },
     type: 'object',
     required: ['file'],
-    title: 'Body_install_whl_v1_pip_install_whl_post'
+    title: 'Body_install_whl_api_v1_pip_install_whl_post'
 } as const;
 
 export const CronSchema = {

@@ -84,6 +84,7 @@ const handleTokenLogin = async (rawToken?: string) => {
   errorMessage.value = null
 
   try {
+    debugger
     await auth.loginWithToken(value)
     // After successful login redirect to the home page
     await router.isReady()
@@ -103,7 +104,7 @@ const handleSubmit = () => {
 
 const handleSsoLogin = () => {
   const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
-  const ssoPath = '/v1/oauth/login'
+  const ssoPath = '/api/v1/oauth/login'
   const url = apiBase ? `${apiBase}${ssoPath}` : ssoPath
 
   window.location.href = url

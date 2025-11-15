@@ -41,6 +41,7 @@ export const useAuthStore = defineStore("auth", {
     },
 
     async loginWithToken(token: string) {
+      debugger;
       const trimmed = token.trim();
       if (!trimmed) {
         throw new Error("Token is empty");
@@ -49,7 +50,7 @@ export const useAuthStore = defineStore("auth", {
       this.setToken(trimmed);
 
       // Validate token by calling a lightweight authenticated endpoint
-      await SystemService.getSystemConfigV1SystemConfigGet();
+      await SystemService.getSystemConfigApiV1SystemConfigGet();
     },
 
     logout() {

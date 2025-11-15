@@ -46,7 +46,7 @@ onMounted(async () => {
 
   try {
 
-    await SystemService.getSystemConfigV1SystemConfigGet()
+    await SystemService.getSystemConfigApiV1SystemConfigGet()
   } catch (error) {
     auth.logout()
     router.replace('/login')
