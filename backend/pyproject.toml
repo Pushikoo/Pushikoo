@@ -43,14 +43,12 @@ build = ["build", "pyinstaller"]
 "Homepage" = "https://github.com/Pushikoo/Pushikoo"
 
 
-[tool.isort]
-extend_skip = ["data"]
-profile = "black"
+[project.scripts]
+pushikoo = "pushikoo.app:main"
 
-[tool.black]
-extend-exclude = '''
-    (/data|/.venv)
-'''
+
+[tool.ruff]
+respect-gitignore = true
 
 [tool.pip-tools]
 no-emit-index-url = true
@@ -65,9 +63,6 @@ root = ".."
 version_scheme = "post-release"
 local_scheme = "node-and-date"
 
-
-[project.scripts]
-pushikoo = "pushikoo.app:main"
 
 [tool.setuptools.package-dir]
 "" = "src"
