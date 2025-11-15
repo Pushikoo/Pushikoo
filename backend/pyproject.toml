@@ -76,3 +76,6 @@ pushikoo = "pushikoo.app:main"
 where = ["src"]
 namespaces = true
 include = ["pushikoo*"]
+
+[tool.setuptools.package-data]
+pushikoo = ["frontend-static/**/*"]

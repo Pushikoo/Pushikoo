@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 
+from pushikoo.api.spa import router as sparouter
 from pushikoo.api.v1 import oauth_router as v1_oauth_router
 from pushikoo.api.v1 import router as v1_router
 from pushikoo.util.setting import settings
@@ -13,6 +14,8 @@ apirouter.include_router(v1_router)
 
 app = FastAPI()
 app.include_router(apirouter)
+app.include_router(sparouter)
+
 
 app.add_middleware(
     CORSMiddleware,

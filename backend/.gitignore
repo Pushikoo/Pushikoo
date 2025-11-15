@@ -1,6 +1,7 @@
 # Kept by Pushikoo
 data/
 static/
+src/pushikoo/frontend-static/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
