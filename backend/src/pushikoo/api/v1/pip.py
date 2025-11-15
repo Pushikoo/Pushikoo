@@ -38,7 +38,6 @@ def install_whl(
     force: bool = False,
     upgrade: bool = False,
 ) -> Response:
-
     filename = Path(file.filename or "").name
     if not filename or not filename.lower().endswith(".whl"):
         raise HTTPException(

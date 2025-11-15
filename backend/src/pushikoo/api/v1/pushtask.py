@@ -80,4 +80,6 @@ def delete_push_task(
         )
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Push task not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Push task not found"
+        )

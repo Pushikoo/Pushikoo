@@ -39,4 +39,6 @@ def delete_cron(getter_name: str, getter_identifier: str, cron: str) -> Response
         CronService.delete(getter_name, getter_identifier, cron)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cron not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Cron not found"
+        )

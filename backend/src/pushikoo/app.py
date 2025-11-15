@@ -1,14 +1,14 @@
+import sys
 from importlib.resources import as_file, files
 from pathlib import Path
-import sys
 from typing import Optional
 
 import uvicorn
+from alembic import command
 from alembic.config import Config
 from loguru import logger
 from sqlalchemy.engine import Engine
 
-from alembic import command
 from pushikoo.api import app
 from pushikoo.db import engine as app_engine
 from pushikoo.service.adapter import AdapterInstanceService, AdapterService
@@ -42,7 +42,7 @@ def main() -> None:
             "\n================================== ⚠️ LOCAL MODE ⚠️ ==================================\n"
             "Application is running in LOCAL mode. This mode disables production-level security "
             "checks and should NEVER be used in a production environment. If this instance is"
-            " intended for production, please set environment $ENVIRONMENT=PRODUCTION."
+            " intended for production, please set environment $ENVIRONMENT=production."
             "\n=======================================================================================\n"
         )
 

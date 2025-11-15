@@ -2,7 +2,6 @@ from pydantic import BaseModel, Field
 
 
 class SystemConfig(BaseModel):
-
     class Network(BaseModel):
         proxies: dict[str, str] = Field(
             default_factory=dict,

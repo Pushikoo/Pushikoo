@@ -45,6 +45,7 @@ class JSONType(TypeDecorator):
         except Exception:
             return value
 
+
 # Backward-compatible aliases (if external code still imports these names)
 JSONField = JSONType
 StructField = StructType

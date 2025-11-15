@@ -129,10 +129,10 @@ class MessageService:
                     & (MessageDB.getter_name == getter_name)
                 )
             ).first()
-            
+
             if not message_record:
                 raise ValueError("Not found")
-            
+
             session.delete(message_record)
             session.commit()
         logger.info(f"Deleted message: {message_identifier} from {getter_name}")

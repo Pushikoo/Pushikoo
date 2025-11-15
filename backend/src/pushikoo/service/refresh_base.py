@@ -93,8 +93,10 @@ class WarningService:
         offset: int | None = None,
     ) -> list[AdapterInstance]:
         with get_session() as session:
-            q = select(WarningRecipientDB).join(AdapterInstanceDB).order_by(
-                WarningRecipientDB.created_at.desc()
+            q = (
+                select(WarningRecipientDB)
+                .join(AdapterInstanceDB)
+                .order_by(WarningRecipientDB.created_at.desc())
             )
             if offset is not None:
                 q = q.offset(offset)
@@ -310,17 +312,17 @@ class PushTaskService:
                     & (MessageDB.getter_name == getter_name)
                 )
             ).one()
-            
+
             push_task_record = session.exec(
                 select(PushTaskDB).where(
                     (PushTaskDB.pusher_instance_id == pusher_instance.id)
                     & (PushTaskDB.message_id == message.id)
                 )
             ).first()
-            
+
             if not push_task_record:
                 raise ValueError("Not found")
-            
+
             session.delete(push_task_record)
             session.commit()
         logger.info(
