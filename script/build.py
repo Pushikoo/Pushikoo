@@ -28,9 +28,8 @@ def run(cmd, cwd=None):
 
 
 def main():
-    # check git
     if not (ROOT / ".git").exists():
-        raise SystemExit("Error: must run in project root containing .git")
+        raise SystemExit("Error: must run in project root")
 
     # frontend build
     safe_rmdir(FRONTEND_DIST)
