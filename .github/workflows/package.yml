@@ -19,6 +19,20 @@ jobs:
       - name: Setup uv
         uses: astral-sh/setup-uv@v7
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Install pnpm
+        run: |
+          npm install -g pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install
+        working-directory: frontend
+
       - name: Sync backend environment
         run: uv sync
         working-directory: backend
