@@ -44,7 +44,7 @@ def main():
     # backend build
     run("uv build", cwd=BACKEND)
 
-    print("Done.")  # done
+    print(f"Done. Aval at {BACKEND_DIST}")  # done
 
 
 if __name__ == "__main__":
