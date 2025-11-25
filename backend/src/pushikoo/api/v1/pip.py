@@ -12,26 +12,6 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 router = APIRouter(prefix="/pip", tags=["pip"])
 
 
-@router.post("/pkgs", status_code=status.HTTP_200_OK)
-def install_package(
-    spec: str,
-    force: bool = False,
-    upgrade: bool = False,
-):
-    try:
-        PIPService.install(
-            spec if not spec.strip().startswith(".") else str(Path(spec).resolve()),
-            force=force,
-            upgrade=upgrade,
-        )
-        return Response(status_code=status.HTTP_200_OK)
-    except RuntimeError:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Installation failed",
-        )
-
-
 @router.post("/pkgs/whl", status_code=status.HTTP_200_OK)
 def install_package_by_whl(
     file: UploadFile = File(...),
@@ -65,14 +45,34 @@ def install_package_by_whl(
             pass
 
 
-@router.delete("/pkgs/{package_name}", status_code=status.HTTP_200_OK)
+@router.post("/pkgs/{spec}", status_code=status.HTTP_200_OK)
+def install_package(
+    spec: str,
+    force: bool = False,
+    upgrade: bool = False,
+):
+    try:
+        PIPService.install(
+            spec if not spec.strip().startswith(".") else str(Path(spec).resolve()),
+            force=force,
+            upgrade=upgrade,
+        )
+        return Response(status_code=status.HTTP_200_OK)
+    except RuntimeError:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Installation failed",
+        )
+
+
+@router.delete("/pkgs/{package_name}", status_code=status.HTTP_204_NO_CONTENT)
 def uninstall_package(
     package_name: str,
     remove_loaded_modules: bool = True,
 ) -> Response:
     try:
         PIPService.uninstall(package_name, remove_loaded_modules=remove_loaded_modules)
-        return Response(status_code=status.HTTP_200_OK)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     except RuntimeError:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

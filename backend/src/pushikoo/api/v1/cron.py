@@ -4,7 +4,7 @@ from pushikoo.model.cron import Cron, CronCreate, CronListFilter
 from pushikoo.service.refresh import CronService
 
 
-router = APIRouter(prefix="/cron", tags=["cron"])
+router = APIRouter(prefix="/crons", tags=["crons"])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

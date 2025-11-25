@@ -13,7 +13,7 @@ def get_system_config() -> SystemConfig:
     return ConfigService(id_="system", model_type=SystemConfig).get()
 
 
-@router.post("/config")
+@router.put("/config")
 def set_system_config(config: dict[str, Any]) -> SystemConfig:
     cfg = SystemConfig.model_validate(config)
     service = ConfigService(id_="system", model_type=SystemConfig)
