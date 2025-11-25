@@ -31,7 +31,7 @@ dependencies = [
     "APScheduler",
     "SQLAlchemy",
     "starlette",
-    "pushikoo-interface>=0.0.10",
+    "pushikoo-interface>=0.3.0",
     "python-multipart>=0.0.20",
 ]
 

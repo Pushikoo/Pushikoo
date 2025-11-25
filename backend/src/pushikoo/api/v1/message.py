@@ -10,7 +10,7 @@ from pushikoo.model.message import (
 from pushikoo.service.message import MessageService
 
 
-router = APIRouter(prefix="/message", tags=["message"])
+router = APIRouter(prefix="/messages", tags=["messages"])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

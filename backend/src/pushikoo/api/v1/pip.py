@@ -12,12 +12,12 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 router = APIRouter(prefix="/pip", tags=["pip"])
 
 
-@router.post("/install/{spec:path}", status_code=status.HTTP_200_OK)
-def install(
+@router.post("/pkgs", status_code=status.HTTP_200_OK)
+def install_package(
     spec: str,
     force: bool = False,
     upgrade: bool = False,
-) -> Response:
+):
     try:
         PIPService.install(
             spec if not spec.strip().startswith(".") else str(Path(spec).resolve()),
@@ -32,12 +32,12 @@ def install(
         )
 
 
-@router.post("/install/whl", status_code=status.HTTP_200_OK)
-def install_whl(
+@router.post("/pkgs/whl", status_code=status.HTTP_200_OK)
+def install_package_by_whl(
     file: UploadFile = File(...),
     force: bool = False,
     upgrade: bool = False,
-) -> Response:
+):
     filename = Path(file.filename or "").name
     if not filename or not filename.lower().endswith(".whl"):
         raise HTTPException(
@@ -65,8 +65,8 @@ def install_whl(
             pass
 
 
-@router.post("/uninstall/{package_name}", status_code=status.HTTP_200_OK)
-def uninstall(
+@router.delete("/pkgs/{package_name}", status_code=status.HTTP_200_OK)
+def uninstall_package(
     package_name: str,
     remove_loaded_modules: bool = True,
 ) -> Response:

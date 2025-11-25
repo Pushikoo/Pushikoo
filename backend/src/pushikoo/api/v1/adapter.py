@@ -8,7 +8,7 @@ from pushikoo.service.adapter import AdapterService
 from pushikoo_interface import AdapterMeta
 
 
-router = APIRouter(prefix="/adapter", tags=["adapter"])
+router = APIRouter(prefix="/adapters", tags=["adapters"])
 
 
 @router.get("")

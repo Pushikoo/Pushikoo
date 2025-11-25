@@ -12,7 +12,7 @@ from pushikoo.model.adapter import (
 from pushikoo.service.adapter import AdapterInstanceService
 
 
-router = APIRouter(prefix="/adapter-instance", tags=["adapter-instance"])
+router = APIRouter(prefix="/adapter-instances", tags=["adapter-instances"])
 
 
 @router.post("/{adapter_name}/{identifier}", status_code=status.HTTP_201_CREATED)

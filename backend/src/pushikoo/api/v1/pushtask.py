@@ -9,7 +9,7 @@ from pushikoo.model.push_task import (
 from pushikoo.service.refresh_base import PushTaskService
 
 
-router = APIRouter(prefix="/pushtask", tags=["pushtask"])
+router = APIRouter(prefix="/pushtasks", tags=["pushtasks"])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
