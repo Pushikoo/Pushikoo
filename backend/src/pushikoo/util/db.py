@@ -3,7 +3,7 @@ from sqlalchemy.types import TypeDecorator, TEXT
 from pushikoo_interface import Struct
 
 
-class StructType(TypeDecorator):
+class StructField(TypeDecorator):
     impl = TEXT
     cache_ok = True
 
@@ -28,14 +28,15 @@ class StructType(TypeDecorator):
                 return value
 
 
-class JSONType(TypeDecorator):
+class JSONField(TypeDecorator):
     impl = TEXT
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
         if value is None:
             return None
-        return json.dumps(value, ensure_ascii=False)
+        # Use default=str so objects like UUID can be serialized
+        return json.dumps(value, ensure_ascii=False, default=str)
 
     def process_result_value(self, value, dialect):
         if value is None:
@@ -44,8 +45,3 @@ class JSONType(TypeDecorator):
             return json.loads(value)
         except Exception:
             return value
-
-
-# Backward-compatible aliases (if external code still imports these names)
-JSONField = JSONType
-StructField = StructType

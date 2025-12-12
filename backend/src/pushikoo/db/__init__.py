@@ -5,6 +5,7 @@ from typing import Optional
 from sqlalchemy import JSON, Column, UniqueConstraint
 from sqlmodel import Field, Relationship, Session, SQLModel, create_engine
 
+from pushikoo.util.db import JSONField
 from pushikoo.util.setting import DATA_DIR
 
 
@@ -43,25 +44,11 @@ class GetterInstanceCron(SQLModel, table=True):
 
 class Flow(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    getter_instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
-
-    getter_instance: AdapterInstance = Relationship()
-    steps: list["FlowStep"] = Relationship(
-        back_populates="flow",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+    # JSON list of adapter_instance_id (UUID as string in storage)
+    nodes: list[uuid.UUID] = Field(
+        default_factory=list,
+        sa_column=Column(JSONField),
     )
-
-
-class FlowStep(SQLModel, table=True):
-    __table_args__ = (UniqueConstraint("flow_id", "order", name="uix_flow_order"),)
-
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    flow_id: uuid.UUID = Field(foreign_key="flow.id")
-    order: int
-    adapter_instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
-
-    flow: Flow = Relationship(back_populates="steps")
-    adapter_instance: AdapterInstance = Relationship()
 
 
 class Message(SQLModel, table=True):
@@ -123,7 +110,6 @@ __all__ = [
     "AdapterInstance",
     "GetterInstanceCron",
     "Flow",
-    "FlowStep",
     # message
     "Message",
     # config/files
