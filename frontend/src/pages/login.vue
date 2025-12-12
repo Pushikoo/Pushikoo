@@ -1,52 +1,69 @@
+<route lang="yaml">
+meta:
+  layout: blank
+</route>
+
 <template>
-  <v-container class="fill-height d-flex align-center justify-center px-4" fluid>
-    <v-row class="w-100" justify="center">
-      <v-col cols="12" sm="8" md="5" lg="4" xl="3">
-        <v-card elevation="2" rounded="lg">
-          <v-card-text class="pt-6 pa-9">
-            <div class="text-h5 font-weight-medium mb-1">
-              Login to Pushikoo
-            </div>
+  <v-app class="login-bg">
+    <v-container class="fill-height" fluid>
+      <v-row justify="center" align="center">
+        <v-col cols="12" sm="8" md="5" lg="4" xl="3">
+          <!-- Logo/Brand Section -->
+          <div class="text-center mb-8">
+            <v-avatar color="primary" size="80" class="mb-4 elevation-4">
+              <v-icon icon="mdi-rocket-launch" size="48"></v-icon>
+            </v-avatar>
+            <h1 class="text-h4 font-weight-bold mb-2">Pushikoo</h1>
+            <p class="text-body-2 text-medium-emphasis">
+              Sign in to access your dashboard
+            </p>
+          </div>
 
-            <div class="text-body-2 text-medium-emphasis mb-6">
-              Use your access token to sign in.
-            </div>
+          <!-- Login Card -->
+          <v-card class="pa-2" rounded="xl" elevation="8">
+            <v-card-text class="pa-6">
+              <v-form @submit.prevent="handleSubmit">
+                <v-text-field v-model="token" label="Access Token" prepend-inner-icon="mdi-key-variant"
+                  :type="showToken ? 'text' : 'password'" :append-inner-icon="showToken ? 'mdi-eye-off' : 'mdi-eye'"
+                  @click:append-inner="showToken = !showToken" autocomplete="off" class="mb-4" hide-details="auto" />
 
-            <v-form @submit.prevent="handleSubmit">
-              <v-text-field v-model="token" label="Access token" variant="outlined" density="comfortable"
-                prepend-inner-icon="mdi-key" autocomplete="off" :type="showToken ? 'text' : 'password'"
-                :append-inner-icon="showToken ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-                @click:append-inner="showToken = !showToken" class="" />
+                <v-expand-transition>
+                  <v-alert v-if="errorMessage" type="error" variant="tonal" density="compact" class="mb-4" closable
+                    @click:close="errorMessage = null">
+                    {{ errorMessage }}
+                  </v-alert>
+                </v-expand-transition>
 
-              <v-alert v-if="errorMessage" type="error" density="compact" variant="tonal" class="mb-4">
-                {{ errorMessage }}
-              </v-alert>
+                <v-btn block color="primary" size="large" type="submit" :loading="loading" :disabled="!token || loading"
+                  class="mb-4" rounded="lg">
+                  <v-icon icon="mdi-login" class="mr-2"></v-icon>
+                  Sign In with Token
+                </v-btn>
+              </v-form>
 
-              <v-btn block color="primary" size="large" type="submit" :loading="loading" :disabled="!token || loading"
-                class="mb-3" prepend-icon="mdi-key-variant">
-                Sign in with token
+              <div class="d-flex align-center my-4">
+                <v-divider></v-divider>
+                <span class="text-caption text-medium-emphasis px-4">OR</span>
+                <v-divider></v-divider>
+              </div>
+
+              <v-btn block variant="outlined" color="secondary" size="large" @click="handleSsoLogin" rounded="lg">
+                <v-icon icon="mdi-account-key" class="mr-2"></v-icon>
+                Sign In with SSO
               </v-btn>
-            </v-form>
+            </v-card-text>
+          </v-card>
 
-            <v-divider class="my-4">
-              <span class="text-caption text-medium-emphasis px-3">or</span>
-            </v-divider>
-
-            <v-btn block variant="outlined" color="primary" size="large" @click="handleSsoLogin"
-              prepend-icon="mdi-account-arrow-right">
-              Sign in with SSO
-            </v-btn>
-
-            <!--
-            <div class="text-caption text-medium-emphasis mt-4">
-              By continuing, you agree to the usage policy.
-            </div>
-            -->
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
-  </v-container>
+          <!-- Footer -->
+          <div class="text-center mt-6">
+            <p class="text-caption text-medium-emphasis">
+              Secure authentication powered by Pushikoo
+            </p>
+          </div>
+        </v-col>
+      </v-row>
+    </v-container>
+  </v-app>
 </template>
 
 <script lang="ts" setup>
@@ -84,15 +101,12 @@ const handleTokenLogin = async (rawToken?: string) => {
   errorMessage.value = null
 
   try {
-    debugger
     await auth.loginWithToken(value)
-    // After successful login redirect to the home page
     await router.isReady()
     await router.replace('/')
-
   } catch (err) {
     auth.logout()
-    errorMessage.value = 'Invalid token, login failed. Please try again.'
+    errorMessage.value = 'Invalid token. Please check and try again.'
   } finally {
     loading.value = false
   }
@@ -110,3 +124,9 @@ const handleSsoLogin = () => {
   window.location.href = url
 }
 </script>
+
+<style scoped>
+.login-bg {
+  background: linear-gradient(135deg, rgb(var(--v-theme-primary), 0.1) 0%, rgb(var(--v-theme-secondary), 0.1) 100%);
+}
+</style>

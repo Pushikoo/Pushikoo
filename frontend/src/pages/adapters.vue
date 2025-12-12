@@ -1,0 +1,429 @@
+<template>
+    <v-container fluid>
+        <!-- Page Header -->
+        <v-row class="mb-6">
+            <v-col cols="12">
+                <h1 class="text-h4 font-weight-bold mb-1">Adapters</h1>
+                <p class="text-body-2 text-medium-emphasis mb-0">
+                    Manage adapters and Python package dependencies
+                </p>
+            </v-col>
+        </v-row>
+
+        <!-- Tabs Card -->
+        <v-card>
+            <v-tabs v-model="tab" color="primary" align-tabs="start">
+                <v-tab value="adapters" prepend-icon="mdi-puzzle">Adapters</v-tab>
+                <v-tab value="pip" prepend-icon="mdi-package-variant">Pip Packages</v-tab>
+            </v-tabs>
+
+            <v-divider></v-divider>
+
+            <v-window v-model="tab">
+                <!-- Adapters Tab -->
+                <v-window-item value="adapters">
+                    <v-card-text>
+                        <LoadingSpinner v-if="loadingAdapters" text="Loading adapters..." />
+
+                        <v-list v-else-if="adapters.length > 0" lines="two" class="bg-transparent">
+                            <v-list-item v-for="adapter in adapters" :key="adapter.name" rounded="lg" class="mb-2"
+                                border>
+                                <template v-slot:prepend>
+                                    <v-avatar color="primary" variant="tonal" size="48">
+                                        <v-icon icon="mdi-puzzle-outline"></v-icon>
+                                    </v-avatar>
+                                </template>
+                                <v-list-item-title class="font-weight-bold">{{ adapter.name }}</v-list-item-title>
+                                <v-list-item-subtitle>{{ adapter.summary || adapter.description || 'No description'
+                                    }}</v-list-item-subtitle>
+                                <template v-slot:append>
+                                    <v-chip size="small" color="info" variant="tonal" class="mr-3">
+                                        v{{ adapter.version }}
+                                    </v-chip>
+                                    <v-btn variant="tonal" color="primary" size="small" @click="openConfig(adapter)">
+                                        Configure
+                                    </v-btn>
+                                </template>
+                            </v-list-item>
+                        </v-list>
+
+                        <v-empty-state v-else icon="mdi-puzzle-outline" title="No Adapters Found"
+                            text="No adapters are currently installed. Upload or install an adapter package to get started."></v-empty-state>
+                    </v-card-text>
+                </v-window-item>
+
+                <!-- Pip Tab -->
+                <v-window-item value="pip">
+                    <v-card-text>
+                        <v-row>
+                            <!-- Index URLs -->
+                            <v-col cols="12" lg="6">
+                                <v-card variant="flat" class="h-100 pip-section-card">
+                                    <v-card-title class="d-flex align-center">
+                                        <v-icon icon="mdi-link-variant" class="mr-2"></v-icon>
+                                        Extra Index URLs
+                                    </v-card-title>
+                                    <v-divider></v-divider>
+                                    <v-card-text>
+                                        <v-list v-if="extraIndexUrls.length > 0" density="compact"
+                                            class="bg-transparent">
+                                            <v-list-item v-for="url in extraIndexUrls" :key="url" rounded="lg"
+                                                class="mb-1" border>
+                                                <v-list-item-title class="text-body-2 text-truncate">{{ url
+                                                    }}</v-list-item-title>
+                                                <template v-slot:append>
+                                                    <v-btn icon="mdi-delete-outline" variant="text" size="small"
+                                                        color="error" @click="removeIndexUrl(url)"></v-btn>
+                                                </template>
+                                            </v-list-item>
+                                        </v-list>
+                                        <div v-else class="text-center text-medium-emphasis py-4">
+                                            No extra index URLs configured
+                                        </div>
+                                        <v-divider class="my-4"></v-divider>
+                                        <div class="d-flex align-center ga-2">
+                                            <v-text-field v-model="newIndexUrl"
+                                                placeholder="https://pypi.example.com/simple" hide-details
+                                                density="compact"></v-text-field>
+                                            <v-btn color="primary" @click="addIndexUrl" :loading="addingUrl"
+                                                :disabled="!newIndexUrl">
+                                                Add
+                                            </v-btn>
+                                        </div>
+                                    </v-card-text>
+                                </v-card>
+                            </v-col>
+
+                            <!-- Package Management -->
+                            <v-col cols="12" lg="6">
+                                <v-card variant="flat" class="h-100 pip-section-card">
+                                    <v-card-title class="d-flex align-center">
+                                        <v-icon icon="mdi-package-variant-closed" class="mr-2"></v-icon>
+                                        Package Management
+                                    </v-card-title>
+                                    <v-divider></v-divider>
+                                    <v-card-text>
+                                        <v-tabs v-model="pipActionTab" density="compact" color="primary" class="mb-4">
+                                            <v-tab value="install" size="small">Install</v-tab>
+                                            <v-tab value="upload" size="small">Upload</v-tab>
+                                            <v-tab value="uninstall" size="small">Uninstall</v-tab>
+                                        </v-tabs>
+
+                                        <v-window v-model="pipActionTab">
+                                            <!-- Install -->
+                                            <v-window-item value="install">
+                                                <v-form @submit.prevent="installPackage">
+                                                    <v-text-field v-model="installSpec" label="Package Specification"
+                                                        placeholder="package-name==1.0.0"
+                                                        prepend-inner-icon="mdi-package-variant"
+                                                        class="mb-3"></v-text-field>
+                                                    <div class="d-flex ga-4 mb-4">
+                                                        <v-checkbox v-model="force" label="Force" hide-details
+                                                            density="compact"></v-checkbox>
+                                                        <v-checkbox v-model="upgrade" label="Upgrade" hide-details
+                                                            density="compact"></v-checkbox>
+                                                    </div>
+                                                    <v-btn block color="success" type="submit" :loading="processing"
+                                                        :disabled="!installSpec">
+                                                        <v-icon icon="mdi-download" class="mr-2"></v-icon>
+                                                        Install Package
+                                                    </v-btn>
+                                                </v-form>
+                                            </v-window-item>
+
+                                            <!-- Upload -->
+                                            <v-window-item value="upload">
+                                                <v-file-input v-model="uploadFile" label="Select .whl file"
+                                                    accept=".whl" prepend-icon="" prepend-inner-icon="mdi-file-upload"
+                                                    show-size class="mb-3"></v-file-input>
+                                                <div class="d-flex ga-4 mb-4">
+                                                    <v-checkbox v-model="force" label="Force" hide-details
+                                                        density="compact"></v-checkbox>
+                                                    <v-checkbox v-model="upgrade" label="Upgrade" hide-details
+                                                        density="compact"></v-checkbox>
+                                                </div>
+                                                <v-btn block color="primary" @click="uploadPackage"
+                                                    :loading="processing" :disabled="!uploadFile">
+                                                    <v-icon icon="mdi-upload" class="mr-2"></v-icon>
+                                                    Upload & Install
+                                                </v-btn>
+                                            </v-window-item>
+
+                                            <!-- Uninstall -->
+                                            <v-window-item value="uninstall">
+                                                <v-form @submit.prevent="uninstallPackage">
+                                                    <v-text-field v-model="uninstallName" label="Package Name"
+                                                        prepend-inner-icon="mdi-package-variant-remove"
+                                                        class="mb-3"></v-text-field>
+                                                    <v-checkbox v-model="removeModules" label="Remove loaded modules"
+                                                        hide-details density="compact" class="mb-4"></v-checkbox>
+                                                    <v-btn block color="error" type="submit" :loading="processing"
+                                                        :disabled="!uninstallName">
+                                                        <v-icon icon="mdi-delete" class="mr-2"></v-icon>
+                                                        Uninstall Package
+                                                    </v-btn>
+                                                </v-form>
+                                            </v-window-item>
+                                        </v-window>
+
+                                        <v-expand-transition>
+                                            <v-alert v-if="pipMessage" :type="pipMessageType" class="mt-4" closable
+                                                density="compact" @click:close="pipMessage = null">
+                                                {{ pipMessage }}
+                                            </v-alert>
+                                        </v-expand-transition>
+                                    </v-card-text>
+                                </v-card>
+                            </v-col>
+                        </v-row>
+                    </v-card-text>
+                </v-window-item>
+            </v-window>
+        </v-card>
+
+        <!-- Config Dialog -->
+        <v-dialog v-model="configDialog" max-width="800px" scrollable>
+            <v-card rounded="xl">
+                <v-card-title class="d-flex align-center pa-4">
+                    <v-icon icon="mdi-cog" class="mr-2"></v-icon>
+                    Configure {{ currentAdapter?.name }}
+                    <v-spacer></v-spacer>
+                    <v-btn icon="mdi-close" variant="text" size="small" @click="configDialog = false"></v-btn>
+                </v-card-title>
+                <v-divider></v-divider>
+                <v-card-text style="max-height: 60vh;" class="pa-4">
+                    <LoadingSpinner v-if="loadingConfig" text="Loading configuration..." />
+                    <v-empty-state v-else-if="!adapterSchema" icon="mdi-file-document-outline"
+                        title="No Schema Available"
+                        text="This adapter does not have a configuration schema."></v-empty-state>
+                    <SchemaForm v-else v-model="adapterConfig" :schema="adapterSchema" :root-schema="adapterSchema" />
+                </v-card-text>
+                <v-divider></v-divider>
+                <v-card-actions class="pa-4">
+                    <v-spacer></v-spacer>
+                    <v-btn variant="text" @click="configDialog = false">Cancel</v-btn>
+                    <v-btn color="primary" @click="saveConfig" :loading="savingConfig" :disabled="!adapterSchema">
+                        Save Configuration
+                    </v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+    </v-container>
+</template>
+
+<script lang="ts" setup>
+import { ref, onMounted, onActivated, inject } from 'vue'
+import { AdaptersService, PipService, type AdapterMeta } from '@/client'
+import SchemaForm from '@/components/SchemaForm.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+
+const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+
+const tab = ref('adapters')
+const adapters = ref<AdapterMeta[]>([])
+const loadingAdapters = ref(false)
+
+// Config State
+const configDialog = ref(false)
+const currentAdapter = ref<AdapterMeta | null>(null)
+const adapterSchema = ref<any>(null)
+const adapterConfig = ref<any>({})
+const loadingConfig = ref(false)
+const savingConfig = ref(false)
+
+// Pip State
+const extraIndexUrls = ref<string[]>([])
+const newIndexUrl = ref('')
+const addingUrl = ref(false)
+
+const pipActionTab = ref('install')
+const installSpec = ref('')
+const force = ref(false)
+const upgrade = ref(false)
+const uploadFile = ref<File[] | null>(null)
+
+const uninstallName = ref('')
+const removeModules = ref(true)
+
+const processing = ref(false)
+const pipMessage = ref<string | null>(null)
+const pipMessageType = ref<'success' | 'error'>('success')
+
+onMounted(async () => {
+    loadingAdapters.value = true
+    try {
+        const list = await AdaptersService.listAdaptersApiV1AdaptersGet()
+        if (list) adapters.value = list
+    } catch (e) {
+        console.error(e)
+    } finally {
+        loadingAdapters.value = false
+    }
+
+    loadPipUrls()
+})
+
+onActivated(async () => {
+    loadingAdapters.value = true
+    try {
+        const list = await AdaptersService.listAdaptersApiV1AdaptersGet()
+        if (list) adapters.value = list
+    } catch (e) {
+        console.error(e)
+    } finally {
+        loadingAdapters.value = false
+    }
+    loadPipUrls()
+})
+
+const openConfig = async (adapter: AdapterMeta) => {
+    currentAdapter.value = adapter
+    configDialog.value = true
+    loadingConfig.value = true
+    adapterSchema.value = null
+    adapterConfig.value = {}
+
+    try {
+        const [schema, config] = await Promise.all([
+            AdaptersService.getAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGet({ adapterName: adapter.name })
+                .catch(() => null),
+            AdaptersService.getAdapterConfigApiV1AdaptersAdapterNameConfigGet({ adapterName: adapter.name })
+                .catch(() => ({}))
+        ])
+        adapterSchema.value = schema
+        adapterConfig.value = config || {}
+    } catch (e) {
+        console.error(e)
+    } finally {
+        loadingConfig.value = false
+    }
+}
+
+const saveConfig = async () => {
+    if (!currentAdapter.value) return
+    savingConfig.value = true
+    try {
+        await AdaptersService.setAdapterConfigApiV1AdaptersAdapterNameConfigPut({
+            adapterName: currentAdapter.value.name,
+            requestBody: adapterConfig.value
+        })
+        configDialog.value = false
+    } catch (e) {
+        console.error(e)
+        showSnackbar('Failed to save configuration', 'error')
+    } finally {
+        savingConfig.value = false
+    }
+}
+
+const loadPipUrls = async () => {
+    try {
+        extraIndexUrls.value = await PipService.listExtraIndexUrlsApiV1PipExtraIndexUrlsGet({}) || []
+    } catch (e) { console.error(e) }
+}
+
+const addIndexUrl = async () => {
+    if (!newIndexUrl.value) return
+    addingUrl.value = true
+    try {
+        await PipService.addExtraIndexUrlApiV1PipExtraIndexUrlsUrlPost({ url: newIndexUrl.value })
+        newIndexUrl.value = ''
+        await loadPipUrls()
+    } catch (e) {
+        console.error(e)
+    } finally {
+        addingUrl.value = false
+    }
+}
+
+const removeIndexUrl = async (url: string) => {
+    if (!confirm('Remove URL?')) return
+    try {
+        await PipService.deleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDelete({ url })
+        await loadPipUrls()
+    } catch (e) { console.error(e) }
+}
+
+const installPackage = async () => {
+    if (!installSpec.value) return
+    processing.value = true
+    pipMessage.value = null
+    try {
+        await PipService.installPackageApiV1PipPkgsSpecPost({
+            spec: installSpec.value,
+            force: force.value,
+            upgrade: upgrade.value
+        })
+        pipMessage.value = `Successfully installed ${installSpec.value}`
+        pipMessageType.value = 'success'
+        installSpec.value = ''
+    } catch (e) {
+        console.error(e)
+        pipMessage.value = 'Installation failed'
+        pipMessageType.value = 'error'
+    } finally {
+        processing.value = false
+    }
+}
+
+const uploadPackage = async () => {
+    const files = uploadFile.value
+    if (!files || files.length === 0) return
+    processing.value = true
+    pipMessage.value = 'Uploading...'
+    try {
+        const file = files[0]!
+        await PipService.installPackageByWhlApiV1PipPkgsWhlPost({
+            formData: { file: file as unknown as Blob },
+            force: force.value,
+            upgrade: upgrade.value
+        })
+        pipMessage.value = `Successfully installed ${file.name}`
+        pipMessageType.value = 'success'
+        uploadFile.value = null
+    } catch (e) {
+        console.error(e)
+        pipMessage.value = 'Upload failed'
+        pipMessageType.value = 'error'
+    } finally {
+        processing.value = false
+    }
+}
+
+const uninstallPackage = async () => {
+    if (!uninstallName.value) return
+    processing.value = true
+    pipMessage.value = null
+    try {
+        await PipService.uninstallPackageApiV1PipPkgsPackageNameDelete({
+            packageName: uninstallName.value,
+            removeLoadedModules: removeModules.value
+        })
+        pipMessage.value = `Successfully uninstalled ${uninstallName.value}`
+        pipMessageType.value = 'success'
+        uninstallName.value = ''
+    } catch (e) {
+        console.error(e)
+        pipMessage.value = 'Uninstall failed'
+        pipMessageType.value = 'error'
+    } finally {
+        processing.value = false
+    }
+}
+</script>
+
+<style scoped>
+.pip-section-card {
+    border: 1px solid rgba(0, 0, 0, 0.15) !important;
+    border-radius: 6px !important;
+}
+
+:root.v-theme--dark .pip-section-card {
+    border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Tab styling - rounded top, flat bottom */
+:deep(.v-tabs .v-tab) {
+    border-radius: 8px 8px 0 0 !important;
+}
+</style>

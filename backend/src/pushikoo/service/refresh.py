@@ -542,7 +542,7 @@ class CronService:
             for job_id in to_add:
                 cron_id, getter_instance_id, cron = cron_map[job_id]
                 cls._scheduler.add_job(
-                    func=lambda getter_instance_id=getter_instance_id: FlowService.FlowInstance(
+                    func=lambda getter_instance_id=getter_instance_id: FlowInstance(
                         getter_instance_id
                     ).refresh(),
                     trigger=CronService._parse_cron_to_trigger(cron),

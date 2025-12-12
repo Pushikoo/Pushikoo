@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def CORS_ORIGINS(self) -> list[str]:
+        if self.ENVIRONMENT == "local":
+            return ["*"]
         return [str(origin).rstrip("/") for origin in self.raw_cors_origins] + [
             self.FRONTEND_BASE_HOST
         ]

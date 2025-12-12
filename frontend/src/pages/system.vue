@@ -1,0 +1,125 @@
+<template>
+    <v-container fluid>
+        <!-- Page Header -->
+        <v-row class="mb-6">
+            <v-col cols="12">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-4">
+                    <div>
+                        <h1 class="text-h4 font-weight-bold mb-1">System Configuration</h1>
+                        <p class="text-body-2 text-medium-emphasis mb-0">
+                            Configure global system settings and policies
+                        </p>
+                    </div>
+                    <v-btn color="primary" size="large" prepend-icon="mdi-content-save" :loading="saving"
+                        :disabled="!schema" @click="saveConfig">
+                        Save Configuration
+                    </v-btn>
+                </div>
+            </v-col>
+        </v-row>
+
+        <!-- Content -->
+        <v-row>
+            <v-col cols="12">
+                <!-- Loading State -->
+                <v-card v-if="loading">
+                    <v-card-text>
+                        <LoadingSpinner text="Loading system configuration..." />
+                    </v-card-text>
+                </v-card>
+
+                <!-- Error State -->
+                <v-card v-else-if="!schema">
+                    <v-card-text class="text-center py-12">
+                        <v-icon icon="mdi-alert-circle-outline" size="64" color="error" class="mb-4"></v-icon>
+                        <div class="text-h6 text-medium-emphasis mb-2">Failed to Load Configuration</div>
+                        <div class="text-body-2 text-medium-emphasis mb-4">
+                            Could not load the configuration schema. Please try again.
+                        </div>
+                        <v-btn color="primary" variant="tonal" prepend-icon="mdi-refresh" @click="loadConfig">
+                            Retry
+                        </v-btn>
+                    </v-card-text>
+                </v-card>
+
+                <!-- Config Form -->
+                <v-card v-else>
+                    <v-card-text class="bg-background">
+                        <SchemaForm v-model="config" :schema="schema" :root-schema="schema" />
+                    </v-card-text>
+                </v-card>
+            </v-col>
+        </v-row>
+
+        <!-- Success Snackbar -->
+        <v-snackbar v-model="snackbar.show" :color="snackbar.color" location="bottom right" rounded="lg">
+            {{ snackbar.text }}
+            <template v-slot:actions>
+                <v-btn variant="text" @click="snackbar.show = false">Close</v-btn>
+            </template>
+        </v-snackbar>
+    </v-container>
+</template>
+
+<script lang="ts" setup>
+import { ref, onMounted, onActivated } from 'vue'
+import { SystemService } from '@/client'
+import SchemaForm from '@/components/SchemaForm.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+
+const config = ref<any>({})
+const schema = ref<any>(null)
+const loading = ref(false)
+const saving = ref(false)
+
+const snackbar = ref({
+    show: false,
+    text: '',
+    color: 'success'
+})
+
+const showSnackbar = (text: string, color = 'success') => {
+    snackbar.value.text = text
+    snackbar.value.color = color
+    snackbar.value.show = true
+}
+
+const loadConfig = async () => {
+    loading.value = true
+    try {
+        const [conf, sch] = await Promise.all([
+            SystemService.getSystemConfigApiV1SystemConfigGet(),
+            SystemService.getSystemConfigSchemaApiV1SystemConfigSchemaGet().catch(() => null)
+        ])
+        config.value = conf || {}
+        schema.value = sch
+    } catch (e) {
+        console.error(e)
+    } finally {
+        loading.value = false
+    }
+}
+
+onMounted(() => {
+    loadConfig()
+})
+
+onActivated(() => {
+    loadConfig()
+})
+
+const saveConfig = async () => {
+    saving.value = true
+    try {
+        await SystemService.setSystemConfigApiV1SystemConfigPut({
+            requestBody: config.value
+        })
+        showSnackbar('Configuration saved successfully', 'success')
+    } catch (e) {
+        console.error(e)
+        showSnackbar('Failed to save configuration', 'error')
+    } finally {
+        saving.value = false
+    }
+}
+</script>

@@ -19,3 +19,8 @@ def set_system_config(config: dict[str, Any]) -> SystemConfig:
     service = ConfigService(id_="system", model_type=SystemConfig)
     service.set(cfg)
     return service.get()
+
+
+@router.get("/config/schema")
+def get_system_config_schema() -> dict:
+    return SystemConfig.model_json_schema()

@@ -19,7 +19,14 @@ declare module 'vue-router/auto-routes' {
    */
   export interface RouteNamedMap {
     '/': RouteRecordInfo<'/', '/', Record<never, never>, Record<never, never>>,
+    '/adapters': RouteRecordInfo<'/adapters', '/adapters', Record<never, never>, Record<never, never>>,
+    '/crons': RouteRecordInfo<'/crons', '/crons', Record<never, never>, Record<never, never>>,
+    '/flows': RouteRecordInfo<'/flows', '/flows', Record<never, never>, Record<never, never>>,
+    '/instances': RouteRecordInfo<'/instances', '/instances', Record<never, never>, Record<never, never>>,
     '/login': RouteRecordInfo<'/login', '/login', Record<never, never>, Record<never, never>>,
+    '/messages': RouteRecordInfo<'/messages', '/messages', Record<never, never>, Record<never, never>>,
+    '/system': RouteRecordInfo<'/system', '/system', Record<never, never>, Record<never, never>>,
+    '/warnings': RouteRecordInfo<'/warnings', '/warnings', Record<never, never>, Record<never, never>>,
   }
 
   /**
@@ -37,8 +44,36 @@ declare module 'vue-router/auto-routes' {
       routes: '/'
       views: never
     }
+    'src/pages/adapters.vue': {
+      routes: '/adapters'
+      views: never
+    }
+    'src/pages/crons.vue': {
+      routes: '/crons'
+      views: never
+    }
+    'src/pages/flows.vue': {
+      routes: '/flows'
+      views: never
+    }
+    'src/pages/instances.vue': {
+      routes: '/instances'
+      views: never
+    }
     'src/pages/login.vue': {
       routes: '/login'
+      views: never
+    }
+    'src/pages/messages.vue': {
+      routes: '/messages'
+      views: never
+    }
+    'src/pages/system.vue': {
+      routes: '/system'
+      views: never
+    }
+    'src/pages/warnings.vue': {
+      routes: '/warnings'
       views: never
     }
   }

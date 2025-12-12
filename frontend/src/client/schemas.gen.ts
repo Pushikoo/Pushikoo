@@ -9,10 +9,15 @@ export const AdapterInstanceSchema = {
         identifier: {
             type: 'string',
             title: 'Identifier'
+        },
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
         }
     },
     type: 'object',
-    required: ['adapter_name', 'identifier'],
+    required: ['adapter_name', 'identifier', 'id'],
     title: 'AdapterInstance'
 } as const;
 
@@ -108,7 +113,7 @@ export const AttemptSchema = {
     title: 'Attempt'
 } as const;
 
-export const Body_install_whl_api_v1_pip_install_whl_postSchema = {
+export const Body_install_package_by_whl_api_v1_pip_pkgs_whl_postSchema = {
     properties: {
         file: {
             type: 'string',
@@ -118,11 +123,21 @@ export const Body_install_whl_api_v1_pip_install_whl_postSchema = {
     },
     type: 'object',
     required: ['file'],
-    title: 'Body_install_whl_api_v1_pip_install_whl_post'
+    title: 'Body_install_package_by_whl_api_v1_pip_pkgs_whl_post'
 } as const;
 
 export const CronSchema = {
     properties: {
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        getter_instance_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Getter Instance Id'
+        },
         getter_name: {
             type: 'string',
             title: 'Getter Name'
@@ -137,19 +152,16 @@ export const CronSchema = {
         }
     },
     type: 'object',
-    required: ['getter_name', 'getter_identifier', 'cron'],
+    required: ['id', 'getter_instance_id', 'getter_name', 'getter_identifier', 'cron'],
     title: 'Cron'
 } as const;
 
 export const CronCreateSchema = {
     properties: {
-        getter_name: {
+        getter_instance_id: {
             type: 'string',
-            title: 'Getter Name'
-        },
-        getter_identifier: {
-            type: 'string',
-            title: 'Getter Identifier'
+            format: 'uuid',
+            title: 'Getter Instance Id'
         },
         cron: {
             type: 'string',
@@ -157,8 +169,67 @@ export const CronCreateSchema = {
         }
     },
     type: 'object',
-    required: ['getter_name', 'getter_identifier', 'cron'],
+    required: ['getter_instance_id', 'cron'],
     title: 'CronCreate'
+} as const;
+
+export const FlowSchema = {
+    properties: {
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        nodes: {
+            items: {
+                type: 'string',
+                format: 'uuid'
+            },
+            type: 'array',
+            title: 'Nodes'
+        }
+    },
+    type: 'object',
+    required: ['id', 'nodes'],
+    title: 'Flow'
+} as const;
+
+export const FlowCreateSchema = {
+    properties: {
+        nodes: {
+            items: {
+                type: 'string',
+                format: 'uuid'
+            },
+            type: 'array',
+            title: 'Nodes'
+        }
+    },
+    type: 'object',
+    required: ['nodes'],
+    title: 'FlowCreate'
+} as const;
+
+export const FlowUpdateSchema = {
+    properties: {
+        nodes: {
+            anyOf: [
+                {
+                    items: {
+                        type: 'string',
+                        format: 'uuid'
+                    },
+                    type: 'array'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Nodes'
+        }
+    },
+    type: 'object',
+    title: 'FlowUpdate'
 } as const;
 
 export const HTTPValidationErrorSchema = {
@@ -177,6 +248,11 @@ export const HTTPValidationErrorSchema = {
 
 export const MessageSchema = {
     properties: {
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
         message_identifier: {
             type: 'string',
             title: 'Message Identifier'
@@ -194,7 +270,7 @@ export const MessageSchema = {
         }
     },
     type: 'object',
-    required: ['message_identifier', 'getter_name', 'ts', 'content'],
+    required: ['id', 'message_identifier', 'getter_name', 'ts', 'content'],
     title: 'Message'
 } as const;
 
@@ -339,71 +415,6 @@ export const PolicySchema = {
     title: 'Policy'
 } as const;
 
-export const PushStatusSchema = {
-    type: 'string',
-    enum: ['waiting', 'pushing', 'done', 'failed'],
-    title: 'PushStatus'
-} as const;
-
-export const PushTaskSchema = {
-    properties: {
-        pusher_adapter_name: {
-            type: 'string',
-            title: 'Pusher Adapter Name'
-        },
-        pusher_identifier: {
-            type: 'string',
-            title: 'Pusher Identifier'
-        },
-        message_identifier: {
-            type: 'string',
-            title: 'Message Identifier'
-        },
-        getter_name: {
-            type: 'string',
-            title: 'Getter Name'
-        },
-        status: {
-            '$ref': '#/components/schemas/PushStatus'
-        },
-        retry_count: {
-            type: 'integer',
-            title: 'Retry Count'
-        },
-        created_at: {
-            type: 'string',
-            title: 'Created At'
-        }
-    },
-    type: 'object',
-    required: ['pusher_adapter_name', 'pusher_identifier', 'message_identifier', 'getter_name', 'status', 'retry_count', 'created_at'],
-    title: 'PushTask'
-} as const;
-
-export const PushTaskCreateSchema = {
-    properties: {
-        pusher_adapter_name: {
-            type: 'string',
-            title: 'Pusher Adapter Name'
-        },
-        pusher_identifier: {
-            type: 'string',
-            title: 'Pusher Identifier'
-        },
-        message_identifier: {
-            type: 'string',
-            title: 'Message Identifier'
-        },
-        getter_name: {
-            type: 'string',
-            title: 'Getter Name'
-        }
-    },
-    type: 'object',
-    required: ['pusher_adapter_name', 'pusher_identifier', 'message_identifier', 'getter_name'],
-    title: 'PushTaskCreate'
-} as const;
-
 export const Struct_InputSchema = {
     properties: {
         content: {
@@ -466,25 +477,21 @@ export const StructImageSchema = {
             default: 'image'
         },
         source: {
-            anyOf: [
-                {
-                    items: {
-                        type: 'string'
-                    },
-                    type: 'array'
-                },
-                {
-                    type: 'string'
-                }
-            ],
-            title: 'Source'
+            type: 'string',
+            title: 'Source',
+            description: `Image URI. Accepts valid URI including:
+- Local files via 'file://' scheme (e.g., file:///path/to/image.png)
+- Remote images via 'http://' or 'https://'
+`
         },
         alt: {
             type: 'string',
             title: 'Alt',
+            description: 'Alternative text for image',
             default: ''
         }
     },
+    additionalProperties: true,
     type: 'object',
     required: ['source'],
     title: 'StructImage'
@@ -512,6 +519,7 @@ export const StructTextSchema = {
             default: false
         }
     },
+    additionalProperties: true,
     type: 'object',
     required: ['text'],
     title: 'StructText'
@@ -544,6 +552,7 @@ export const StructTitleSchema = {
             default: 1
         }
     },
+    additionalProperties: true,
     type: 'object',
     required: ['text'],
     title: 'StructTitle'
@@ -564,6 +573,7 @@ export const StructURLSchema = {
             '$ref': '#/components/schemas/StructText'
         }
     },
+    additionalProperties: true,
     type: 'object',
     required: ['source', 'title'],
     title: 'StructURL'
@@ -625,4 +635,17 @@ export const ValidationErrorSchema = {
     type: 'object',
     required: ['loc', 'msg', 'type'],
     title: 'ValidationError'
+} as const;
+
+export const WarningRecipientCreateSchema = {
+    properties: {
+        adapter_instance_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Adapter Instance Id'
+        }
+    },
+    type: 'object',
+    required: ['adapter_instance_id'],
+    title: 'WarningRecipientCreate'
 } as const;

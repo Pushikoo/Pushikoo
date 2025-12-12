@@ -3,6 +3,7 @@
 export type AdapterInstance = {
     adapter_name: string;
     identifier: string;
+    id: string;
 };
 
 export type AdapterMeta = {
@@ -32,20 +33,34 @@ export type Attempt = {
     getter_detail?: number;
 };
 
-export type Body_install_whl_api_v1_pip_install_whl_post = {
+export type Body_install_package_by_whl_api_v1_pip_pkgs_whl_post = {
     file: (Blob | File);
 };
 
 export type Cron = {
+    id: string;
+    getter_instance_id: string;
     getter_name: string;
     getter_identifier: string;
     cron: string;
 };
 
 export type CronCreate = {
-    getter_name: string;
-    getter_identifier: string;
+    getter_instance_id: string;
     cron: string;
+};
+
+export type Flow = {
+    id: string;
+    nodes: Array<(string)>;
+};
+
+export type FlowCreate = {
+    nodes: Array<(string)>;
+};
+
+export type FlowUpdate = {
+    nodes?: (Array<(string)> | null);
 };
 
 export type HTTPValidationError = {
@@ -53,6 +68,7 @@ export type HTTPValidationError = {
 };
 
 export type Message = {
+    id: string;
     message_identifier: string;
     getter_name: string;
     ts: number;
@@ -108,25 +124,6 @@ export type Policy = {
     attempt?: Attempt;
 };
 
-export type PushStatus = 'waiting' | 'pushing' | 'done' | 'failed';
-
-export type PushTask = {
-    pusher_adapter_name: string;
-    pusher_identifier: string;
-    message_identifier: string;
-    getter_name: string;
-    status: PushStatus;
-    retry_count: number;
-    created_at: string;
-};
-
-export type PushTaskCreate = {
-    pusher_adapter_name: string;
-    pusher_identifier: string;
-    message_identifier: string;
-    getter_name: string;
-};
-
 export type Struct_Input = {
     content?: Array<(StructText | StructTitle | StructImage | StructURL)>;
 };
@@ -137,8 +134,18 @@ export type Struct_Output = {
 
 export type StructImage = {
     type?: string;
-    source: (Array<(string)> | string);
+    /**
+     * Image URI. Accepts valid URI including:
+     * - Local files via 'file://' scheme (e.g., file:///path/to/image.png)
+     * - Remote images via 'http://' or 'https://'
+     *
+     */
+    source: string;
+    /**
+     * Alternative text for image
+     */
     alt?: string;
+    [key: string]: unknown | string;
 };
 
 export type StructText = {
@@ -146,6 +153,7 @@ export type StructText = {
     text: string;
     bold?: boolean;
     italic?: boolean;
+    [key: string]: unknown | string | boolean;
 };
 
 export type StructTitle = {
@@ -154,12 +162,14 @@ export type StructTitle = {
     bold?: boolean;
     italic?: boolean;
     heading?: number;
+    [key: string]: unknown | string | boolean | number;
 };
 
 export type StructURL = {
     type?: string;
     source: string;
     title: StructText;
+    [key: string]: unknown | string | StructText;
 };
 
 export type SystemConfig = {
@@ -173,126 +183,152 @@ export type ValidationError = {
     type: string;
 };
 
-export type ListAdaptersApiV1AdapterGetResponse = (Array<AdapterMeta>);
+export type WarningRecipientCreate = {
+    adapter_instance_id: string;
+};
 
-export type GetAdapterConfigApiV1AdapterAdapterNameConfigGetData = {
+export type ListAdaptersApiV1AdaptersGetResponse = (Array<AdapterMeta>);
+
+export type GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData = {
     adapterName: string;
 };
 
-export type GetAdapterConfigApiV1AdapterAdapterNameConfigGetResponse = ({
+export type GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse = ({
     [key: string]: unknown;
 });
 
-export type SetAdapterConfigApiV1AdapterAdapterNameConfigPostData = {
+export type SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData = {
     adapterName: string;
     requestBody: {
         [key: string]: unknown;
     };
 };
 
-export type SetAdapterConfigApiV1AdapterAdapterNameConfigPostResponse = ({
+export type SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse = ({
     [key: string]: unknown;
 });
 
-export type GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetData = {
+export type GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData = {
     adapterName: string;
 };
 
-export type GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetResponse = ({
+export type GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse = ({
     [key: string]: unknown;
 });
 
-export type GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetData = {
+export type GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData = {
     adapterName: string;
 };
 
-export type GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetResponse = ({
+export type GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse = ({
     [key: string]: unknown;
 });
 
-export type CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostData = {
-    adapterName: string;
-    identifier: string;
-};
-
-export type CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostResponse = (AdapterInstance);
-
-export type DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteData = {
-    adapterName: string;
-    identifier: string;
-};
-
-export type DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteResponse = (void);
-
-export type GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetData = {
-    adapterName: string;
-    identifier: string;
-};
-
-export type GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetResponse = ({
-    [key: string]: unknown;
-});
-
-export type SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostData = {
-    adapterName: string;
-    identifier: string;
-    requestBody: {
-        [key: string]: unknown;
-    };
-};
-
-export type SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostResponse = ({
-    [key: string]: unknown;
-});
-
-export type ListAdapterInstancesApiV1AdapterInstanceGetData = {
-    adapterName?: (string | null);
+export type ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData = {
+    adapterName: (string | null);
     identifier?: (string | null);
     limit?: (number | null);
     offset?: (number | null);
 };
 
-export type ListAdapterInstancesApiV1AdapterInstanceGetResponse = (Array<AdapterInstance>);
+export type ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse = (Array<AdapterInstance>);
 
-export type CreateCronApiV1CronPostData = {
+export type CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData = {
+    adapterName: string;
+    identifier: string;
+};
+
+export type CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse = (AdapterInstance);
+
+export type DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData = {
+    adapterName: string;
+    identifier: string;
+};
+
+export type DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse = (void);
+
+export type GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData = {
+    adapterName: string;
+    identifier: string;
+};
+
+export type GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse = ({
+    [key: string]: unknown;
+});
+
+export type SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData = {
+    adapterName: string;
+    identifier: string;
+    requestBody: {
+        [key: string]: unknown;
+    };
+};
+
+export type SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse = ({
+    [key: string]: unknown;
+});
+
+export type CreateCronApiV1CronsPostData = {
     requestBody: CronCreate;
 };
 
-export type CreateCronApiV1CronPostResponse = (Cron);
+export type CreateCronApiV1CronsPostResponse = (Cron);
 
-export type ListCronsApiV1CronGetData = {
+export type ListCronsApiV1CronsGetData = {
     cron?: (string | null);
-    getterIdentifier?: (string | null);
-    getterName?: (string | null);
+    getterInstanceId?: (string | null);
     limit?: (number | null);
     offset?: (number | null);
 };
 
-export type ListCronsApiV1CronGetResponse = (Array<Cron>);
+export type ListCronsApiV1CronsGetResponse = (Array<Cron>);
 
-export type DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteData = {
-    cron: string;
-    getterIdentifier: string;
-    getterName: string;
+export type DeleteCronApiV1CronsCronIdDeleteData = {
+    cronId: string;
 };
 
-export type DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteResponse = (void);
+export type DeleteCronApiV1CronsCronIdDeleteResponse = (void);
 
-export type ServeIndexGetResponse = (unknown);
-
-export type ServeSpaFullPathGetData = {
-    fullPath: string;
+export type CreateFlowApiV1FlowsPostData = {
+    requestBody: FlowCreate;
 };
 
-export type ServeSpaFullPathGetResponse = (unknown);
+export type CreateFlowApiV1FlowsPostResponse = (Flow);
 
-export type CreateMessageApiV1MessagePostData = {
+export type ListFlowsApiV1FlowsGetData = {
+    getterInstanceId?: (string | null);
+    limit?: (number | null);
+    offset?: (number | null);
+};
+
+export type ListFlowsApiV1FlowsGetResponse = (Array<Flow>);
+
+export type GetFlowApiV1FlowsFlowIdGetData = {
+    flowId: string;
+};
+
+export type GetFlowApiV1FlowsFlowIdGetResponse = (Flow);
+
+export type UpdateFlowApiV1FlowsFlowIdPutData = {
+    flowId: string;
+    requestBody: FlowUpdate;
+};
+
+export type UpdateFlowApiV1FlowsFlowIdPutResponse = (Flow);
+
+export type DeleteFlowApiV1FlowsFlowIdDeleteData = {
+    flowId: string;
+};
+
+export type DeleteFlowApiV1FlowsFlowIdDeleteResponse = (void);
+
+export type CreateMessageApiV1MessagesPostData = {
     requestBody: MessageCreate;
 };
 
-export type CreateMessageApiV1MessagePostResponse = (Message);
+export type CreateMessageApiV1MessagesPostResponse = (Message);
 
-export type ListMessagesApiV1MessageGetData = {
+export type ListMessagesApiV1MessagesGetData = {
     getterName?: (string | null);
     limit?: (number | null);
     messageIdentifier?: (string | null);
@@ -303,56 +339,53 @@ export type ListMessagesApiV1MessageGetData = {
     tsTo?: (number | null);
 };
 
-export type ListMessagesApiV1MessageGetResponse = (Array<Message>);
+export type ListMessagesApiV1MessagesGetResponse = (Array<Message>);
 
-export type GetMessageApiV1MessageGetterNameMessageIdentifierGetData = {
-    getterName: string;
-    messageIdentifier: string;
+export type GetMessageApiV1MessagesMessageIdGetData = {
+    messageId: string;
 };
 
-export type GetMessageApiV1MessageGetterNameMessageIdentifierGetResponse = (Message);
+export type GetMessageApiV1MessagesMessageIdGetResponse = (Message);
 
-export type DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteData = {
-    getterName: string;
-    messageIdentifier: string;
+export type DeleteMessageApiV1MessagesMessageIdDeleteData = {
+    messageId: string;
 };
 
-export type DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteResponse = (void);
+export type DeleteMessageApiV1MessagesMessageIdDeleteResponse = (void);
 
-export type UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchData = {
-    getterName: string;
-    messageIdentifier: string;
+export type UpdateMessageApiV1MessagesMessageIdPatchData = {
+    messageId: string;
     requestBody: MessageUpdate;
 };
 
-export type UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchResponse = (void);
+export type UpdateMessageApiV1MessagesMessageIdPatchResponse = (Message);
 
 export type SsoLoginApiV1OauthLoginGetResponse = (unknown);
 
 export type SsoCallbackApiV1OauthCallbackGetResponse = (unknown);
 
-export type InstallApiV1PipInstallSpecPostData = {
+export type InstallPackageByWhlApiV1PipPkgsWhlPostData = {
+    force?: boolean;
+    formData: Body_install_package_by_whl_api_v1_pip_pkgs_whl_post;
+    upgrade?: boolean;
+};
+
+export type InstallPackageByWhlApiV1PipPkgsWhlPostResponse = (unknown);
+
+export type InstallPackageApiV1PipPkgsSpecPostData = {
     force?: boolean;
     spec: string;
     upgrade?: boolean;
 };
 
-export type InstallApiV1PipInstallSpecPostResponse = (unknown);
+export type InstallPackageApiV1PipPkgsSpecPostResponse = (unknown);
 
-export type InstallWhlApiV1PipInstallWhlPostData = {
-    force?: boolean;
-    formData: Body_install_whl_api_v1_pip_install_whl_post;
-    upgrade?: boolean;
-};
-
-export type InstallWhlApiV1PipInstallWhlPostResponse = (unknown);
-
-export type UninstallApiV1PipUninstallPackageNamePostData = {
+export type UninstallPackageApiV1PipPkgsPackageNameDeleteData = {
     packageName: string;
     removeLoadedModules?: boolean;
 };
 
-export type UninstallApiV1PipUninstallPackageNamePostResponse = (unknown);
+export type UninstallPackageApiV1PipPkgsPackageNameDeleteResponse = (void);
 
 export type ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData = {
     limit?: (number | null);
@@ -379,68 +412,43 @@ export type DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData = {
 
 export type DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse = (void);
 
-export type CreatePushTaskApiV1PushtaskPostData = {
-    requestBody: PushTaskCreate;
+export type ServeIndexGetResponse = (unknown);
+
+export type ServeSpaFullPathGetData = {
+    fullPath: string;
 };
 
-export type CreatePushTaskApiV1PushtaskPostResponse = (PushTask);
-
-export type ListPushTasksApiV1PushtaskGetData = {
-    getterName?: (string | null);
-    limit?: (number | null);
-    messageIdentifier?: (string | null);
-    offset?: (number | null);
-    pusherAdapterName?: (string | null);
-    pusherIdentifier?: (string | null);
-    status?: (PushStatus | null);
-};
-
-export type ListPushTasksApiV1PushtaskGetResponse = (Array<PushTask>);
-
-export type GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetData = {
-    getterName: string;
-    messageIdentifier: string;
-    pusherAdapterName: string;
-    pusherIdentifier: string;
-};
-
-export type GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetResponse = (PushTask);
-
-export type DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteData = {
-    getterName: string;
-    messageIdentifier: string;
-    pusherAdapterName: string;
-    pusherIdentifier: string;
-};
-
-export type DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteResponse = (void);
+export type ServeSpaFullPathGetResponse = (unknown);
 
 export type GetSystemConfigApiV1SystemConfigGetResponse = (SystemConfig);
 
-export type SetSystemConfigApiV1SystemConfigPostData = {
+export type SetSystemConfigApiV1SystemConfigPutData = {
     requestBody: {
         [key: string]: unknown;
     };
 };
 
-export type SetSystemConfigApiV1SystemConfigPostResponse = (SystemConfig);
+export type SetSystemConfigApiV1SystemConfigPutResponse = (SystemConfig);
 
-export type AddRecipientApiV1WarningRecipientPostData = {
-    requestBody: AdapterInstance;
+export type GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse = ({
+    [key: string]: unknown;
+});
+
+export type AddRecipientApiV1WarningsRecipientsPostData = {
+    requestBody: WarningRecipientCreate;
 };
 
-export type AddRecipientApiV1WarningRecipientPostResponse = (unknown);
+export type AddRecipientApiV1WarningsRecipientsPostResponse = (AdapterInstance);
 
-export type ListRecipientsApiV1WarningRecipientGetData = {
+export type ListRecipientsApiV1WarningsRecipientsGetData = {
     limit?: (number | null);
     offset?: (number | null);
 };
 
-export type ListRecipientsApiV1WarningRecipientGetResponse = (Array<AdapterInstance>);
+export type ListRecipientsApiV1WarningsRecipientsGetResponse = (Array<AdapterInstance>);
 
-export type DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteData = {
-    adapterName: string;
-    identifier: string;
+export type DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData = {
+    adapterInstanceId: string;
 };
 
-export type DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteResponse = (void);
+export type DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse = (void);

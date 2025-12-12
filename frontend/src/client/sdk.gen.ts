@@ -3,18 +3,18 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { ListAdaptersApiV1AdapterGetResponse, GetAdapterConfigApiV1AdapterAdapterNameConfigGetData, GetAdapterConfigApiV1AdapterAdapterNameConfigGetResponse, SetAdapterConfigApiV1AdapterAdapterNameConfigPostData, SetAdapterConfigApiV1AdapterAdapterNameConfigPostResponse, GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetData, GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetResponse, GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetData, GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetResponse, CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostData, CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostResponse, DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteData, DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteResponse, GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetData, GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetResponse, SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostData, SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostResponse, ListAdapterInstancesApiV1AdapterInstanceGetData, ListAdapterInstancesApiV1AdapterInstanceGetResponse, CreateCronApiV1CronPostData, CreateCronApiV1CronPostResponse, ListCronsApiV1CronGetData, ListCronsApiV1CronGetResponse, DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteData, DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteResponse, ServeIndexGetResponse, ServeSpaFullPathGetData, ServeSpaFullPathGetResponse, CreateMessageApiV1MessagePostData, CreateMessageApiV1MessagePostResponse, ListMessagesApiV1MessageGetData, ListMessagesApiV1MessageGetResponse, GetMessageApiV1MessageGetterNameMessageIdentifierGetData, GetMessageApiV1MessageGetterNameMessageIdentifierGetResponse, DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteData, DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteResponse, UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchData, UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchResponse, SsoLoginApiV1OauthLoginGetResponse, SsoCallbackApiV1OauthCallbackGetResponse, InstallApiV1PipInstallSpecPostData, InstallApiV1PipInstallSpecPostResponse, InstallWhlApiV1PipInstallWhlPostData, InstallWhlApiV1PipInstallWhlPostResponse, UninstallApiV1PipUninstallPackageNamePostData, UninstallApiV1PipUninstallPackageNamePostResponse, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse, CreatePushTaskApiV1PushtaskPostData, CreatePushTaskApiV1PushtaskPostResponse, ListPushTasksApiV1PushtaskGetData, ListPushTasksApiV1PushtaskGetResponse, GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetData, GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetResponse, DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteData, DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteResponse, GetSystemConfigApiV1SystemConfigGetResponse, SetSystemConfigApiV1SystemConfigPostData, SetSystemConfigApiV1SystemConfigPostResponse, AddRecipientApiV1WarningRecipientPostData, AddRecipientApiV1WarningRecipientPostResponse, ListRecipientsApiV1WarningRecipientGetData, ListRecipientsApiV1WarningRecipientGetResponse, DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteData, DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteResponse } from './types.gen';
+import type { ListAdaptersApiV1AdaptersGetResponse, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse, CreateCronApiV1CronsPostData, CreateCronApiV1CronsPostResponse, ListCronsApiV1CronsGetData, ListCronsApiV1CronsGetResponse, DeleteCronApiV1CronsCronIdDeleteData, DeleteCronApiV1CronsCronIdDeleteResponse, CreateFlowApiV1FlowsPostData, CreateFlowApiV1FlowsPostResponse, ListFlowsApiV1FlowsGetData, ListFlowsApiV1FlowsGetResponse, GetFlowApiV1FlowsFlowIdGetData, GetFlowApiV1FlowsFlowIdGetResponse, UpdateFlowApiV1FlowsFlowIdPutData, UpdateFlowApiV1FlowsFlowIdPutResponse, DeleteFlowApiV1FlowsFlowIdDeleteData, DeleteFlowApiV1FlowsFlowIdDeleteResponse, CreateMessageApiV1MessagesPostData, CreateMessageApiV1MessagesPostResponse, ListMessagesApiV1MessagesGetData, ListMessagesApiV1MessagesGetResponse, GetMessageApiV1MessagesMessageIdGetData, GetMessageApiV1MessagesMessageIdGetResponse, DeleteMessageApiV1MessagesMessageIdDeleteData, DeleteMessageApiV1MessagesMessageIdDeleteResponse, UpdateMessageApiV1MessagesMessageIdPatchData, UpdateMessageApiV1MessagesMessageIdPatchResponse, SsoLoginApiV1OauthLoginGetResponse, SsoCallbackApiV1OauthCallbackGetResponse, InstallPackageByWhlApiV1PipPkgsWhlPostData, InstallPackageByWhlApiV1PipPkgsWhlPostResponse, InstallPackageApiV1PipPkgsSpecPostData, InstallPackageApiV1PipPkgsSpecPostResponse, UninstallPackageApiV1PipPkgsPackageNameDeleteData, UninstallPackageApiV1PipPkgsPackageNameDeleteResponse, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse, ServeIndexGetResponse, ServeSpaFullPathGetData, ServeSpaFullPathGetResponse, GetSystemConfigApiV1SystemConfigGetResponse, SetSystemConfigApiV1SystemConfigPutData, SetSystemConfigApiV1SystemConfigPutResponse, GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse, AddRecipientApiV1WarningsRecipientsPostData, AddRecipientApiV1WarningsRecipientsPostResponse, ListRecipientsApiV1WarningsRecipientsGetData, ListRecipientsApiV1WarningsRecipientsGetResponse, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse } from './types.gen';
 
-export class AdapterService {
+export class AdaptersService {
     /**
      * List Adapters
      * @returns AdapterMeta Successful Response
      * @throws ApiError
      */
-    public static listAdaptersApiV1AdapterGet(): CancelablePromise<ListAdaptersApiV1AdapterGetResponse> {
+    public static listAdaptersApiV1AdaptersGet(): CancelablePromise<ListAdaptersApiV1AdaptersGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter'
+            url: '/api/v1/adapters'
         });
     }
     
@@ -25,10 +25,10 @@ export class AdapterService {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterConfigApiV1AdapterAdapterNameConfigGet(data: GetAdapterConfigApiV1AdapterAdapterNameConfigGetData): CancelablePromise<GetAdapterConfigApiV1AdapterAdapterNameConfigGetResponse> {
+    public static getAdapterConfigApiV1AdaptersAdapterNameConfigGet(data: GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData): CancelablePromise<GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter/{adapter_name}/config',
+            url: '/api/v1/adapters/{adapter_name}/config',
             path: {
                 adapter_name: data.adapterName
             },
@@ -46,10 +46,10 @@ export class AdapterService {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static setAdapterConfigApiV1AdapterAdapterNameConfigPost(data: SetAdapterConfigApiV1AdapterAdapterNameConfigPostData): CancelablePromise<SetAdapterConfigApiV1AdapterAdapterNameConfigPostResponse> {
+    public static setAdapterConfigApiV1AdaptersAdapterNameConfigPut(data: SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData): CancelablePromise<SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/adapter/{adapter_name}/config',
+            method: 'PUT',
+            url: '/api/v1/adapters/{adapter_name}/config',
             path: {
                 adapter_name: data.adapterName
             },
@@ -68,10 +68,10 @@ export class AdapterService {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGet(data: GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetData): CancelablePromise<GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetResponse> {
+    public static getAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGet(data: GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData): CancelablePromise<GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter/{adapter_name}/config-schema',
+            url: '/api/v1/adapters/{adapter_name}/config/schema',
             path: {
                 adapter_name: data.adapterName
             },
@@ -88,10 +88,10 @@ export class AdapterService {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGet(data: GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetData): CancelablePromise<GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetResponse> {
+    public static getAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGet(data: GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData): CancelablePromise<GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter/{adapter_name}/instance-config-schema',
+            url: '/api/v1/adapters/{adapter_name}/instance-config/schema',
             path: {
                 adapter_name: data.adapterName
             },
@@ -100,9 +100,35 @@ export class AdapterService {
             }
         });
     }
-}
-
-export class AdapterInstanceService {
+    
+    /**
+     * List Adapter Instances
+     * @param data The data for the request.
+     * @param data.adapterName
+     * @param data.identifier
+     * @param data.limit
+     * @param data.offset
+     * @returns AdapterInstance Successful Response
+     * @throws ApiError
+     */
+    public static listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet(data: ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData): CancelablePromise<ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/adapters/{adapter_name}/instances',
+            path: {
+                adapter_name: data.adapterName
+            },
+            query: {
+                identifier: data.identifier,
+                limit: data.limit,
+                offset: data.offset
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
     /**
      * Create Adapter Instance
      * @param data The data for the request.
@@ -111,10 +137,10 @@ export class AdapterInstanceService {
      * @returns AdapterInstance Successful Response
      * @throws ApiError
      */
-    public static createAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPost(data: CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostData): CancelablePromise<CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostResponse> {
+    public static createAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPost(data: CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData): CancelablePromise<CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -133,10 +159,10 @@ export class AdapterInstanceService {
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDelete(data: DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteData): CancelablePromise<DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteResponse> {
+    public static deleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDelete(data: DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData): CancelablePromise<DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -155,10 +181,10 @@ export class AdapterInstanceService {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGet(data: GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetData): CancelablePromise<GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetResponse> {
+    public static getAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGet(data: GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData): CancelablePromise<GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}/config',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}/config',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -178,10 +204,10 @@ export class AdapterInstanceService {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static setAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPost(data: SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostData): CancelablePromise<SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostResponse> {
+    public static setAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPut(data: SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData): CancelablePromise<SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}/config',
+            method: 'PUT',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}/config',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -193,35 +219,9 @@ export class AdapterInstanceService {
             }
         });
     }
-    
-    /**
-     * List Adapter Instances
-     * @param data The data for the request.
-     * @param data.adapterName
-     * @param data.identifier
-     * @param data.limit
-     * @param data.offset
-     * @returns AdapterInstance Successful Response
-     * @throws ApiError
-     */
-    public static listAdapterInstancesApiV1AdapterInstanceGet(data: ListAdapterInstancesApiV1AdapterInstanceGetData = {}): CancelablePromise<ListAdapterInstancesApiV1AdapterInstanceGetResponse> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/v1/adapter-instance',
-            query: {
-                adapter_name: data.adapterName,
-                identifier: data.identifier,
-                limit: data.limit,
-                offset: data.offset
-            },
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
 }
 
-export class CronService {
+export class CronsService {
     /**
      * Create Cron
      * @param data The data for the request.
@@ -229,10 +229,10 @@ export class CronService {
      * @returns Cron Successful Response
      * @throws ApiError
      */
-    public static createCronApiV1CronPost(data: CreateCronApiV1CronPostData): CancelablePromise<CreateCronApiV1CronPostResponse> {
+    public static createCronApiV1CronsPost(data: CreateCronApiV1CronsPostData): CancelablePromise<CreateCronApiV1CronsPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/cron',
+            url: '/api/v1/crons',
             body: data.requestBody,
             mediaType: 'application/json',
             errors: {
@@ -244,21 +244,19 @@ export class CronService {
     /**
      * List Crons
      * @param data The data for the request.
-     * @param data.getterName
-     * @param data.getterIdentifier
+     * @param data.getterInstanceId
      * @param data.cron
      * @param data.limit
      * @param data.offset
      * @returns Cron Successful Response
      * @throws ApiError
      */
-    public static listCronsApiV1CronGet(data: ListCronsApiV1CronGetData = {}): CancelablePromise<ListCronsApiV1CronGetResponse> {
+    public static listCronsApiV1CronsGet(data: ListCronsApiV1CronsGetData = {}): CancelablePromise<ListCronsApiV1CronsGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/cron',
+            url: '/api/v1/crons',
             query: {
-                getter_name: data.getterName,
-                getter_identifier: data.getterIdentifier,
+                getter_instance_id: data.getterInstanceId,
                 cron: data.cron,
                 limit: data.limit,
                 offset: data.offset
@@ -272,20 +270,16 @@ export class CronService {
     /**
      * Delete Cron
      * @param data The data for the request.
-     * @param data.getterName
-     * @param data.getterIdentifier
-     * @param data.cron
+     * @param data.cronId
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteCronApiV1CronGetterNameGetterIdentifierCronDelete(data: DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteData): CancelablePromise<DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteResponse> {
+    public static deleteCronApiV1CronsCronIdDelete(data: DeleteCronApiV1CronsCronIdDeleteData): CancelablePromise<DeleteCronApiV1CronsCronIdDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/cron/{getter_name}/{getter_identifier}/{cron}',
+            url: '/api/v1/crons/{cron_id}',
             path: {
-                getter_name: data.getterName,
-                getter_identifier: data.getterIdentifier,
-                cron: data.cron
+                cron_id: data.cronId
             },
             errors: {
                 422: 'Validation Error'
@@ -294,32 +288,106 @@ export class CronService {
     }
 }
 
-export class DefaultService {
+export class FlowsService {
     /**
-     * Serve Index
-     * @returns unknown Successful Response
+     * Create Flow
+     * @param data The data for the request.
+     * @param data.requestBody
+     * @returns Flow Successful Response
      * @throws ApiError
      */
-    public static serveIndexGet(): CancelablePromise<ServeIndexGetResponse> {
+    public static createFlowApiV1FlowsPost(data: CreateFlowApiV1FlowsPostData): CancelablePromise<CreateFlowApiV1FlowsPostResponse> {
         return __request(OpenAPI, {
-            method: 'GET',
-            url: '/'
+            method: 'POST',
+            url: '/api/v1/flows',
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
         });
     }
     
     /**
-     * Serve Spa
+     * List Flows
      * @param data The data for the request.
-     * @param data.fullPath
-     * @returns unknown Successful Response
+     * @param data.getterInstanceId
+     * @param data.limit
+     * @param data.offset
+     * @returns Flow Successful Response
      * @throws ApiError
      */
-    public static serveSpaFullPathGet(data: ServeSpaFullPathGetData): CancelablePromise<ServeSpaFullPathGetResponse> {
+    public static listFlowsApiV1FlowsGet(data: ListFlowsApiV1FlowsGetData = {}): CancelablePromise<ListFlowsApiV1FlowsGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/{full_path}',
+            url: '/api/v1/flows',
+            query: {
+                getter_instance_id: data.getterInstanceId,
+                limit: data.limit,
+                offset: data.offset
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Get Flow
+     * @param data The data for the request.
+     * @param data.flowId
+     * @returns Flow Successful Response
+     * @throws ApiError
+     */
+    public static getFlowApiV1FlowsFlowIdGet(data: GetFlowApiV1FlowsFlowIdGetData): CancelablePromise<GetFlowApiV1FlowsFlowIdGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/flows/{flow_id}',
             path: {
-                full_path: data.fullPath
+                flow_id: data.flowId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Update Flow
+     * @param data The data for the request.
+     * @param data.flowId
+     * @param data.requestBody
+     * @returns Flow Successful Response
+     * @throws ApiError
+     */
+    public static updateFlowApiV1FlowsFlowIdPut(data: UpdateFlowApiV1FlowsFlowIdPutData): CancelablePromise<UpdateFlowApiV1FlowsFlowIdPutResponse> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/api/v1/flows/{flow_id}',
+            path: {
+                flow_id: data.flowId
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Delete Flow
+     * @param data The data for the request.
+     * @param data.flowId
+     * @returns void Successful Response
+     * @throws ApiError
+     */
+    public static deleteFlowApiV1FlowsFlowIdDelete(data: DeleteFlowApiV1FlowsFlowIdDeleteData): CancelablePromise<DeleteFlowApiV1FlowsFlowIdDeleteResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/flows/{flow_id}',
+            path: {
+                flow_id: data.flowId
             },
             errors: {
                 422: 'Validation Error'
@@ -328,7 +396,7 @@ export class DefaultService {
     }
 }
 
-export class MessageService {
+export class MessagesService {
     /**
      * Create Message
      * @param data The data for the request.
@@ -336,10 +404,10 @@ export class MessageService {
      * @returns Message Successful Response
      * @throws ApiError
      */
-    public static createMessageApiV1MessagePost(data: CreateMessageApiV1MessagePostData): CancelablePromise<CreateMessageApiV1MessagePostResponse> {
+    public static createMessageApiV1MessagesPost(data: CreateMessageApiV1MessagesPostData): CancelablePromise<CreateMessageApiV1MessagesPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/message',
+            url: '/api/v1/messages',
             body: data.requestBody,
             mediaType: 'application/json',
             errors: {
@@ -362,10 +430,10 @@ export class MessageService {
      * @returns Message Successful Response
      * @throws ApiError
      */
-    public static listMessagesApiV1MessageGet(data: ListMessagesApiV1MessageGetData = {}): CancelablePromise<ListMessagesApiV1MessageGetResponse> {
+    public static listMessagesApiV1MessagesGet(data: ListMessagesApiV1MessagesGetData = {}): CancelablePromise<ListMessagesApiV1MessagesGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/message',
+            url: '/api/v1/messages',
             query: {
                 message_identifier: data.messageIdentifier,
                 getter_name: data.getterName,
@@ -385,18 +453,16 @@ export class MessageService {
     /**
      * Get Message
      * @param data The data for the request.
-     * @param data.messageIdentifier
-     * @param data.getterName
+     * @param data.messageId
      * @returns Message Successful Response
      * @throws ApiError
      */
-    public static getMessageApiV1MessageGetterNameMessageIdentifierGet(data: GetMessageApiV1MessageGetterNameMessageIdentifierGetData): CancelablePromise<GetMessageApiV1MessageGetterNameMessageIdentifierGetResponse> {
+    public static getMessageApiV1MessagesMessageIdGet(data: GetMessageApiV1MessagesMessageIdGetData): CancelablePromise<GetMessageApiV1MessagesMessageIdGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/message/{getter_name}/{message_identifier}',
+            url: '/api/v1/messages/{message_id}',
             path: {
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName
+                message_id: data.messageId
             },
             errors: {
                 422: 'Validation Error'
@@ -407,18 +473,16 @@ export class MessageService {
     /**
      * Delete Message
      * @param data The data for the request.
-     * @param data.messageIdentifier
-     * @param data.getterName
+     * @param data.messageId
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteMessageApiV1MessageGetterNameMessageIdentifierDelete(data: DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteData): CancelablePromise<DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteResponse> {
+    public static deleteMessageApiV1MessagesMessageIdDelete(data: DeleteMessageApiV1MessagesMessageIdDeleteData): CancelablePromise<DeleteMessageApiV1MessagesMessageIdDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/message/{getter_name}/{message_identifier}',
+            url: '/api/v1/messages/{message_id}',
             path: {
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName
+                message_id: data.messageId
             },
             errors: {
                 422: 'Validation Error'
@@ -429,19 +493,17 @@ export class MessageService {
     /**
      * Update Message
      * @param data The data for the request.
-     * @param data.messageIdentifier
-     * @param data.getterName
+     * @param data.messageId
      * @param data.requestBody
-     * @returns void Successful Response
+     * @returns Message Successful Response
      * @throws ApiError
      */
-    public static updateMessageApiV1MessageGetterNameMessageIdentifierPatch(data: UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchData): CancelablePromise<UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchResponse> {
+    public static updateMessageApiV1MessagesMessageIdPatch(data: UpdateMessageApiV1MessagesMessageIdPatchData): CancelablePromise<UpdateMessageApiV1MessagesMessageIdPatchResponse> {
         return __request(OpenAPI, {
             method: 'PATCH',
-            url: '/api/v1/message/{getter_name}/{message_identifier}',
+            url: '/api/v1/messages/{message_id}',
             path: {
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName
+                message_id: data.messageId
             },
             body: data.requestBody,
             mediaType: 'application/json',
@@ -480,7 +542,32 @@ export class OauthV1Service {
 
 export class PipService {
     /**
-     * Install
+     * Install Package By Whl
+     * @param data The data for the request.
+     * @param data.formData
+     * @param data.force
+     * @param data.upgrade
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static installPackageByWhlApiV1PipPkgsWhlPost(data: InstallPackageByWhlApiV1PipPkgsWhlPostData): CancelablePromise<InstallPackageByWhlApiV1PipPkgsWhlPostResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/pip/pkgs/whl',
+            query: {
+                force: data.force,
+                upgrade: data.upgrade
+            },
+            formData: data.formData,
+            mediaType: 'multipart/form-data',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Install Package
      * @param data The data for the request.
      * @param data.spec
      * @param data.force
@@ -488,10 +575,10 @@ export class PipService {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static installApiV1PipInstallSpecPost(data: InstallApiV1PipInstallSpecPostData): CancelablePromise<InstallApiV1PipInstallSpecPostResponse> {
+    public static installPackageApiV1PipPkgsSpecPost(data: InstallPackageApiV1PipPkgsSpecPostData): CancelablePromise<InstallPackageApiV1PipPkgsSpecPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/pip/install/{spec}',
+            url: '/api/v1/pip/pkgs/{spec}',
             path: {
                 spec: data.spec
             },
@@ -506,42 +593,17 @@ export class PipService {
     }
     
     /**
-     * Install Whl
-     * @param data The data for the request.
-     * @param data.formData
-     * @param data.force
-     * @param data.upgrade
-     * @returns unknown Successful Response
-     * @throws ApiError
-     */
-    public static installWhlApiV1PipInstallWhlPost(data: InstallWhlApiV1PipInstallWhlPostData): CancelablePromise<InstallWhlApiV1PipInstallWhlPostResponse> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/pip/install/whl',
-            query: {
-                force: data.force,
-                upgrade: data.upgrade
-            },
-            formData: data.formData,
-            mediaType: 'multipart/form-data',
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * Uninstall
+     * Uninstall Package
      * @param data The data for the request.
      * @param data.packageName
      * @param data.removeLoadedModules
-     * @returns unknown Successful Response
+     * @returns void Successful Response
      * @throws ApiError
      */
-    public static uninstallApiV1PipUninstallPackageNamePost(data: UninstallApiV1PipUninstallPackageNamePostData): CancelablePromise<UninstallApiV1PipUninstallPackageNamePostResponse> {
+    public static uninstallPackageApiV1PipPkgsPackageNameDelete(data: UninstallPackageApiV1PipPkgsPackageNameDeleteData): CancelablePromise<UninstallPackageApiV1PipPkgsPackageNameDeleteResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/pip/uninstall/{package_name}',
+            method: 'DELETE',
+            url: '/api/v1/pip/pkgs/{package_name}',
             path: {
                 package_name: data.packageName
             },
@@ -637,103 +699,32 @@ export class PipService {
     }
 }
 
-export class PushtaskService {
+export class SpaService {
     /**
-     * Create Push Task
-     * @param data The data for the request.
-     * @param data.requestBody
-     * @returns PushTask Successful Response
+     * Serve Index
+     * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static createPushTaskApiV1PushtaskPost(data: CreatePushTaskApiV1PushtaskPostData): CancelablePromise<CreatePushTaskApiV1PushtaskPostResponse> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/pushtask',
-            body: data.requestBody,
-            mediaType: 'application/json',
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * List Push Tasks
-     * @param data The data for the request.
-     * @param data.pusherAdapterName
-     * @param data.pusherIdentifier
-     * @param data.messageIdentifier
-     * @param data.getterName
-     * @param data.status
-     * @param data.limit
-     * @param data.offset
-     * @returns PushTask Successful Response
-     * @throws ApiError
-     */
-    public static listPushTasksApiV1PushtaskGet(data: ListPushTasksApiV1PushtaskGetData = {}): CancelablePromise<ListPushTasksApiV1PushtaskGetResponse> {
+    public static serveIndexGet(): CancelablePromise<ServeIndexGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/pushtask',
-            query: {
-                pusher_adapter_name: data.pusherAdapterName,
-                pusher_identifier: data.pusherIdentifier,
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName,
-                status: data.status,
-                limit: data.limit,
-                offset: data.offset
-            },
-            errors: {
-                422: 'Validation Error'
-            }
+            url: '/'
         });
     }
     
     /**
-     * Get Push Task
+     * Serve Spa
      * @param data The data for the request.
-     * @param data.pusherAdapterName
-     * @param data.pusherIdentifier
-     * @param data.getterName
-     * @param data.messageIdentifier
-     * @returns PushTask Successful Response
+     * @param data.fullPath
+     * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGet(data: GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetData): CancelablePromise<GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetResponse> {
+    public static serveSpaFullPathGet(data: ServeSpaFullPathGetData): CancelablePromise<ServeSpaFullPathGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/pushtask/{pusher_adapter_name}/{pusher_identifier}/{getter_name}/{message_identifier}',
+            url: '/{full_path}',
             path: {
-                pusher_adapter_name: data.pusherAdapterName,
-                pusher_identifier: data.pusherIdentifier,
-                getter_name: data.getterName,
-                message_identifier: data.messageIdentifier
-            },
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * Delete Push Task
-     * @param data The data for the request.
-     * @param data.pusherAdapterName
-     * @param data.pusherIdentifier
-     * @param data.getterName
-     * @param data.messageIdentifier
-     * @returns void Successful Response
-     * @throws ApiError
-     */
-    public static deletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDelete(data: DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteData): CancelablePromise<DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteResponse> {
-        return __request(OpenAPI, {
-            method: 'DELETE',
-            url: '/api/v1/pushtask/{pusher_adapter_name}/{pusher_identifier}/{getter_name}/{message_identifier}',
-            path: {
-                pusher_adapter_name: data.pusherAdapterName,
-                pusher_identifier: data.pusherIdentifier,
-                getter_name: data.getterName,
-                message_identifier: data.messageIdentifier
+                full_path: data.fullPath
             },
             errors: {
                 422: 'Validation Error'
@@ -762,9 +753,9 @@ export class SystemService {
      * @returns SystemConfig Successful Response
      * @throws ApiError
      */
-    public static setSystemConfigApiV1SystemConfigPost(data: SetSystemConfigApiV1SystemConfigPostData): CancelablePromise<SetSystemConfigApiV1SystemConfigPostResponse> {
+    public static setSystemConfigApiV1SystemConfigPut(data: SetSystemConfigApiV1SystemConfigPutData): CancelablePromise<SetSystemConfigApiV1SystemConfigPutResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
+            method: 'PUT',
             url: '/api/v1/system/config',
             body: data.requestBody,
             mediaType: 'application/json',
@@ -773,11 +764,48 @@ export class SystemService {
             }
         });
     }
+    
+    /**
+     * Get System Config Schema
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static getSystemConfigSchemaApiV1SystemConfigSchemaGet(): CancelablePromise<GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/system/config/schema'
+        });
+    }
 }
 
 export class V1Service {
     /**
-     * Install
+     * Install Package By Whl
+     * @param data The data for the request.
+     * @param data.formData
+     * @param data.force
+     * @param data.upgrade
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static installPackageByWhlApiV1PipPkgsWhlPost(data: InstallPackageByWhlApiV1PipPkgsWhlPostData): CancelablePromise<InstallPackageByWhlApiV1PipPkgsWhlPostResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/pip/pkgs/whl',
+            query: {
+                force: data.force,
+                upgrade: data.upgrade
+            },
+            formData: data.formData,
+            mediaType: 'multipart/form-data',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Install Package
      * @param data The data for the request.
      * @param data.spec
      * @param data.force
@@ -785,10 +813,10 @@ export class V1Service {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static installApiV1PipInstallSpecPost(data: InstallApiV1PipInstallSpecPostData): CancelablePromise<InstallApiV1PipInstallSpecPostResponse> {
+    public static installPackageApiV1PipPkgsSpecPost(data: InstallPackageApiV1PipPkgsSpecPostData): CancelablePromise<InstallPackageApiV1PipPkgsSpecPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/pip/install/{spec}',
+            url: '/api/v1/pip/pkgs/{spec}',
             path: {
                 spec: data.spec
             },
@@ -803,42 +831,17 @@ export class V1Service {
     }
     
     /**
-     * Install Whl
-     * @param data The data for the request.
-     * @param data.formData
-     * @param data.force
-     * @param data.upgrade
-     * @returns unknown Successful Response
-     * @throws ApiError
-     */
-    public static installWhlApiV1PipInstallWhlPost(data: InstallWhlApiV1PipInstallWhlPostData): CancelablePromise<InstallWhlApiV1PipInstallWhlPostResponse> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/pip/install/whl',
-            query: {
-                force: data.force,
-                upgrade: data.upgrade
-            },
-            formData: data.formData,
-            mediaType: 'multipart/form-data',
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * Uninstall
+     * Uninstall Package
      * @param data The data for the request.
      * @param data.packageName
      * @param data.removeLoadedModules
-     * @returns unknown Successful Response
+     * @returns void Successful Response
      * @throws ApiError
      */
-    public static uninstallApiV1PipUninstallPackageNamePost(data: UninstallApiV1PipUninstallPackageNamePostData): CancelablePromise<UninstallApiV1PipUninstallPackageNamePostResponse> {
+    public static uninstallPackageApiV1PipPkgsPackageNameDelete(data: UninstallPackageApiV1PipPkgsPackageNameDeleteData): CancelablePromise<UninstallPackageApiV1PipPkgsPackageNameDeleteResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/pip/uninstall/{package_name}',
+            method: 'DELETE',
+            url: '/api/v1/pip/pkgs/{package_name}',
             path: {
                 package_name: data.packageName
             },
@@ -938,10 +941,10 @@ export class V1Service {
      * @returns AdapterMeta Successful Response
      * @throws ApiError
      */
-    public static listAdaptersApiV1AdapterGet(): CancelablePromise<ListAdaptersApiV1AdapterGetResponse> {
+    public static listAdaptersApiV1AdaptersGet(): CancelablePromise<ListAdaptersApiV1AdaptersGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter'
+            url: '/api/v1/adapters'
         });
     }
     
@@ -952,10 +955,10 @@ export class V1Service {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterConfigApiV1AdapterAdapterNameConfigGet(data: GetAdapterConfigApiV1AdapterAdapterNameConfigGetData): CancelablePromise<GetAdapterConfigApiV1AdapterAdapterNameConfigGetResponse> {
+    public static getAdapterConfigApiV1AdaptersAdapterNameConfigGet(data: GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData): CancelablePromise<GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter/{adapter_name}/config',
+            url: '/api/v1/adapters/{adapter_name}/config',
             path: {
                 adapter_name: data.adapterName
             },
@@ -973,10 +976,10 @@ export class V1Service {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static setAdapterConfigApiV1AdapterAdapterNameConfigPost(data: SetAdapterConfigApiV1AdapterAdapterNameConfigPostData): CancelablePromise<SetAdapterConfigApiV1AdapterAdapterNameConfigPostResponse> {
+    public static setAdapterConfigApiV1AdaptersAdapterNameConfigPut(data: SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData): CancelablePromise<SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/adapter/{adapter_name}/config',
+            method: 'PUT',
+            url: '/api/v1/adapters/{adapter_name}/config',
             path: {
                 adapter_name: data.adapterName
             },
@@ -995,10 +998,10 @@ export class V1Service {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGet(data: GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetData): CancelablePromise<GetAdapterConfigSchemaApiV1AdapterAdapterNameConfigSchemaGetResponse> {
+    public static getAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGet(data: GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData): CancelablePromise<GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter/{adapter_name}/config-schema',
+            url: '/api/v1/adapters/{adapter_name}/config/schema',
             path: {
                 adapter_name: data.adapterName
             },
@@ -1015,12 +1018,40 @@ export class V1Service {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGet(data: GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetData): CancelablePromise<GetAdapterInstanceConfigSchemaApiV1AdapterAdapterNameInstanceConfigSchemaGetResponse> {
+    public static getAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGet(data: GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData): CancelablePromise<GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter/{adapter_name}/instance-config-schema',
+            url: '/api/v1/adapters/{adapter_name}/instance-config/schema',
             path: {
                 adapter_name: data.adapterName
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * List Adapter Instances
+     * @param data The data for the request.
+     * @param data.adapterName
+     * @param data.identifier
+     * @param data.limit
+     * @param data.offset
+     * @returns AdapterInstance Successful Response
+     * @throws ApiError
+     */
+    public static listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet(data: ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData): CancelablePromise<ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/adapters/{adapter_name}/instances',
+            path: {
+                adapter_name: data.adapterName
+            },
+            query: {
+                identifier: data.identifier,
+                limit: data.limit,
+                offset: data.offset
             },
             errors: {
                 422: 'Validation Error'
@@ -1036,10 +1067,10 @@ export class V1Service {
      * @returns AdapterInstance Successful Response
      * @throws ApiError
      */
-    public static createAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPost(data: CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostData): CancelablePromise<CreateAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierPostResponse> {
+    public static createAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPost(data: CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData): CancelablePromise<CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -1058,10 +1089,10 @@ export class V1Service {
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDelete(data: DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteData): CancelablePromise<DeleteAdapterInstanceApiV1AdapterInstanceAdapterNameIdentifierDeleteResponse> {
+    public static deleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDelete(data: DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData): CancelablePromise<DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -1080,10 +1111,10 @@ export class V1Service {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static getAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGet(data: GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetData): CancelablePromise<GetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigGetResponse> {
+    public static getAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGet(data: GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData): CancelablePromise<GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}/config',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}/config',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -1103,10 +1134,10 @@ export class V1Service {
      * @returns unknown Successful Response
      * @throws ApiError
      */
-    public static setAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPost(data: SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostData): CancelablePromise<SetAdapterInstanceConfigApiV1AdapterInstanceAdapterNameIdentifierConfigPostResponse> {
+    public static setAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPut(data: SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData): CancelablePromise<SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/adapter-instance/{adapter_name}/{identifier}/config',
+            method: 'PUT',
+            url: '/api/v1/adapters/{adapter_name}/instances/{identifier}/config',
             path: {
                 adapter_name: data.adapterName,
                 identifier: data.identifier
@@ -1120,42 +1151,16 @@ export class V1Service {
     }
     
     /**
-     * List Adapter Instances
-     * @param data The data for the request.
-     * @param data.adapterName
-     * @param data.identifier
-     * @param data.limit
-     * @param data.offset
-     * @returns AdapterInstance Successful Response
-     * @throws ApiError
-     */
-    public static listAdapterInstancesApiV1AdapterInstanceGet(data: ListAdapterInstancesApiV1AdapterInstanceGetData = {}): CancelablePromise<ListAdapterInstancesApiV1AdapterInstanceGetResponse> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/v1/adapter-instance',
-            query: {
-                adapter_name: data.adapterName,
-                identifier: data.identifier,
-                limit: data.limit,
-                offset: data.offset
-            },
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
      * Create Message
      * @param data The data for the request.
      * @param data.requestBody
      * @returns Message Successful Response
      * @throws ApiError
      */
-    public static createMessageApiV1MessagePost(data: CreateMessageApiV1MessagePostData): CancelablePromise<CreateMessageApiV1MessagePostResponse> {
+    public static createMessageApiV1MessagesPost(data: CreateMessageApiV1MessagesPostData): CancelablePromise<CreateMessageApiV1MessagesPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/message',
+            url: '/api/v1/messages',
             body: data.requestBody,
             mediaType: 'application/json',
             errors: {
@@ -1178,10 +1183,10 @@ export class V1Service {
      * @returns Message Successful Response
      * @throws ApiError
      */
-    public static listMessagesApiV1MessageGet(data: ListMessagesApiV1MessageGetData = {}): CancelablePromise<ListMessagesApiV1MessageGetResponse> {
+    public static listMessagesApiV1MessagesGet(data: ListMessagesApiV1MessagesGetData = {}): CancelablePromise<ListMessagesApiV1MessagesGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/message',
+            url: '/api/v1/messages',
             query: {
                 message_identifier: data.messageIdentifier,
                 getter_name: data.getterName,
@@ -1201,18 +1206,16 @@ export class V1Service {
     /**
      * Get Message
      * @param data The data for the request.
-     * @param data.messageIdentifier
-     * @param data.getterName
+     * @param data.messageId
      * @returns Message Successful Response
      * @throws ApiError
      */
-    public static getMessageApiV1MessageGetterNameMessageIdentifierGet(data: GetMessageApiV1MessageGetterNameMessageIdentifierGetData): CancelablePromise<GetMessageApiV1MessageGetterNameMessageIdentifierGetResponse> {
+    public static getMessageApiV1MessagesMessageIdGet(data: GetMessageApiV1MessagesMessageIdGetData): CancelablePromise<GetMessageApiV1MessagesMessageIdGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/message/{getter_name}/{message_identifier}',
+            url: '/api/v1/messages/{message_id}',
             path: {
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName
+                message_id: data.messageId
             },
             errors: {
                 422: 'Validation Error'
@@ -1223,18 +1226,16 @@ export class V1Service {
     /**
      * Delete Message
      * @param data The data for the request.
-     * @param data.messageIdentifier
-     * @param data.getterName
+     * @param data.messageId
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteMessageApiV1MessageGetterNameMessageIdentifierDelete(data: DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteData): CancelablePromise<DeleteMessageApiV1MessageGetterNameMessageIdentifierDeleteResponse> {
+    public static deleteMessageApiV1MessagesMessageIdDelete(data: DeleteMessageApiV1MessagesMessageIdDeleteData): CancelablePromise<DeleteMessageApiV1MessagesMessageIdDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/message/{getter_name}/{message_identifier}',
+            url: '/api/v1/messages/{message_id}',
             path: {
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName
+                message_id: data.messageId
             },
             errors: {
                 422: 'Validation Error'
@@ -1245,19 +1246,17 @@ export class V1Service {
     /**
      * Update Message
      * @param data The data for the request.
-     * @param data.messageIdentifier
-     * @param data.getterName
+     * @param data.messageId
      * @param data.requestBody
-     * @returns void Successful Response
+     * @returns Message Successful Response
      * @throws ApiError
      */
-    public static updateMessageApiV1MessageGetterNameMessageIdentifierPatch(data: UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchData): CancelablePromise<UpdateMessageApiV1MessageGetterNameMessageIdentifierPatchResponse> {
+    public static updateMessageApiV1MessagesMessageIdPatch(data: UpdateMessageApiV1MessagesMessageIdPatchData): CancelablePromise<UpdateMessageApiV1MessagesMessageIdPatchResponse> {
         return __request(OpenAPI, {
             method: 'PATCH',
-            url: '/api/v1/message/{getter_name}/{message_identifier}',
+            url: '/api/v1/messages/{message_id}',
             path: {
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName
+                message_id: data.messageId
             },
             body: data.requestBody,
             mediaType: 'application/json',
@@ -1271,13 +1270,13 @@ export class V1Service {
      * Add Recipient
      * @param data The data for the request.
      * @param data.requestBody
-     * @returns unknown Successful Response
+     * @returns AdapterInstance Successful Response
      * @throws ApiError
      */
-    public static addRecipientApiV1WarningRecipientPost(data: AddRecipientApiV1WarningRecipientPostData): CancelablePromise<AddRecipientApiV1WarningRecipientPostResponse> {
+    public static addRecipientApiV1WarningsRecipientsPost(data: AddRecipientApiV1WarningsRecipientsPostData): CancelablePromise<AddRecipientApiV1WarningsRecipientsPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/warning/recipient',
+            url: '/api/v1/warnings/recipients',
             body: data.requestBody,
             mediaType: 'application/json',
             errors: {
@@ -1294,10 +1293,10 @@ export class V1Service {
      * @returns AdapterInstance Successful Response
      * @throws ApiError
      */
-    public static listRecipientsApiV1WarningRecipientGet(data: ListRecipientsApiV1WarningRecipientGetData = {}): CancelablePromise<ListRecipientsApiV1WarningRecipientGetResponse> {
+    public static listRecipientsApiV1WarningsRecipientsGet(data: ListRecipientsApiV1WarningsRecipientsGetData = {}): CancelablePromise<ListRecipientsApiV1WarningsRecipientsGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/warning/recipient',
+            url: '/api/v1/warnings/recipients',
             query: {
                 limit: data.limit,
                 offset: data.offset
@@ -1311,121 +1310,16 @@ export class V1Service {
     /**
      * Delete Recipient
      * @param data The data for the request.
-     * @param data.adapterName
-     * @param data.identifier
+     * @param data.adapterInstanceId
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteRecipientApiV1WarningRecipientAdapterNameIdentifierDelete(data: DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteData): CancelablePromise<DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteResponse> {
+    public static deleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDelete(data: DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData): CancelablePromise<DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/warning/recipient/{adapter_name}/{identifier}',
+            url: '/api/v1/warnings/recipients/{adapter_instance_id}',
             path: {
-                adapter_name: data.adapterName,
-                identifier: data.identifier
-            },
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * Create Push Task
-     * @param data The data for the request.
-     * @param data.requestBody
-     * @returns PushTask Successful Response
-     * @throws ApiError
-     */
-    public static createPushTaskApiV1PushtaskPost(data: CreatePushTaskApiV1PushtaskPostData): CancelablePromise<CreatePushTaskApiV1PushtaskPostResponse> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/v1/pushtask',
-            body: data.requestBody,
-            mediaType: 'application/json',
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * List Push Tasks
-     * @param data The data for the request.
-     * @param data.pusherAdapterName
-     * @param data.pusherIdentifier
-     * @param data.messageIdentifier
-     * @param data.getterName
-     * @param data.status
-     * @param data.limit
-     * @param data.offset
-     * @returns PushTask Successful Response
-     * @throws ApiError
-     */
-    public static listPushTasksApiV1PushtaskGet(data: ListPushTasksApiV1PushtaskGetData = {}): CancelablePromise<ListPushTasksApiV1PushtaskGetResponse> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/v1/pushtask',
-            query: {
-                pusher_adapter_name: data.pusherAdapterName,
-                pusher_identifier: data.pusherIdentifier,
-                message_identifier: data.messageIdentifier,
-                getter_name: data.getterName,
-                status: data.status,
-                limit: data.limit,
-                offset: data.offset
-            },
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * Get Push Task
-     * @param data The data for the request.
-     * @param data.pusherAdapterName
-     * @param data.pusherIdentifier
-     * @param data.getterName
-     * @param data.messageIdentifier
-     * @returns PushTask Successful Response
-     * @throws ApiError
-     */
-    public static getPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGet(data: GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetData): CancelablePromise<GetPushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierGetResponse> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/v1/pushtask/{pusher_adapter_name}/{pusher_identifier}/{getter_name}/{message_identifier}',
-            path: {
-                pusher_adapter_name: data.pusherAdapterName,
-                pusher_identifier: data.pusherIdentifier,
-                getter_name: data.getterName,
-                message_identifier: data.messageIdentifier
-            },
-            errors: {
-                422: 'Validation Error'
-            }
-        });
-    }
-    
-    /**
-     * Delete Push Task
-     * @param data The data for the request.
-     * @param data.pusherAdapterName
-     * @param data.pusherIdentifier
-     * @param data.getterName
-     * @param data.messageIdentifier
-     * @returns void Successful Response
-     * @throws ApiError
-     */
-    public static deletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDelete(data: DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteData): CancelablePromise<DeletePushTaskApiV1PushtaskPusherAdapterNamePusherIdentifierGetterNameMessageIdentifierDeleteResponse> {
-        return __request(OpenAPI, {
-            method: 'DELETE',
-            url: '/api/v1/pushtask/{pusher_adapter_name}/{pusher_identifier}/{getter_name}/{message_identifier}',
-            path: {
-                pusher_adapter_name: data.pusherAdapterName,
-                pusher_identifier: data.pusherIdentifier,
-                getter_name: data.getterName,
-                message_identifier: data.messageIdentifier
+                adapter_instance_id: data.adapterInstanceId
             },
             errors: {
                 422: 'Validation Error'
@@ -1440,10 +1334,10 @@ export class V1Service {
      * @returns Cron Successful Response
      * @throws ApiError
      */
-    public static createCronApiV1CronPost(data: CreateCronApiV1CronPostData): CancelablePromise<CreateCronApiV1CronPostResponse> {
+    public static createCronApiV1CronsPost(data: CreateCronApiV1CronsPostData): CancelablePromise<CreateCronApiV1CronsPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/cron',
+            url: '/api/v1/crons',
             body: data.requestBody,
             mediaType: 'application/json',
             errors: {
@@ -1455,21 +1349,19 @@ export class V1Service {
     /**
      * List Crons
      * @param data The data for the request.
-     * @param data.getterName
-     * @param data.getterIdentifier
+     * @param data.getterInstanceId
      * @param data.cron
      * @param data.limit
      * @param data.offset
      * @returns Cron Successful Response
      * @throws ApiError
      */
-    public static listCronsApiV1CronGet(data: ListCronsApiV1CronGetData = {}): CancelablePromise<ListCronsApiV1CronGetResponse> {
+    public static listCronsApiV1CronsGet(data: ListCronsApiV1CronsGetData = {}): CancelablePromise<ListCronsApiV1CronsGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/cron',
+            url: '/api/v1/crons',
             query: {
-                getter_name: data.getterName,
-                getter_identifier: data.getterIdentifier,
+                getter_instance_id: data.getterInstanceId,
                 cron: data.cron,
                 limit: data.limit,
                 offset: data.offset
@@ -1483,20 +1375,16 @@ export class V1Service {
     /**
      * Delete Cron
      * @param data The data for the request.
-     * @param data.getterName
-     * @param data.getterIdentifier
-     * @param data.cron
+     * @param data.cronId
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteCronApiV1CronGetterNameGetterIdentifierCronDelete(data: DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteData): CancelablePromise<DeleteCronApiV1CronGetterNameGetterIdentifierCronDeleteResponse> {
+    public static deleteCronApiV1CronsCronIdDelete(data: DeleteCronApiV1CronsCronIdDeleteData): CancelablePromise<DeleteCronApiV1CronsCronIdDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/cron/{getter_name}/{getter_identifier}/{cron}',
+            url: '/api/v1/crons/{cron_id}',
             path: {
-                getter_name: data.getterName,
-                getter_identifier: data.getterIdentifier,
-                cron: data.cron
+                cron_id: data.cronId
             },
             errors: {
                 422: 'Validation Error'
@@ -1523,9 +1411,9 @@ export class V1Service {
      * @returns SystemConfig Successful Response
      * @throws ApiError
      */
-    public static setSystemConfigApiV1SystemConfigPost(data: SetSystemConfigApiV1SystemConfigPostData): CancelablePromise<SetSystemConfigApiV1SystemConfigPostResponse> {
+    public static setSystemConfigApiV1SystemConfigPut(data: SetSystemConfigApiV1SystemConfigPutData): CancelablePromise<SetSystemConfigApiV1SystemConfigPutResponse> {
         return __request(OpenAPI, {
-            method: 'POST',
+            method: 'PUT',
             url: '/api/v1/system/config',
             body: data.requestBody,
             mediaType: 'application/json',
@@ -1534,20 +1422,138 @@ export class V1Service {
             }
         });
     }
+    
+    /**
+     * Get System Config Schema
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static getSystemConfigSchemaApiV1SystemConfigSchemaGet(): CancelablePromise<GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/system/config/schema'
+        });
+    }
+    
+    /**
+     * Create Flow
+     * @param data The data for the request.
+     * @param data.requestBody
+     * @returns Flow Successful Response
+     * @throws ApiError
+     */
+    public static createFlowApiV1FlowsPost(data: CreateFlowApiV1FlowsPostData): CancelablePromise<CreateFlowApiV1FlowsPostResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/flows',
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * List Flows
+     * @param data The data for the request.
+     * @param data.getterInstanceId
+     * @param data.limit
+     * @param data.offset
+     * @returns Flow Successful Response
+     * @throws ApiError
+     */
+    public static listFlowsApiV1FlowsGet(data: ListFlowsApiV1FlowsGetData = {}): CancelablePromise<ListFlowsApiV1FlowsGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/flows',
+            query: {
+                getter_instance_id: data.getterInstanceId,
+                limit: data.limit,
+                offset: data.offset
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Get Flow
+     * @param data The data for the request.
+     * @param data.flowId
+     * @returns Flow Successful Response
+     * @throws ApiError
+     */
+    public static getFlowApiV1FlowsFlowIdGet(data: GetFlowApiV1FlowsFlowIdGetData): CancelablePromise<GetFlowApiV1FlowsFlowIdGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/flows/{flow_id}',
+            path: {
+                flow_id: data.flowId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Update Flow
+     * @param data The data for the request.
+     * @param data.flowId
+     * @param data.requestBody
+     * @returns Flow Successful Response
+     * @throws ApiError
+     */
+    public static updateFlowApiV1FlowsFlowIdPut(data: UpdateFlowApiV1FlowsFlowIdPutData): CancelablePromise<UpdateFlowApiV1FlowsFlowIdPutResponse> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/api/v1/flows/{flow_id}',
+            path: {
+                flow_id: data.flowId
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Delete Flow
+     * @param data The data for the request.
+     * @param data.flowId
+     * @returns void Successful Response
+     * @throws ApiError
+     */
+    public static deleteFlowApiV1FlowsFlowIdDelete(data: DeleteFlowApiV1FlowsFlowIdDeleteData): CancelablePromise<DeleteFlowApiV1FlowsFlowIdDeleteResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/flows/{flow_id}',
+            path: {
+                flow_id: data.flowId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
 }
 
-export class WarningService {
+export class WarningsService {
     /**
      * Add Recipient
      * @param data The data for the request.
      * @param data.requestBody
-     * @returns unknown Successful Response
+     * @returns AdapterInstance Successful Response
      * @throws ApiError
      */
-    public static addRecipientApiV1WarningRecipientPost(data: AddRecipientApiV1WarningRecipientPostData): CancelablePromise<AddRecipientApiV1WarningRecipientPostResponse> {
+    public static addRecipientApiV1WarningsRecipientsPost(data: AddRecipientApiV1WarningsRecipientsPostData): CancelablePromise<AddRecipientApiV1WarningsRecipientsPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/warning/recipient',
+            url: '/api/v1/warnings/recipients',
             body: data.requestBody,
             mediaType: 'application/json',
             errors: {
@@ -1564,10 +1570,10 @@ export class WarningService {
      * @returns AdapterInstance Successful Response
      * @throws ApiError
      */
-    public static listRecipientsApiV1WarningRecipientGet(data: ListRecipientsApiV1WarningRecipientGetData = {}): CancelablePromise<ListRecipientsApiV1WarningRecipientGetResponse> {
+    public static listRecipientsApiV1WarningsRecipientsGet(data: ListRecipientsApiV1WarningsRecipientsGetData = {}): CancelablePromise<ListRecipientsApiV1WarningsRecipientsGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/warning/recipient',
+            url: '/api/v1/warnings/recipients',
             query: {
                 limit: data.limit,
                 offset: data.offset
@@ -1581,18 +1587,16 @@ export class WarningService {
     /**
      * Delete Recipient
      * @param data The data for the request.
-     * @param data.adapterName
-     * @param data.identifier
+     * @param data.adapterInstanceId
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteRecipientApiV1WarningRecipientAdapterNameIdentifierDelete(data: DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteData): CancelablePromise<DeleteRecipientApiV1WarningRecipientAdapterNameIdentifierDeleteResponse> {
+    public static deleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDelete(data: DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData): CancelablePromise<DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/warning/recipient/{adapter_name}/{identifier}',
+            url: '/api/v1/warnings/recipients/{adapter_instance_id}',
             path: {
-                adapter_name: data.adapterName,
-                identifier: data.identifier
+                adapter_instance_id: data.adapterInstanceId
             },
             errors: {
                 422: 'Validation Error'

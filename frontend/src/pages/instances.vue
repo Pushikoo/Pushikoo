@@ -1,0 +1,349 @@
+<template>
+    <v-container fluid>
+        <!-- Page Header -->
+        <v-row class="mb-6">
+            <v-col cols="12">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-4">
+                    <div>
+                        <h1 class="text-h4 font-weight-bold mb-1">Adapter Instances</h1>
+                        <p class="text-body-2 text-medium-emphasis mb-0">
+                            Create and manage adapter instances
+                        </p>
+                    </div>
+                    <div class="d-flex ga-2">
+                        <v-btn color="primary" variant="tonal" prepend-icon="mdi-refresh" @click="loadAllInstances"
+                            :loading="loadingInstances">
+                            Refresh
+                        </v-btn>
+                        <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
+                            Create Instance
+                        </v-btn>
+                    </div>
+                </div>
+            </v-col>
+        </v-row>
+
+        <!-- Instances Table -->
+        <v-row>
+            <v-col cols="12">
+                <v-card>
+                    <v-card-text v-if="initialLoading" class="pa-0">
+                        <LoadingSpinner text="Loading instances..." />
+                    </v-card-text>
+                    <v-data-table v-show="!initialLoading" :items="instances" :headers="instanceHeaders"
+                        :loading="loadingInstances" class="elevation-0">
+                        <template v-slot:item.adapter_name="{ item }">
+                            <v-chip color="primary" variant="tonal" size="small" label>
+                                {{ item.adapter_name }}
+                            </v-chip>
+                        </template>
+
+                        <template v-slot:item.identifier="{ item }">
+                            <div class="d-flex align-center">
+                                <v-icon icon="mdi-identifier" size="small" class="mr-2 text-medium-emphasis"></v-icon>
+                                <span class="font-weight-medium">{{ item.identifier }}</span>
+                            </div>
+                        </template>
+
+                        <template v-slot:item.id="{ item }">
+                            <code class="text-caption">{{ item.id }}</code>
+                        </template>
+
+                        <template v-slot:item.actions="{ item }">
+                            <v-btn icon="mdi-cog-outline" variant="text" size="small" color="primary"
+                                @click="editInstance(item)" />
+                            <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
+                                @click="deleteInstance(item)" />
+                        </template>
+
+                        <template v-slot:no-data>
+                            <div class="text-center py-8">
+                                <v-icon icon="mdi-server-off" size="64" color="medium-emphasis" class="mb-4"></v-icon>
+                                <div class="text-h6 text-medium-emphasis">No Instances</div>
+                                <div class="text-body-2 text-medium-emphasis mb-4">
+                                    Create your first adapter instance to get started
+                                </div>
+                                <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
+                                    Create Instance
+                                </v-btn>
+                            </div>
+                        </template>
+                    </v-data-table>
+                </v-card>
+            </v-col>
+        </v-row>
+
+        <!-- Create/Edit Dialog -->
+        <v-dialog v-model="dialog" max-width="800px" scrollable persistent>
+            <v-card rounded="xl">
+                <v-card-title class="d-flex align-center pa-4">
+                    <v-icon :icon="isEditing ? 'mdi-pencil' : 'mdi-plus-circle'" class="mr-2"></v-icon>
+                    {{ isEditing ? 'Edit Instance' : 'Create Instance' }}
+                    <v-spacer></v-spacer>
+                    <v-btn icon="mdi-close" variant="text" size="small" @click="closeDialog"></v-btn>
+                </v-card-title>
+                <v-divider></v-divider>
+                <v-card-text style="max-height: 60vh;" class="pa-4">
+                    <v-form ref="form">
+                        <v-row>
+                            <v-col cols="12" md="6">
+                                <v-select v-if="!isEditing" v-model="selectedAdapterName" :items="adapters"
+                                    item-title="name" item-value="name" label="Adapter"
+                                    prepend-inner-icon="mdi-puzzle-outline" :rules="[v => !!v || 'Required']"
+                                    @update:model-value="onAdapterSelect">
+                                    <template v-slot:item="{ props, item }">
+                                        <v-list-item v-bind="props"
+                                            :subtitle="item.raw.summary || item.raw.description || ''"></v-list-item>
+                                    </template>
+                                </v-select>
+                                <v-text-field v-else v-model="selectedAdapterName" label="Adapter"
+                                    prepend-inner-icon="mdi-puzzle-outline" readonly disabled></v-text-field>
+                            </v-col>
+                            <v-col cols="12" md="6">
+                                <v-text-field v-model="editedItem.identifier" label="Identifier"
+                                    prepend-inner-icon="mdi-identifier" :rules="[v => !!v || 'Required']"
+                                    :readonly="isEditing" :disabled="isEditing"
+                                    hint="Unique identifier for this instance" persistent-hint></v-text-field>
+                            </v-col>
+                        </v-row>
+
+                        <v-divider class="my-6"></v-divider>
+
+                        <div class="d-flex align-center mb-4">
+                            <v-icon icon="mdi-cog" class="mr-2"></v-icon>
+                            <span class="text-subtitle-1 font-weight-bold">Configuration</span>
+                        </div>
+
+                        <LoadingSpinner v-if="loadingSchema" text="Loading schema..." size="40" class="my-4" />
+
+                        <SchemaForm v-if="instanceSchema && !loadingSchema" v-model="configData"
+                            :schema="instanceSchema" :root-schema="instanceSchema" />
+
+                        <v-alert v-if="!instanceSchema && !loadingSchema && selectedAdapterName" type="info"
+                            variant="tonal" density="compact">
+                            No configuration schema available for this adapter.
+                        </v-alert>
+
+                        <div v-if="!selectedAdapterName && !loadingSchema"
+                            class="text-center text-medium-emphasis py-4">
+                            Select an adapter to view configuration options.
+                        </div>
+                    </v-form>
+                </v-card-text>
+                <v-divider></v-divider>
+                <v-card-actions class="pa-4">
+                    <v-spacer></v-spacer>
+                    <v-btn variant="text" @click="closeDialog">Cancel</v-btn>
+                    <v-btn color="primary" @click="saveInstance" :loading="saving"
+                        :disabled="!selectedAdapterName || !editedItem.identifier">
+                        {{ isEditing ? 'Save Changes' : 'Create Instance' }}
+                    </v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+
+        <!-- Delete Confirmation -->
+        <v-dialog v-model="deleteDialog" max-width="400px">
+            <v-card rounded="xl">
+                <v-card-title class="d-flex align-center pa-4">
+                    <v-icon icon="mdi-alert-circle" color="error" class="mr-2"></v-icon>
+                    Delete Instance
+                </v-card-title>
+                <v-card-text>
+                    Are you sure you want to delete this instance? This action cannot be undone.
+                </v-card-text>
+                <v-card-actions class="pa-4">
+                    <v-spacer></v-spacer>
+                    <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+                    <v-btn color="error" variant="tonal" @click="confirmDelete" :loading="deleting">
+                        Delete
+                    </v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+    </v-container>
+</template>
+
+<script lang="ts" setup>
+import { ref, onMounted, onActivated, inject } from 'vue'
+import { AdaptersService, type AdapterMeta, type AdapterInstance } from '@/client'
+import SchemaForm from '@/components/SchemaForm.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+
+const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+
+const adapters = ref<AdapterMeta[]>([])
+const instances = ref<(AdapterInstance & { adapter_name?: string })[]>([])
+const instanceHeaders = [
+    { title: 'Adapter', key: 'adapter_name', width: '200px' },
+    { title: 'Identifier', key: 'identifier' },
+    { title: 'ID', key: 'id', width: '300px' },
+    { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false, width: '120px' },
+]
+
+const loadingInstances = ref(false)
+const initialLoading = ref(true)
+const loadingSchema = ref(false)
+const saving = ref(false)
+
+const dialog = ref(false)
+const deleteDialog = ref(false)
+const isEditing = ref(false)
+const editedItem = ref<Partial<AdapterInstance>>({})
+const selectedAdapterName = ref<string>('')
+const itemToDelete = ref<(AdapterInstance & { adapter_name?: string }) | null>(null)
+const deleting = ref(false)
+
+const instanceSchema = ref<any>(null)
+const configData = ref<any>({})
+
+onMounted(async () => {
+    await loadAdapters()
+    await loadAllInstances()
+})
+
+onActivated(async () => {
+    await loadAllInstances()
+})
+
+const loadAdapters = async () => {
+    try {
+        const list = await AdaptersService.listAdaptersApiV1AdaptersGet()
+        adapters.value = list || []
+    } catch (e) {
+        console.error(e)
+        throw e // Re-throw to propagate to caller
+    }
+}
+
+const loadAllInstances = async () => {
+    loadingInstances.value = true
+    instances.value = []
+    try {
+        if (adapters.value.length === 0) await loadAdapters()
+
+        const promises = adapters.value.map(a =>
+            AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({ adapterName: a.name })
+                .then(res => res ? res.map(i => ({ ...i, adapter_name: a.name })) : [])
+                .catch(() => []) // Individual adapter failures are OK, continue with others
+        )
+        const results = await Promise.all(promises)
+        instances.value = results.flat()
+    } catch (e) {
+        console.error(e)
+        showSnackbar('Failed to load instances', 'error')
+    } finally {
+        loadingInstances.value = false
+        initialLoading.value = false
+    }
+}
+
+const onAdapterSelect = async (name: string | null) => {
+    if (!name) {
+        instanceSchema.value = null
+        return
+    }
+    loadingSchema.value = true
+    try {
+        const schema = await AdaptersService.getAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGet({
+            adapterName: name
+        })
+        instanceSchema.value = schema
+
+        if (!isEditing.value) {
+            configData.value = {}
+        }
+    } catch (e) {
+        console.error(e)
+        instanceSchema.value = null
+    } finally {
+        loadingSchema.value = false
+    }
+}
+
+const openCreateDialog = () => {
+    isEditing.value = false
+    editedItem.value = { identifier: '' }
+    selectedAdapterName.value = ''
+    instanceSchema.value = null
+    configData.value = {}
+    dialog.value = true
+}
+
+const editInstance = async (item: AdapterInstance & { adapter_name?: string }) => {
+    const adpName = item.adapter_name
+    if (!adpName) return
+
+    isEditing.value = true
+    editedItem.value = { ...item }
+    selectedAdapterName.value = adpName
+    dialog.value = true
+
+    await onAdapterSelect(adpName)
+
+    try {
+        const config = await AdaptersService.getAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGet({
+            adapterName: adpName,
+            identifier: item.identifier
+        })
+        configData.value = config || {}
+    } catch (e) {
+        console.error(e)
+    }
+}
+
+const closeDialog = () => {
+    dialog.value = false
+}
+
+const saveInstance = async () => {
+    if (!selectedAdapterName.value || !editedItem.value.identifier) return
+    saving.value = true
+    try {
+        if (!isEditing.value) {
+            await AdaptersService.createAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPost({
+                adapterName: selectedAdapterName.value,
+                identifier: editedItem.value.identifier
+            })
+        }
+
+        await AdaptersService.setAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPut({
+            adapterName: selectedAdapterName.value,
+            identifier: editedItem.value.identifier,
+            requestBody: configData.value
+        })
+
+        dialog.value = false
+        await loadAllInstances()
+    } catch (e) {
+        console.error(e)
+        showSnackbar('Failed to save instance', 'error')
+    } finally {
+        saving.value = false
+    }
+}
+
+const deleteInstance = (item: AdapterInstance & { adapter_name?: string }) => {
+    itemToDelete.value = item
+    deleteDialog.value = true
+}
+
+const confirmDelete = async () => {
+    if (!itemToDelete.value?.adapter_name) return
+    deleting.value = true
+    try {
+        await AdaptersService.deleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDelete({
+            adapterName: itemToDelete.value.adapter_name,
+            identifier: itemToDelete.value.identifier
+        })
+        deleteDialog.value = false
+        itemToDelete.value = null
+        await loadAllInstances()
+    } catch (e) {
+        console.error(e)
+        showSnackbar('Failed to delete instance', 'error')
+    } finally {
+        deleting.value = false
+    }
+}
+</script>

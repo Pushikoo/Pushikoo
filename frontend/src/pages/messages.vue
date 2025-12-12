@@ -1,0 +1,267 @@
+<template>
+  <v-container fluid>
+    <!-- Page Header -->
+    <v-row class="mb-6">
+      <v-col cols="12">
+        <div class="d-flex align-center justify-space-between flex-wrap ga-4">
+          <div>
+            <h1 class="text-h4 font-weight-bold mb-1">Messages</h1>
+            <p class="text-body-2 text-medium-emphasis mb-0">
+              Browse and manage messages from your sources
+            </p>
+          </div>
+          <v-btn color="primary" prepend-icon="mdi-refresh" @click="refreshData" :loading="loading">
+            Refresh
+          </v-btn>
+        </div>
+      </v-col>
+    </v-row>
+
+    <!-- Filters Card -->
+    <v-row class="mb-4">
+      <v-col cols="12">
+        <v-card>
+          <v-card-text>
+            <v-row align="center">
+              <v-col cols="12" md="5">
+                <v-text-field v-model="search" prepend-inner-icon="mdi-magnify" label="Search by Identifier"
+                  hide-details clearable @click:clear="refreshData" />
+              </v-col>
+              <v-col cols="12" md="5">
+                <v-text-field v-model="getterFilter" prepend-inner-icon="mdi-filter-variant" label="Filter by Getter"
+                  hide-details clearable />
+              </v-col>
+              <v-col cols="12" md="2">
+                <v-btn block color="primary" variant="tonal" @click="refreshData">
+                  Apply
+                </v-btn>
+              </v-col>
+            </v-row>
+          </v-card-text>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <!-- Data Table -->
+    <v-row>
+      <v-col cols="12">
+        <v-card>
+          <v-card-text v-if="initialLoading" class="pa-0">
+            <LoadingSpinner text="Loading messages..." />
+          </v-card-text>
+          <v-data-table-server v-show="!initialLoading" v-model:items-per-page="itemsPerPage" :headers="headers"
+            :items="items" :items-length="totalItems" :loading="loading" :search="search" @update:options="loadItems"
+            class="elevation-0">
+            <template v-slot:item.ts="{ item }">
+              <div class="d-flex align-center">
+                <v-icon icon="mdi-clock-outline" size="small" class="mr-2 text-medium-emphasis"></v-icon>
+                <span>{{ formatDate(item.ts) }}</span>
+              </div>
+            </template>
+
+            <template v-slot:item.getter_name="{ item }">
+              <v-chip size="small" color="secondary" variant="tonal" label>
+                {{ item.getter_name }}
+              </v-chip>
+            </template>
+
+            <template v-slot:item.content="{ item }">
+              <div class="text-truncate" style="max-width: 350px;">
+                {{ getMessagePreview(item) }}
+              </div>
+            </template>
+
+            <template v-slot:item.actions="{ item }">
+              <v-btn icon="mdi-eye-outline" variant="text" size="small" color="primary" @click="viewItem(item)" />
+              <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error" @click="deleteItem(item)" />
+            </template>
+
+            <template v-slot:no-data>
+              <div class="text-center py-8">
+                <v-icon icon="mdi-message-text-outline" size="64" color="medium-emphasis" class="mb-4"></v-icon>
+                <div class="text-h6 text-medium-emphasis">No messages found</div>
+                <div class="text-body-2 text-medium-emphasis">Try adjusting your filters</div>
+              </div>
+            </template>
+          </v-data-table-server>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <!-- View Dialog -->
+    <v-dialog v-model="dialog" max-width="800px" scrollable>
+      <v-card rounded="xl">
+        <v-card-title class="d-flex align-center pa-4">
+          <v-icon icon="mdi-message-text" class="mr-2"></v-icon>
+          Message Details
+          <v-spacer></v-spacer>
+          <v-btn icon="mdi-close" variant="text" size="small" @click="close"></v-btn>
+        </v-card-title>
+        <v-divider></v-divider>
+        <v-card-text v-if="editedItem" class="pa-4">
+          <v-row>
+            <v-col cols="12" md="6">
+              <div class="text-caption text-medium-emphasis mb-1">ID</div>
+              <div class="text-body-1 font-weight-medium">{{ editedItem.id }}</div>
+            </v-col>
+            <v-col cols="12" md="6">
+              <div class="text-caption text-medium-emphasis mb-1">Getter</div>
+              <v-chip size="small" color="secondary" variant="tonal" label>
+                {{ editedItem.getter_name }}
+              </v-chip>
+            </v-col>
+            <v-col cols="12" md="6">
+              <div class="text-caption text-medium-emphasis mb-1">Identifier</div>
+              <div class="text-body-1">{{ editedItem.message_identifier }}</div>
+            </v-col>
+            <v-col cols="12" md="6">
+              <div class="text-caption text-medium-emphasis mb-1">Time</div>
+              <div class="text-body-1">{{ formatDate(editedItem.ts) }}</div>
+            </v-col>
+          </v-row>
+          <v-divider class="my-4"></v-divider>
+          <div class="text-subtitle-2 font-weight-bold mb-2">Content</div>
+          <v-sheet color="surface-light" rounded="lg" class="pa-4 overflow-auto" style="max-height: 400px;">
+            <pre class="text-body-2" style="white-space: pre-wrap; word-break: break-word;">{{
+              JSON.stringify(editedItem.content, null, 2) }}</pre>
+          </v-sheet>
+        </v-card-text>
+        <v-divider></v-divider>
+        <v-card-actions class="pa-4">
+          <v-spacer></v-spacer>
+          <v-btn variant="tonal" @click="close">Close</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- Delete Confirmation Dialog -->
+    <v-dialog v-model="deleteDialog" max-width="400px">
+      <v-card rounded="xl">
+        <v-card-title class="d-flex align-center pa-4">
+          <v-icon icon="mdi-alert-circle" color="error" class="mr-2"></v-icon>
+          Confirm Delete
+        </v-card-title>
+        <v-card-text>
+          Are you sure you want to delete this message? This action cannot be undone.
+        </v-card-text>
+        <v-card-actions class="pa-4">
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+          <v-btn color="error" variant="tonal" @click="confirmDelete" :loading="deleting">
+            Delete
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </v-container>
+</template>
+
+<script lang="ts" setup>
+import { ref, onActivated, inject } from 'vue'
+import { MessagesService, type Message } from '@/client'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+
+const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+
+const headers = [
+  { title: 'Date', key: 'ts', width: '180px' },
+  { title: 'Getter', key: 'getter_name', width: '150px' },
+  { title: 'Identifier', key: 'message_identifier', width: '200px' },
+  { title: 'Content', key: 'content', sortable: false },
+  { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const, width: '120px' },
+]
+
+const items = ref<Message[]>([])
+const loading = ref(false)
+const initialLoading = ref(true)
+const totalItems = ref(0)
+const itemsPerPage = ref(10)
+const search = ref('')
+const getterFilter = ref('')
+
+const dialog = ref(false)
+const deleteDialog = ref(false)
+const editedItem = ref<Message | null>(null)
+const itemToDelete = ref<Message | null>(null)
+const deleting = ref(false)
+
+const formatDate = (ts: number) => {
+  return new Date(ts * 1000).toLocaleString()
+}
+
+const loadItems = async ({ page, itemsPerPage, sortBy }: any) => {
+  loading.value = true
+  try {
+    const offset = (page - 1) * itemsPerPage
+    const response = await MessagesService.listMessagesApiV1MessagesGet({
+      limit: itemsPerPage,
+      offset: offset,
+      getterName: getterFilter.value || undefined,
+      messageIdentifier: search.value || undefined
+    } as any)
+
+    if (Array.isArray(response)) {
+      items.value = response
+      if (response.length < itemsPerPage) {
+        totalItems.value = offset + response.length
+      } else {
+        totalItems.value = offset + itemsPerPage + 100
+      }
+    }
+  } catch (error) {
+    console.error('Error loading messages:', error)
+    showSnackbar('Failed to load messages', 'error')
+  } finally {
+    loading.value = false
+    initialLoading.value = false
+  }
+}
+
+const refreshData = () => {
+  loadItems({ page: 1, itemsPerPage: itemsPerPage.value, sortBy: [] })
+}
+
+onActivated(() => {
+  refreshData()
+})
+
+const getMessagePreview = (item: Message) => {
+  if (!item.content?.content) return ''
+  const firstText = item.content.content.find((c: any) => c.type === 'text' || c.type === 'title')
+  if (firstText && 'text' in firstText) {
+    return firstText.text
+  }
+  return 'Media/Mixed Content'
+}
+
+const viewItem = (item: Message) => {
+  editedItem.value = item
+  dialog.value = true
+}
+
+const close = () => {
+  dialog.value = false
+  editedItem.value = null
+}
+
+const deleteItem = (item: Message) => {
+  itemToDelete.value = item
+  deleteDialog.value = true
+}
+
+const confirmDelete = async () => {
+  if (!itemToDelete.value) return
+  deleting.value = true
+  try {
+    await MessagesService.deleteMessageApiV1MessagesMessageIdDelete({ messageId: itemToDelete.value.id })
+    deleteDialog.value = false
+    itemToDelete.value = null
+    refreshData()
+  } catch (e) {
+    console.error(e)
+    showSnackbar('Failed to delete message', 'error')
+  } finally {
+    deleting.value = false
+  }
+}
+</script>
