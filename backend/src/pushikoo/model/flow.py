@@ -32,4 +32,3 @@ class Flow(BaseModel):
     getter_name: str
     getter_identifier: str
     nodes: list[FlowNode]
-

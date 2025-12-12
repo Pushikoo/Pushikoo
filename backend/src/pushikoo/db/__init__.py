@@ -53,9 +53,7 @@ class Flow(SQLModel, table=True):
 
 
 class FlowStep(SQLModel, table=True):
-    __table_args__ = (
-        UniqueConstraint("flow_id", "order", name="uix_flow_order"),
-    )
+    __table_args__ = (UniqueConstraint("flow_id", "order", name="uix_flow_order"),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     flow_id: uuid.UUID = Field(foreign_key="flow.id")
@@ -78,8 +76,6 @@ class Message(SQLModel, table=True):
     getter_name: str
     ts: float
     content: dict = Field(sa_column=Column(JSON))
-
-
 
 
 class Config(SQLModel, table=True):
