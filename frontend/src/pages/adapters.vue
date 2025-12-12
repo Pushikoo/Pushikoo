@@ -35,7 +35,7 @@
                                 </template>
                                 <v-list-item-title class="font-weight-bold">{{ adapter.name }}</v-list-item-title>
                                 <v-list-item-subtitle>{{ adapter.summary || adapter.description || 'No description'
-                                    }}</v-list-item-subtitle>
+                                }}</v-list-item-subtitle>
                                 <template v-slot:append>
                                     <v-chip size="small" color="info" variant="tonal" class="mr-3">
                                         v{{ adapter.version }}
@@ -70,7 +70,7 @@
                                             <v-list-item v-for="url in extraIndexUrls" :key="url" rounded="lg"
                                                 class="mb-1" border>
                                                 <v-list-item-title class="text-body-2 text-truncate">{{ url
-                                                    }}</v-list-item-title>
+                                                }}</v-list-item-title>
                                                 <template v-slot:append>
                                                     <v-btn icon="mdi-delete-outline" variant="text" size="small"
                                                         color="error" @click="removeIndexUrl(url)"></v-btn>
@@ -167,8 +167,8 @@
                                         </v-window>
 
                                         <v-expand-transition>
-                                            <v-alert v-if="pipMessage" :type="pipMessageType" class="mt-4" closable
-                                                density="compact" @click:close="pipMessage = null">
+                                            <v-alert v-if="pipMessage" :type="pipMessageType" class="mt-4 pip-alert"
+                                                closable density="compact" @click:close="pipMessage = null">
                                                 {{ pipMessage }}
                                             </v-alert>
                                         </v-expand-transition>
@@ -349,17 +349,18 @@ const installPackage = async () => {
     processing.value = true
     pipMessage.value = null
     try {
-        await PipService.installPackageApiV1PipPkgsSpecPost({
+        const result = await PipService.installPackageApiV1PipPkgsSpecPost({
             spec: installSpec.value,
             force: force.value,
             upgrade: upgrade.value
         })
-        pipMessage.value = `Successfully installed ${installSpec.value}`
+        pipMessage.value = result.output || `Successfully installed ${result.target}`
         pipMessageType.value = 'success'
         installSpec.value = ''
-    } catch (e) {
+    } catch (e: any) {
         console.error(e)
-        pipMessage.value = 'Installation failed'
+        const errorOutput = e?.body?.detail || 'Installation failed'
+        pipMessage.value = errorOutput
         pipMessageType.value = 'error'
     } finally {
         processing.value = false
@@ -368,22 +369,41 @@ const installPackage = async () => {
 
 const uploadPackage = async () => {
     const files = uploadFile.value
-    if (!files || files.length === 0) return
+
+    // Handle different possible formats from v-file-input
+    let file: File | undefined
+    if (files instanceof File) {
+        file = files
+    } else if (Array.isArray(files) && files.length > 0) {
+        file = files[0]
+    } else if (files && typeof files === 'object') {
+        const fileList = files as unknown as FileList
+        if (fileList.length > 0) {
+            file = fileList[0]
+        }
+    }
+
+    if (!file) {
+        pipMessage.value = 'Please select a file first'
+        pipMessageType.value = 'error'
+        return
+    }
+
     processing.value = true
     pipMessage.value = 'Uploading...'
     try {
-        const file = files[0]!
-        await PipService.installPackageByWhlApiV1PipPkgsWhlPost({
-            formData: { file: file as unknown as Blob },
+        const result = await PipService.installPackageByWhlApiV1PipPkgsWhlPost({
+            formData: { file: file },
             force: force.value,
             upgrade: upgrade.value
         })
-        pipMessage.value = `Successfully installed ${file.name}`
+        pipMessage.value = result.output || `Successfully installed ${result.target}`
         pipMessageType.value = 'success'
         uploadFile.value = null
-    } catch (e) {
+    } catch (e: any) {
         console.error(e)
-        pipMessage.value = 'Upload failed'
+        const errorOutput = e?.body?.output || e?.body?.detail || 'Upload failed'
+        pipMessage.value = errorOutput
         pipMessageType.value = 'error'
     } finally {
         processing.value = false
@@ -395,16 +415,17 @@ const uninstallPackage = async () => {
     processing.value = true
     pipMessage.value = null
     try {
-        await PipService.uninstallPackageApiV1PipPkgsPackageNameDelete({
+        const result = await PipService.uninstallPackageApiV1PipPkgsPackageNameDelete({
             packageName: uninstallName.value,
             removeLoadedModules: removeModules.value
         })
-        pipMessage.value = `Successfully uninstalled ${uninstallName.value}`
+        pipMessage.value = result.output || `Successfully uninstalled ${result.target}`
         pipMessageType.value = 'success'
         uninstallName.value = ''
-    } catch (e) {
+    } catch (e: any) {
         console.error(e)
-        pipMessage.value = 'Uninstall failed'
+        const errorOutput = e?.body?.output || e?.body?.detail || 'Uninstall failed'
+        pipMessage.value = errorOutput
         pipMessageType.value = 'error'
     } finally {
         processing.value = false
@@ -425,5 +446,30 @@ const uninstallPackage = async () => {
 /* Tab styling - rounded top, flat bottom */
 :deep(.v-tabs .v-tab) {
     border-radius: 8px 8px 0 0 !important;
+}
+
+/* Fix v-window overflow clipping text field labels */
+.pip-section-card :deep(.v-window) {
+    overflow: visible;
+}
+
+.pip-section-card :deep(.v-window__container) {
+    overflow: visible;
+}
+
+.pip-section-card :deep(.v-window-item) {
+    overflow: visible;
+}
+
+/* Pip alert text wrapping */
+.pip-alert {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.pip-alert :deep(.v-alert__content) {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
 }
 </style>

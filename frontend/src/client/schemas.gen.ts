@@ -368,6 +368,22 @@ export const NetworkSchema = {
     title: 'Network'
 } as const;
 
+export const PipCommandResultSchema = {
+    properties: {
+        target: {
+            type: 'string',
+            title: 'Target'
+        },
+        output: {
+            type: 'string',
+            title: 'Output'
+        }
+    },
+    type: 'object',
+    required: ['target', 'output'],
+    title: 'PipCommandResult'
+} as const;
+
 export const PolicySchema = {
     properties: {
         refresh_when_start: {

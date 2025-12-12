@@ -100,6 +100,11 @@ export type Network = {
     };
 };
 
+export type PipCommandResult = {
+    target: string;
+    output: string;
+};
+
 export type Policy = {
     /**
      * Whether to refresh content immediately on startup
@@ -370,7 +375,7 @@ export type InstallPackageByWhlApiV1PipPkgsWhlPostData = {
     upgrade?: boolean;
 };
 
-export type InstallPackageByWhlApiV1PipPkgsWhlPostResponse = (unknown);
+export type InstallPackageByWhlApiV1PipPkgsWhlPostResponse = (PipCommandResult);
 
 export type InstallPackageApiV1PipPkgsSpecPostData = {
     force?: boolean;
@@ -378,14 +383,14 @@ export type InstallPackageApiV1PipPkgsSpecPostData = {
     upgrade?: boolean;
 };
 
-export type InstallPackageApiV1PipPkgsSpecPostResponse = (unknown);
+export type InstallPackageApiV1PipPkgsSpecPostResponse = (PipCommandResult);
 
 export type UninstallPackageApiV1PipPkgsPackageNameDeleteData = {
     packageName: string;
     removeLoadedModules?: boolean;
 };
 
-export type UninstallPackageApiV1PipPkgsPackageNameDeleteResponse = (void);
+export type UninstallPackageApiV1PipPkgsPackageNameDeleteResponse = (PipCommandResult);
 
 export type ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData = {
     limit?: (number | null);

@@ -2,21 +2,25 @@
     <div class="schema-form">
         <!-- Top-level: Use expansion panels for root object properties -->
         <template v-if="isRoot && effectiveSchema.type === 'object' && effectiveSchema.properties">
-            <v-expansion-panels v-model="expandedPanels" variant="accordion" multiple>
-                <v-expansion-panel v-for="(propSchema, propKey) in effectiveSchema.properties" :key="propKey">
-                    <v-expansion-panel-title>
-                        <span class="text-subtitle-1 font-weight-medium">{{ resolveSchema(propSchema).title ||
-                            formatKey(propKey) }}</span>
-                        <span v-if="resolveSchema(propSchema).description"
-                            class="text-caption text-medium-emphasis ml-2">
-                            — {{ resolveSchema(propSchema).description }}
-                        </span>
-                    </v-expansion-panel-title>
-                    <v-expansion-panel-text>
-                        <SchemaForm v-model="modelValue[propKey]" :schema="propSchema" :root-schema="rootSchema"
-                            :depth="1" />
-                    </v-expansion-panel-text>
-                </v-expansion-panel>
+            <v-expansion-panels v-model="expandedPanels" variant="accordion" multiple class="schema-expansion-panels">
+                <template v-for="(propKey, index) in propertyKeys" :key="propKey">
+                    <v-expansion-panel>
+                        <v-expansion-panel-title>
+                            <span class="text-subtitle-1 font-weight-medium">{{
+                                resolveSchema(effectiveSchema.properties[propKey]).title ||
+                                formatKey(propKey) }}</span>
+                            <span v-if="resolveSchema(effectiveSchema.properties[propKey]).description"
+                                class="text-caption text-medium-emphasis ml-2">
+                                — {{ resolveSchema(effectiveSchema.properties[propKey]).description }}
+                            </span>
+                        </v-expansion-panel-title>
+                        <v-expansion-panel-text>
+                            <SchemaForm v-model="modelValue[propKey]" :schema="effectiveSchema.properties[propKey]"
+                                :root-schema="rootSchema" :depth="1" />
+                        </v-expansion-panel-text>
+                    </v-expansion-panel>
+                    <v-divider v-if="index < propertyKeys.length - 1" color="background" />
+                </template>
             </v-expansion-panels>
         </template>
 
@@ -216,6 +220,14 @@ const resolveSchema = (schema: any): any => {
 const effectiveSchema = computed(() => resolveSchema(props.schema))
 
 const rootSchema = computed(() => props.rootSchema || props.schema)
+
+// Get property keys for iteration
+const propertyKeys = computed(() => {
+    if (effectiveSchema.value.type === 'object' && effectiveSchema.value.properties) {
+        return Object.keys(effectiveSchema.value.properties)
+    }
+    return []
+})
 
 // Format property key to readable label
 const formatKey = (key: string | number): string => {

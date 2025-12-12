@@ -547,7 +547,7 @@ export class PipService {
      * @param data.formData
      * @param data.force
      * @param data.upgrade
-     * @returns unknown Successful Response
+     * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
     public static installPackageByWhlApiV1PipPkgsWhlPost(data: InstallPackageByWhlApiV1PipPkgsWhlPostData): CancelablePromise<InstallPackageByWhlApiV1PipPkgsWhlPostResponse> {
@@ -572,7 +572,7 @@ export class PipService {
      * @param data.spec
      * @param data.force
      * @param data.upgrade
-     * @returns unknown Successful Response
+     * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
     public static installPackageApiV1PipPkgsSpecPost(data: InstallPackageApiV1PipPkgsSpecPostData): CancelablePromise<InstallPackageApiV1PipPkgsSpecPostResponse> {
@@ -597,7 +597,7 @@ export class PipService {
      * @param data The data for the request.
      * @param data.packageName
      * @param data.removeLoadedModules
-     * @returns void Successful Response
+     * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
     public static uninstallPackageApiV1PipPkgsPackageNameDelete(data: UninstallPackageApiV1PipPkgsPackageNameDeleteData): CancelablePromise<UninstallPackageApiV1PipPkgsPackageNameDeleteResponse> {
@@ -785,7 +785,7 @@ export class V1Service {
      * @param data.formData
      * @param data.force
      * @param data.upgrade
-     * @returns unknown Successful Response
+     * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
     public static installPackageByWhlApiV1PipPkgsWhlPost(data: InstallPackageByWhlApiV1PipPkgsWhlPostData): CancelablePromise<InstallPackageByWhlApiV1PipPkgsWhlPostResponse> {
@@ -810,7 +810,7 @@ export class V1Service {
      * @param data.spec
      * @param data.force
      * @param data.upgrade
-     * @returns unknown Successful Response
+     * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
     public static installPackageApiV1PipPkgsSpecPost(data: InstallPackageApiV1PipPkgsSpecPostData): CancelablePromise<InstallPackageApiV1PipPkgsSpecPostResponse> {
@@ -835,7 +835,7 @@ export class V1Service {
      * @param data The data for the request.
      * @param data.packageName
      * @param data.removeLoadedModules
-     * @returns void Successful Response
+     * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
     public static uninstallPackageApiV1PipPkgsPackageNameDelete(data: UninstallPackageApiV1PipPkgsPackageNameDeleteData): CancelablePromise<UninstallPackageApiV1PipPkgsPackageNameDeleteResponse> {

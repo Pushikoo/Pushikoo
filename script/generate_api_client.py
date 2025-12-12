@@ -1,10 +1,3 @@
-# /// script
-# dependencies = [
-#   "requests<3",
-#   "rich",
-# ]
-# ///
-
 import json
 from pathlib import Path
 import subprocess

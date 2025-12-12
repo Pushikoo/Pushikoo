@@ -13,15 +13,20 @@ from pushikoo.db import PipExtraIndexUrl as PipExtraIndexUrlDB
 from pushikoo.db import get_session
 
 
+def _join_output(stdout: str, stderr: str) -> str:
+    stdout = stdout or ""
+    stderr = stderr or ""
+    if stdout and stderr:
+        return stdout.rstrip() + "\n" + stderr.lstrip()
+    return stdout or stderr
+
+
 class PIPService:
     """Service for managing adapter packages using pip."""
 
     @staticmethod
     def _ensure_pip():
-        try:
-            if importlib.util.find_spec("pip") is not None:
-                return
-        except ModuleNotFoundError:
+        if importlib.util.find_spec("pip") is None:
             ensurepip.bootstrap()
 
     @staticmethod
@@ -124,7 +129,7 @@ class PIPService:
         force: bool = False,
         upgrade: bool = False,
         extra_args: Iterable[str] | None = None,
-    ) -> None:
+    ) -> dict[str, object]:
         """
         Install a package using pip.
 
@@ -158,14 +163,27 @@ class PIPService:
         if result.stderr.strip():
             logger.warning(f"pip stderr:\n{result.stderr.strip()}")
 
+        output = _join_output(result.stdout, result.stderr)
+
         if result.returncode != 0:
             logger.error(f"Installation failed for {target} (code={result.returncode})")
-            raise RuntimeError(f"Install failed: {result.stderr.strip()}")
+            return {
+                "ok": False,
+                "target": target,
+                "output": output,
+            }
 
         logger.info(f"Successfully installed package: {target}")
+        return {
+            "ok": True,
+            "target": target,
+            "output": f"Successfully installed package: {target}",
+        }
 
     @staticmethod
-    def uninstall(package_name: str, *, remove_loaded_modules: bool = True) -> None:
+    def uninstall(
+        package_name: str, *, remove_loaded_modules: bool = True
+    ) -> dict[str, object]:
         """
         Uninstall a package using pip.
 
@@ -174,6 +192,17 @@ class PIPService:
             remove_loaded_modules: Whether to remove loaded modules from memory
         """
         PIPService._ensure_pip()
+
+        # Pre-check if package is installed so that "not installed" is exposed clearly.
+        try:
+            metadata.distribution(package_name)
+        except metadata.PackageNotFoundError:
+            logger.warning(f"Cannot uninstall '{package_name}': not installed")
+            return {
+                "ok": False,
+                "target": package_name,
+                "output": f"Package '{package_name}' is not installed",
+            }
         logger.info(f"Uninstalling package: {package_name}")
 
         cmd = [sys.executable, "-m", "pip", "uninstall", "-y", package_name]
@@ -185,11 +214,17 @@ class PIPService:
         if result.stderr.strip():
             logger.warning(f"pip stderr:\n{result.stderr.strip()}")
 
+        output = _join_output(result.stdout, result.stderr)
+
         if result.returncode != 0:
             logger.error(
                 f"Uninstallation failed for {package_name} (code={result.returncode})"
             )
-            raise RuntimeError(f"Uninstall failed: {result.stderr.strip()}")
+            return {
+                "ok": False,
+                "target": package_name,
+                "output": output,
+            }
 
         logger.info(f"Package uninstalled successfully: {package_name}")
 
@@ -197,3 +232,9 @@ class PIPService:
             logger.debug(f"Purging loaded modules for distribution: {package_name}")
             PIPService._purge_modules_by_distribution(package_name)
             logger.info(f"Modules purged for distribution: {package_name}")
+
+        return {
+            "ok": True,
+            "target": package_name,
+            "output": f"Package uninstalled successfully: {package_name}",
+        }
