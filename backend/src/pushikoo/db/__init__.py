@@ -41,28 +41,29 @@ class GetterInstanceCron(SQLModel, table=True):
     instance: AdapterInstance = Relationship()
 
 
-class AdapterInstancePair(SQLModel, table=True):
+class Flow(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    getter_instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
+
+    getter_instance: AdapterInstance = Relationship()
+    steps: list["FlowStep"] = Relationship(
+        back_populates="flow",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+    )
+
+
+class FlowStep(SQLModel, table=True):
     __table_args__ = (
-        UniqueConstraint(
-            "getter_instance_id", "pusher_instance_id", name="uix_getter_pusher_pair"
-        ),
+        UniqueConstraint("flow_id", "order", name="uix_flow_order"),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    getter_instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
-    pusher_instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
+    flow_id: uuid.UUID = Field(foreign_key="flow.id")
+    order: int
+    adapter_instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
 
-    # relationships
-    getter_instance: AdapterInstance = Relationship(
-        sa_relationship_kwargs={
-            "foreign_keys": "AdapterInstancePair.getter_instance_id"
-        },
-    )
-    pusher_instance: AdapterInstance = Relationship(
-        sa_relationship_kwargs={
-            "foreign_keys": "AdapterInstancePair.pusher_instance_id"
-        },
-    )
+    flow: Flow = Relationship(back_populates="steps")
+    adapter_instance: AdapterInstance = Relationship()
 
 
 class Message(SQLModel, table=True):
@@ -79,23 +80,6 @@ class Message(SQLModel, table=True):
     content: dict = Field(sa_column=Column(JSON))
 
 
-class PushTask(SQLModel, table=True):
-    __table_args__ = (
-        UniqueConstraint("pusher_instance_id", "message_id", name="uix_pusher_message"),
-    )
-
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    pusher_instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
-    message_id: uuid.UUID = Field(foreign_key="message.id")
-    status: str = "waiting"
-    retry_count: int = 0
-    created_at: datetime.datetime = Field(
-        default_factory=lambda: datetime.datetime.now(datetime.timezone.utc)
-    )
-
-    # relationships
-    pusher_instance: AdapterInstance = Relationship()
-    message: Message = Relationship()
 
 
 class Config(SQLModel, table=True):
@@ -142,11 +126,10 @@ __all__ = [
     # adapter
     "AdapterInstance",
     "GetterInstanceCron",
-    "AdapterInstancePair",
+    "Flow",
+    "FlowStep",
     # message
     "Message",
-    # push
-    "PushTask",
     # config/files
     "Config",
     "File",

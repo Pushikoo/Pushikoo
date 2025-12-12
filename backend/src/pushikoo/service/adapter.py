@@ -13,15 +13,11 @@ from pydantic import ValidationError
 from sqlmodel import select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
-from pushikoo.db import AdapterInstancePair as AdapterInstancePairDB
 from pushikoo.db import get_session
 from pushikoo.model.adapter import (
     AdapterInstance,
     AdapterInstanceCreate,
     AdapterInstanceListFilter,
-    Pair,
-    PairCreate,
-    PairListFilter,
 )
 from pushikoo.model.config import SystemConfig
 from pushikoo.service.config import ConfigService
@@ -229,134 +225,3 @@ class AdapterInstanceService:
             config_model
         )
         return config_model.model_dump()
-
-
-class PairService:
-    @staticmethod
-    def create(pair_create: PairCreate) -> Pair:
-        with get_session() as session:
-            getter_db = session.exec(
-                select(AdapterInstanceDB).where(
-                    (AdapterInstanceDB.adapter_name == pair_create.getter_name)
-                    & (AdapterInstanceDB.identifier == pair_create.getter_identifier)
-                )
-            ).one()
-            pusher_db = session.exec(
-                select(AdapterInstanceDB).where(
-                    (AdapterInstanceDB.adapter_name == pair_create.pusher_adapter_name)
-                    & (AdapterInstanceDB.identifier == pair_create.pusher_identifier)
-                )
-            ).one()
-            session.add(
-                AdapterInstancePairDB(
-                    getter_instance_id=getter_db.id, pusher_instance_id=pusher_db.id
-                )
-            )
-            session.commit()
-        logger.info(
-            f"Created pair: {pair_create.getter_name}.{pair_create.getter_identifier} -> {pair_create.pusher_adapter_name}.{pair_create.pusher_identifier}"
-        )
-        return Pair(
-            getter_name=pair_create.getter_name,
-            getter_identifier=pair_create.getter_identifier,
-            pusher_adapter_name=pair_create.pusher_adapter_name,
-            pusher_identifier=pair_create.pusher_identifier,
-        )
-
-    @staticmethod
-    def list(filter: PairListFilter) -> list[Pair]:
-        with get_session() as session:
-            q = select(AdapterInstancePairDB)
-
-            if filter:
-                if (
-                    filter.getter_name is not None
-                    and filter.getter_identifier is not None
-                ):
-                    getter_db = session.exec(
-                        select(AdapterInstanceDB).where(
-                            (AdapterInstanceDB.adapter_name == filter.getter_name)
-                            & (AdapterInstanceDB.identifier == filter.getter_identifier)
-                        )
-                    ).one()
-                    q = q.where(
-                        AdapterInstancePairDB.getter_instance_id == getter_db.id
-                    )
-                if (
-                    filter.pusher_adapter_name is not None
-                    and filter.pusher_identifier is not None
-                ):
-                    pusher_db = session.exec(
-                        select(AdapterInstanceDB).where(
-                            (
-                                AdapterInstanceDB.adapter_name
-                                == filter.pusher_adapter_name
-                            )
-                            & (AdapterInstanceDB.identifier == filter.pusher_identifier)
-                        )
-                    ).one()
-                    q = q.where(
-                        AdapterInstancePairDB.pusher_instance_id == pusher_db.id
-                    )
-
-            rows = session.exec(q).all()
-            # Expand to names via relationships
-            result: list[Pair] = []
-            for p in rows:
-                # lazy load relationships
-                getter = session.exec(
-                    select(AdapterInstanceDB).where(
-                        AdapterInstanceDB.id == p.getter_instance_id
-                    )
-                ).one()
-                pusher = session.exec(
-                    select(AdapterInstanceDB).where(
-                        AdapterInstanceDB.id == p.pusher_instance_id
-                    )
-                ).one()
-                result.append(
-                    Pair(
-                        getter_name=getter.adapter_name,
-                        getter_identifier=getter.identifier,
-                        pusher_adapter_name=pusher.adapter_name,
-                        pusher_identifier=pusher.identifier,
-                    )
-                )
-            return result
-
-    @staticmethod
-    def delete(
-        getter_name: str,
-        getter_identifier: str,
-        pusher_adapter_name: str,
-        pusher_identifier: str,
-    ) -> None:
-        with get_session() as session:
-            getter_db = session.exec(
-                select(AdapterInstanceDB).where(
-                    (AdapterInstanceDB.adapter_name == getter_name)
-                    & (AdapterInstanceDB.identifier == getter_identifier)
-                )
-            ).one()
-            pusher_db = session.exec(
-                select(AdapterInstanceDB).where(
-                    (AdapterInstanceDB.adapter_name == pusher_adapter_name)
-                    & (AdapterInstanceDB.identifier == pusher_identifier)
-                )
-            ).one()
-
-            pair_record = session.exec(
-                select(AdapterInstancePairDB).where(
-                    (AdapterInstancePairDB.getter_instance_id == getter_db.id)
-                    & (AdapterInstancePairDB.pusher_instance_id == pusher_db.id)
-                )
-            ).first()
-
-            if not pair_record:
-                raise ValueError("Not found")
-
-            session.delete(pair_record)
-            session.commit()
-        logger.info(
-            f"Deleted pair: {getter_name}.{getter_identifier} -> {pusher_adapter_name}.{pusher_identifier}"
-        )
