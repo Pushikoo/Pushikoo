@@ -22,7 +22,7 @@ from pushikoo.model.message import MessageCreate, MessageListFilter
 from pushikoo.service.adapter import AdapterInstanceService
 from pushikoo.service.config import ConfigService
 from pushikoo.service.message import MessageService
-from pushikoo.service.refresh_base import WarningService
+from pushikoo.service.warning import WarningService
 from pushikoo.util.setting import CRON_SCHEDULER_MAX_WORKERS
 
 getter_get_timeline_continuous_failed_times: dict[tuple[str, str], int] = {}

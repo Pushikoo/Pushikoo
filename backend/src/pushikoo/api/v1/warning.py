@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from pushikoo.model.adapter import AdapterInstance
-from pushikoo.service.refresh_base import WarningService
+from pushikoo.service.warning import WarningService
 
 
 router = APIRouter(prefix="/warnings", tags=["warnings"])
