@@ -17,7 +17,7 @@ from pushikoo.db import GetterInstanceCron as GetterInstanceCronDB
 from pushikoo.db import get_session
 from pushikoo.model.config import SystemConfig
 from pushikoo.model.cron import Cron, CronCreate, CronListFilter
-from pushikoo.model.flow import Flow, FlowCreate, FlowListFilter, FlowNode, FlowUpdate
+from pushikoo.model.flow import Flow, FlowCreate, FlowListFilter, FlowUpdate
 from pushikoo.model.message import MessageCreate, MessageListFilter
 from pushikoo.service.adapter import AdapterInstanceService
 from pushikoo.service.config import ConfigService
@@ -43,22 +43,11 @@ class FlowService:
             .order_by(FlowStepDB.order)
         ).all()
 
-        nodes: list[FlowNode] = []
-        for step in steps:
-            adapter_instance = session.exec(
-                select(AdapterInstanceDB).where(
-                    AdapterInstanceDB.id == step.adapter_instance_id
-                )
-            ).one()
-            nodes.append(
-                FlowNode(
-                    adapter_name=adapter_instance.adapter_name,
-                    identifier=adapter_instance.identifier,
-                )
-            )
+        nodes: list[UUID] = [step.adapter_instance_id for step in steps]
 
         return Flow(
             id=flow_db.id,
+            getter_instance_id=getter.id,
             getter_name=getter.adapter_name,
             getter_identifier=getter.identifier,
             nodes=nodes,
@@ -69,22 +58,27 @@ class FlowService:
         with get_session() as session:
             getter_db = session.exec(
                 select(AdapterInstanceDB).where(
-                    (AdapterInstanceDB.adapter_name == flow_create.getter_name)
-                    & (AdapterInstanceDB.identifier == flow_create.getter_identifier)
+                    AdapterInstanceDB.id == flow_create.getter_instance_id
                 )
-            ).one()
+            ).first()
 
-            flow_db = FlowDB(getter_instance_id=getter_db.id)
+            if not getter_db:
+                raise ValueError("Getter adapter instance not found")
+
+            flow_db = FlowDB(getter_instance_id=flow_create.getter_instance_id)
             session.add(flow_db)
             session.flush()
 
-            for index, node in enumerate(flow_create.nodes):
+            for index, adapter_instance_id in enumerate(flow_create.nodes):
                 adapter_db = session.exec(
                     select(AdapterInstanceDB).where(
-                        (AdapterInstanceDB.adapter_name == node.adapter_name)
-                        & (AdapterInstanceDB.identifier == node.identifier)
+                        AdapterInstanceDB.id == adapter_instance_id
                     )
-                ).one()
+                ).first()
+                if not adapter_db:
+                    raise ValueError(
+                        f"Flow node adapter instance not found: {adapter_instance_id}"
+                    )
                 session.add(
                     FlowStepDB(
                         flow_id=flow_db.id,
@@ -95,7 +89,7 @@ class FlowService:
 
             session.commit()
             logger.info(
-                f"Created flow {flow_db.id} for getter {flow_create.getter_name}.{flow_create.getter_identifier}"
+                f"Created flow {flow_db.id} for getter instance {flow_create.getter_instance_id}"
             )
             return FlowService._to_model(session, flow_db)
 
@@ -105,17 +99,8 @@ class FlowService:
             q = select(FlowDB)
 
             if filter:
-                if (
-                    filter.getter_name is not None
-                    and filter.getter_identifier is not None
-                ):
-                    getter_db = session.exec(
-                        select(AdapterInstanceDB).where(
-                            (AdapterInstanceDB.adapter_name == filter.getter_name)
-                            & (AdapterInstanceDB.identifier == filter.getter_identifier)
-                        )
-                    ).one()
-                    q = q.where(FlowDB.getter_instance_id == getter_db.id)
+                if filter.getter_instance_id is not None:
+                    q = q.where(FlowDB.getter_instance_id == filter.getter_instance_id)
 
             q = q.order_by(FlowDB.id)
             if filter and filter.offset is not None:
@@ -143,20 +128,15 @@ class FlowService:
             if not flow_db:
                 raise ValueError("Not found")
 
-            if (
-                flow_update.getter_name is not None
-                and flow_update.getter_identifier is not None
-            ):
+            if flow_update.getter_instance_id is not None:
                 getter_db = session.exec(
                     select(AdapterInstanceDB).where(
-                        (AdapterInstanceDB.adapter_name == flow_update.getter_name)
-                        & (
-                            AdapterInstanceDB.identifier
-                            == flow_update.getter_identifier
-                        )
+                        AdapterInstanceDB.id == flow_update.getter_instance_id
                     )
-                ).one()
-                flow_db.getter_instance_id = getter_db.id
+                ).first()
+                if not getter_db:
+                    raise ValueError("Getter adapter instance not found")
+                flow_db.getter_instance_id = flow_update.getter_instance_id
 
             if flow_update.nodes is not None:
                 existing_steps = session.exec(
@@ -165,13 +145,16 @@ class FlowService:
                 for step in existing_steps:
                     session.delete(step)
 
-                for index, node in enumerate(flow_update.nodes):
+                for index, adapter_instance_id in enumerate(flow_update.nodes):
                     adapter_db = session.exec(
                         select(AdapterInstanceDB).where(
-                            (AdapterInstanceDB.adapter_name == node.adapter_name)
-                            & (AdapterInstanceDB.identifier == node.identifier)
+                            AdapterInstanceDB.id == adapter_instance_id
                         )
-                    ).one()
+                    ).first()
+                    if not adapter_db:
+                        raise ValueError(
+                            f"Flow node adapter instance not found: {adapter_instance_id}"
+                        )
                     session.add(
                         FlowStepDB(
                             flow_id=flow_db.id,
@@ -211,12 +194,13 @@ class FlowInstance:
         FAILED = "failed"
         CANCELLED = "cancelled"
 
-    def __init__(self, getter_name: str, getter_identifier: str):
-        self.getter_name = getter_name
-        self.getter_identifier = getter_identifier
-        self.getter_inst_obj: Getter = AdapterInstanceService.get_object(
-            adapter_name=getter_name, identifier=getter_identifier
+    def __init__(self, getter_instance_id: UUID):
+        self.getter_instance_id = getter_instance_id
+        self.getter_inst_obj: Getter = AdapterInstanceService.get_object_by_id(
+            getter_instance_id
         )
+        self.getter_name = self.getter_inst_obj.adapter_name
+        self.getter_identifier = self.getter_inst_obj.identifier
 
         self.id = uuid.uuid4()
         self.status: FlowInstance.Status = FlowInstance.Status.WAITING
@@ -421,14 +405,8 @@ class FlowInstance:
 
         with get_session() as session:
             flows = session.exec(
-                select(FlowDB)
-                .join(FlowDB.getter_instance)
-                .where(
-                    (
-                        AdapterInstanceDB.adapter_name
-                        == self.getter_inst_obj.adapter_name
-                    )
-                    & (AdapterInstanceDB.identifier == self.getter_inst_obj.identifier)
+                select(FlowDB).where(
+                    FlowDB.getter_instance_id == self.getter_instance_id
                 )
             ).all()
 
@@ -441,9 +419,8 @@ class FlowInstance:
             for index, message_content in enumerate(cur_flow_message_contents.copy()):
                 for step in flow.steps:
                     step_adapter_inst_obj: Processer | Pusher = (
-                        AdapterInstanceService.get_object(
-                            step.adapter_instance.adapter_name,
-                            step.adapter_instance.identifier,
+                        AdapterInstanceService.get_object_by_id(
+                            step.adapter_instance_id,
                         )
                     )
 
@@ -535,21 +512,16 @@ class CronService:
             raise ValueError(f"Invalid cron expression: '{expr}'")
 
     @staticmethod
-    def _job_id(getter_name: str, getter_identifier: str, cron: str) -> str:
-        return f"{getter_name}.{getter_identifier}.{cron}"
+    def _job_id(cron_id: UUID) -> str:
+        return str(cron_id)
 
     @staticmethod
-    def _load_all_from_db() -> List[Tuple[str, str, str]]:
+    def _load_all_from_db() -> List[Tuple[UUID, UUID, str]]:
         with get_session() as session:
             rows = session.exec(select(GetterInstanceCronDB)).all()
-            result = []
+            result: List[Tuple[UUID, UUID, str]] = []
             for c in rows:
-                inst = session.exec(
-                    select(AdapterInstanceDB).where(
-                        AdapterInstanceDB.id == c.instance_id
-                    )
-                ).one()
-                result.append((c.cron, inst.adapter_name, inst.identifier))
+                result.append((c.id, c.instance_id, c.cron))
             return result
 
     @classmethod
@@ -558,26 +530,23 @@ class CronService:
             logger.info("CronService reloading scheduler...")
 
             db_crons = cls._load_all_from_db()
-            db_set = set(db_crons)
+            db_ids = {cls._job_id(cron_id) for cron_id, _, _ in db_crons}
 
             job_ids = {job.id for job in cls._scheduler.get_jobs()}
 
-            to_add = []
-            for cron, getter_name, getter_identifier in db_set:
-                job_id = cls._job_id(getter_name, getter_identifier, cron)
-                if job_id not in job_ids:
-                    to_add.append((cron, getter_name, getter_identifier))
+            to_add = db_ids - job_ids
+            to_remove = job_ids - db_ids
 
-            to_remove = []
-            for job_id in job_ids:
-                if job_id not in {cls._job_id(gn, gi, c) for c, gn, gi in db_set}:
-                    to_remove.append(job_id)
+            cron_map = {
+                cls._job_id(cron_id): (cron_id, instance_id, cron_expr)
+                for cron_id, instance_id, cron_expr in db_crons
+            }
 
-            for cron, getter_name, getter_identifier in to_add:
-                job_id = cls._job_id(getter_name, getter_identifier, cron)
+            for job_id in to_add:
+                cron_id, getter_instance_id, cron = cron_map[job_id]
                 cls._scheduler.add_job(
-                    func=lambda: FlowService.FlowInstance(
-                        getter_name, getter_identifier
+                    func=lambda getter_instance_id=getter_instance_id: FlowService.FlowInstance(
+                        getter_instance_id
                     ).refresh(),
                     trigger=CronService._parse_cron_to_trigger(cron),
                     id=job_id,
@@ -602,23 +571,29 @@ class CronService:
         with get_session() as session:
             db_inst = session.exec(
                 select(AdapterInstanceDB).where(
-                    (AdapterInstanceDB.adapter_name == cron_create.getter_name)
-                    & (AdapterInstanceDB.identifier == cron_create.getter_identifier)
+                    AdapterInstanceDB.id == cron_create.getter_instance_id
                 )
-            ).one()
-            session.add(
-                GetterInstanceCronDB(instance_id=db_inst.id, cron=cron_create.cron)
+            ).first()
+            if not db_inst:
+                raise ValueError("Getter adapter instance not found")
+
+            cron_db = GetterInstanceCronDB(
+                instance_id=db_inst.id, cron=cron_create.cron
             )
+            session.add(cron_db)
             session.commit()
+            session.refresh(cron_db)
 
         cls._reload()
         logger.info(
-            f"Created cron: {cron_create.getter_name}.{cron_create.getter_identifier} with schedule '{cron_create.cron}'"
+            f"Created cron: {cron_db.id} for getter {db_inst.adapter_name}.{db_inst.identifier} with schedule '{cron_create.cron}'"
         )
 
         return Cron(
-            getter_name=cron_create.getter_name,
-            getter_identifier=cron_create.getter_identifier,
+            id=cron_db.id,
+            getter_instance_id=db_inst.id,
+            getter_name=db_inst.adapter_name,
+            getter_identifier=db_inst.identifier,
             cron=cron_create.cron,
         )
 
@@ -627,17 +602,10 @@ class CronService:
         with get_session() as session:
             q = select(GetterInstanceCronDB)
             if filter:
-                if (
-                    filter.getter_name is not None
-                    and filter.getter_identifier is not None
-                ):
-                    db_inst = session.exec(
-                        select(AdapterInstanceDB).where(
-                            (AdapterInstanceDB.adapter_name == filter.getter_name)
-                            & (AdapterInstanceDB.identifier == filter.getter_identifier)
-                        )
-                    ).one()
-                    q = q.where(GetterInstanceCronDB.instance_id == db_inst.id)
+                if filter.getter_instance_id is not None:
+                    q = q.where(
+                        GetterInstanceCronDB.instance_id == filter.getter_instance_id
+                    )
                 if filter.cron is not None:
                     q = q.where(GetterInstanceCronDB.cron == filter.cron)
             q = q.order_by(GetterInstanceCronDB.id)
@@ -655,6 +623,8 @@ class CronService:
                 ).one()
                 result.append(
                     Cron(
+                        id=c.id,
+                        getter_instance_id=inst.id,
                         getter_name=inst.adapter_name,
                         getter_identifier=inst.identifier,
                         cron=c.cron,
@@ -663,32 +633,31 @@ class CronService:
             return result
 
     @classmethod
-    def delete(cls, getter_name: str, getter_identifier: str, cron: str) -> None:
+    def delete(cls, cron_id: UUID) -> None:
         with get_session() as session:
-            db_inst = session.exec(
-                select(AdapterInstanceDB).where(
-                    (AdapterInstanceDB.adapter_name == getter_name)
-                    & (AdapterInstanceDB.identifier == getter_identifier)
-                )
-            ).one()
-
             cron_record = session.exec(
-                select(GetterInstanceCronDB).where(
-                    (GetterInstanceCronDB.instance_id == db_inst.id)
-                    & (GetterInstanceCronDB.cron == cron)
-                )
+                select(GetterInstanceCronDB).where(GetterInstanceCronDB.id == cron_id)
             ).first()
 
             if not cron_record:
                 raise ValueError("Not found")
 
+            inst = session.exec(
+                select(AdapterInstanceDB).where(
+                    AdapterInstanceDB.id == cron_record.instance_id
+                )
+            ).first()
+
             session.delete(cron_record)
             session.commit()
 
         cls._reload()
-        logger.info(
-            f"Deleted cron: {getter_name}.{getter_identifier} with schedule '{cron}'"
-        )
+        if inst:
+            logger.info(
+                f"Deleted cron: {cron_id} for getter {inst.adapter_name}.{inst.identifier} with schedule '{cron_record.cron}'"
+            )
+        else:
+            logger.info(f"Deleted cron: {cron_id}")
 
     @classmethod
     def close(cls):

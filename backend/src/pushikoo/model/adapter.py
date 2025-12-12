@@ -1,9 +1,15 @@
+from uuid import UUID
+
 from pydantic import BaseModel
 
 
-class AdapterInstanceCreate(BaseModel):
+class AdapterInstanceBase(BaseModel):
     adapter_name: str
     identifier: str
+
+
+class AdapterInstanceCreate(AdapterInstanceBase):
+    pass
 
 
 class AdapterInstanceUpdate(BaseModel):
@@ -18,6 +24,5 @@ class AdapterInstanceListFilter(BaseModel):
     offset: int | None = None
 
 
-class AdapterInstance(BaseModel):
-    adapter_name: str
-    identifier: str
+class AdapterInstance(AdapterInstanceBase):
+    id: UUID

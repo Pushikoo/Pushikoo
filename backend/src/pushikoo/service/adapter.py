@@ -1,6 +1,7 @@
 from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from loguru import logger
 from pushikoo_interface import (
@@ -117,7 +118,7 @@ class AdapterService:
 
 
 class AdapterInstanceService:
-    instance_objects: list[InterfaceAdapter] = []
+    instance_objects: dict[UUID, InterfaceAdapter] = {}
 
     @staticmethod
     def init() -> None:
@@ -125,40 +126,48 @@ class AdapterInstanceService:
         with get_session() as session:
             rows = session.exec(select(AdapterInstanceDB)).all()
 
-        AdapterInstanceService.instance_objects = [
-            AdapterService.create_instance(row.adapter_name, row.identifier)
+        AdapterInstanceService.instance_objects = {
+            row.id: AdapterService.create_instance(row.adapter_name, row.identifier)
             for row in rows
-        ]
+        }
 
     @staticmethod
     def get_object(adapter_name: str, identifier: str) -> InterfaceAdapter:
         return next(
             i
-            for i in AdapterInstanceService.instance_objects
+            for i in AdapterInstanceService.instance_objects.values()
             if i.adapter_name == adapter_name and i.identifier == identifier
         )
 
     @staticmethod
+    def get_object_by_id(instance_id: UUID) -> InterfaceAdapter:
+        try:
+            return AdapterInstanceService.instance_objects[instance_id]
+        except KeyError:
+            raise KeyError(f"Adapter instance {instance_id} not found")
+
+    @staticmethod
     def create(instance_create: AdapterInstanceCreate) -> AdapterInstance:
         with get_session() as session:
-            session.add(
-                AdapterInstanceDB(
-                    adapter_name=instance_create.adapter_name,
-                    identifier=instance_create.identifier,
-                )
+            db_obj = AdapterInstanceDB(
+                adapter_name=instance_create.adapter_name,
+                identifier=instance_create.identifier,
             )
+            session.add(db_obj)
             session.commit()
-        AdapterInstanceService.instance_objects.append(
-            AdapterService.create_instance(
-                instance_create.adapter_name, instance_create.identifier
-            )
+            session.refresh(db_obj)
+
+        instance_object = AdapterService.create_instance(
+            db_obj.adapter_name, db_obj.identifier
         )
+        AdapterInstanceService.instance_objects[db_obj.id] = instance_object
         logger.info(
             f"Created adapter instance: {instance_create.adapter_name}.{instance_create.identifier}"
         )
         return AdapterInstance(
-            adapter_name=instance_create.adapter_name,
-            identifier=instance_create.identifier,
+            id=db_obj.id,
+            adapter_name=db_obj.adapter_name,
+            identifier=db_obj.identifier,
         )
 
     @staticmethod
@@ -177,7 +186,9 @@ class AdapterInstanceService:
                 q = q.limit(filter.limit)
             rows = session.exec(q).all()
             return [
-                AdapterInstance(adapter_name=i.adapter_name, identifier=i.identifier)
+                AdapterInstance(
+                    id=i.id, adapter_name=i.adapter_name, identifier=i.identifier
+                )
                 for i in rows
             ]
 
@@ -194,12 +205,11 @@ class AdapterInstanceService:
             if not instance_record:
                 raise ValueError("Not found")
 
+            instance_id = instance_record.id
             session.delete(instance_record)
             session.commit()
 
-        for i in AdapterInstanceService.instance_objects.copy():
-            if i.adapter_name == adapter_name and i.identifier == identifier:
-                AdapterInstanceService.instance_objects.remove(i)
+        AdapterInstanceService.instance_objects.pop(instance_id, None)
 
         logger.info(f"Deleted adapter instance: {adapter_name}.{identifier}")
 

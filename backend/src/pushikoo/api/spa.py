@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 import pushikoo
 from pushikoo.util.setting import settings
 
-router = APIRouter()
+router = APIRouter(tags=["spa"])
 
 internal_static = files(pushikoo) / "frontend-static"
 external_static = Path("static")

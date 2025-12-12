@@ -1,6 +1,9 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, Response, status
 
 from pushikoo.model.adapter import AdapterInstance
+from pushikoo.model.warning import WarningRecipientCreate
 from pushikoo.service.warning import WarningService
 
 
@@ -8,10 +11,9 @@ router = APIRouter(prefix="/warnings", tags=["warnings"])
 
 
 @router.post("/recipients", status_code=status.HTTP_201_CREATED)
-def add_recipient(payload: AdapterInstance) -> Response:
+def add_recipient(payload: WarningRecipientCreate) -> AdapterInstance:
     try:
-        WarningService.add_recipient(payload)
-        return Response(status_code=status.HTTP_201_CREATED)
+        return WarningService.add_recipient(payload.adapter_instance_id)
     except KeyError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Adapter instance not found"
@@ -31,14 +33,12 @@ def list_recipients(
 
 
 @router.delete(
-    "/recipients/{adapter_name}/{identifier}",
+    "/recipients/{adapter_instance_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def delete_recipient(adapter_name: str, identifier: str) -> Response:
+def delete_recipient(adapter_instance_id: UUID) -> Response:
     try:
-        WarningService.remove_recipient(
-            AdapterInstance(adapter_name=adapter_name, identifier=identifier)
-        )
+        WarningService.remove_recipient(adapter_instance_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except (KeyError, LookupError):
         raise HTTPException(

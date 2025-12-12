@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, Response, status
 
 from pushikoo.model.message import (
@@ -42,22 +44,20 @@ def list_messages(
     return MessageService.list(filter_obj)
 
 
-@router.get("/{getter_name}/{message_identifier}")
-def get_message(message_identifier: str, getter_name: str) -> Message:
+@router.get("/{message_id}")
+def get_message(message_id: UUID) -> Message:
     try:
-        return MessageService.get(message_identifier, getter_name)
+        return MessageService.get(message_id)
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Message not found"
         )
 
 
-@router.delete(
-    "/{getter_name}/{message_identifier}", status_code=status.HTTP_204_NO_CONTENT
-)
-def delete_message(message_identifier: str, getter_name: str) -> Response:
+@router.delete("/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_message(message_id: UUID) -> Response:
     try:
-        MessageService.delete(message_identifier, getter_name)
+        MessageService.delete(message_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
         raise HTTPException(
@@ -65,11 +65,6 @@ def delete_message(message_identifier: str, getter_name: str) -> Response:
         )
 
 
-@router.patch(
-    "/{getter_name}/{message_identifier}", status_code=status.HTTP_204_NO_CONTENT
-)
-def update_message(
-    message_identifier: str, getter_name: str, payload: MessageUpdate
-) -> Response:
-    MessageService.update(message_identifier, getter_name, payload)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+@router.patch("/{message_id}")
+def update_message(message_id: UUID, payload: MessageUpdate) -> Message:
+    return MessageService.update(message_id, payload)

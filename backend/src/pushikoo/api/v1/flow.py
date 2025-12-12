@@ -16,14 +16,12 @@ def create_flow(payload: FlowCreate) -> Flow:
 
 @router.get("")
 def list_flows(
-    getter_name: str | None = None,
-    getter_identifier: str | None = None,
+    getter_instance_id: UUID | None = None,
     limit: int | None = None,
     offset: int | None = None,
 ) -> list[Flow]:
     filter_obj = FlowListFilter(
-        getter_name=getter_name,
-        getter_identifier=getter_identifier,
+        getter_instance_id=getter_instance_id,
         limit=limit,
         offset=offset,
     )

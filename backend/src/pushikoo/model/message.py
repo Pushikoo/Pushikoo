@@ -1,4 +1,5 @@
 from enum import StrEnum
+from uuid import UUID
 
 from pushikoo_interface import Struct
 from pydantic import BaseModel
@@ -40,6 +41,7 @@ class MessageListFilter(BaseModel):
 
 
 class Message(BaseModel):
+    id: UUID
     message_identifier: str
     getter_name: str
     ts: float

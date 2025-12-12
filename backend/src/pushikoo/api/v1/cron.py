@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, Response, status
 
 from pushikoo.model.cron import Cron, CronCreate, CronListFilter
@@ -14,15 +16,13 @@ def create_cron(payload: CronCreate) -> Cron:
 
 @router.get("")
 def list_crons(
-    getter_name: str | None = None,
-    getter_identifier: str | None = None,
+    getter_instance_id: UUID | None = None,
     cron: str | None = None,
     limit: int | None = None,
     offset: int | None = None,
 ) -> list[Cron]:
     filter_obj = CronListFilter(
-        getter_name=getter_name,
-        getter_identifier=getter_identifier,
+        getter_instance_id=getter_instance_id,
         cron=cron,
         limit=limit,
         offset=offset,
@@ -31,12 +31,12 @@ def list_crons(
 
 
 @router.delete(
-    "/{getter_name}/{getter_identifier}/{cron:path}",
+    "/{cron_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def delete_cron(getter_name: str, getter_identifier: str, cron: str) -> Response:
+def delete_cron(cron_id: UUID) -> Response:
     try:
-        CronService.delete(getter_name, getter_identifier, cron)
+        CronService.delete(cron_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except ValueError:
         raise HTTPException(

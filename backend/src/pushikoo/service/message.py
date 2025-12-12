@@ -1,4 +1,6 @@
 from datetime import datetime
+from uuid import UUID
+
 from sqlmodel import select
 from pushikoo_interface import Detail, Struct, StructImage, StructText
 from loguru import logger
@@ -22,19 +24,20 @@ class MessageService:
                 if hasattr(message_create.content, "model_dump")
                 else message_create.content
             )
-            session.add(
-                MessageDB(
-                    message_identifier=message_create.message_identifier,
-                    getter_name=message_create.getter_name,
-                    ts=message_create.ts,
-                    content=content,
-                )
+            db_obj = MessageDB(
+                message_identifier=message_create.message_identifier,
+                getter_name=message_create.getter_name,
+                ts=message_create.ts,
+                content=content,
             )
+            session.add(db_obj)
             session.commit()
+            session.refresh(db_obj)
         logger.info(
             f"Created message: {message_create.message_identifier} from {message_create.getter_name}"
         )
         return Message(
+            id=db_obj.id,
             message_identifier=message_create.message_identifier,
             getter_name=message_create.getter_name,
             ts=message_create.ts,
@@ -78,6 +81,7 @@ class MessageService:
             rows = session.exec(q).all()
             return [
                 Message(
+                    id=m.id,
                     message_identifier=m.message_identifier,
                     getter_name=m.getter_name,
                     ts=m.ts,
@@ -104,15 +108,11 @@ class MessageService:
             return session.exec(q).first() is not None
 
     @staticmethod
-    def get(message_identifier: str, getter_name: str) -> Message:
+    def get(message_id: UUID) -> Message:
         with get_session() as session:
-            m = session.exec(
-                select(MessageDB).where(
-                    (MessageDB.message_identifier == message_identifier)
-                    & (MessageDB.getter_name == getter_name)
-                )
-            ).one()
+            m = session.exec(select(MessageDB).where(MessageDB.id == message_id)).one()
         return Message(
+            id=m.id,
             message_identifier=m.message_identifier,
             getter_name=m.getter_name,
             ts=m.ts,
@@ -120,13 +120,10 @@ class MessageService:
         )
 
     @staticmethod
-    def delete(message_identifier: str, getter_name: str) -> None:
+    def delete(message_id: UUID) -> None:
         with get_session() as session:
             message_record = session.exec(
-                select(MessageDB).where(
-                    (MessageDB.message_identifier == message_identifier)
-                    & (MessageDB.getter_name == getter_name)
-                )
+                select(MessageDB).where(MessageDB.id == message_id)
             ).first()
 
             if not message_record:
@@ -134,12 +131,10 @@ class MessageService:
 
             session.delete(message_record)
             session.commit()
-        logger.info(f"Deleted message: {message_identifier} from {getter_name}")
+        logger.info(f"Deleted message: {message_id}")
 
     @staticmethod
-    def update(
-        message_identifier: str, getter_name: str, message_update: MessageUpdate
-    ) -> None:
+    def update(message_id: UUID, message_update: MessageUpdate) -> Message:
         update_data = {}
         if message_update.message_identifier is not None:
             update_data["message_identifier"] = message_update.message_identifier
@@ -154,19 +149,32 @@ class MessageService:
                 else message_update.content
             )
 
-        if update_data:
-            with get_session() as session:
-                obj = session.exec(
-                    select(MessageDB).where(
-                        (MessageDB.message_identifier == message_identifier)
-                        & (MessageDB.getter_name == getter_name)
-                    )
-                ).one()
-                for k, v in update_data.items():
-                    setattr(obj, k, v)
+        with get_session() as session:
+            obj = session.exec(
+                select(MessageDB).where(MessageDB.id == message_id)
+            ).one()
+            for k, v in update_data.items():
+                setattr(obj, k, v)
+            if update_data:
                 session.add(obj)
                 session.commit()
-            logger.info(f"Updated message: {message_identifier} from {getter_name}")
+                session.refresh(obj)
+
+            result = Message(
+                id=obj.id,
+                message_identifier=obj.message_identifier,
+                getter_name=obj.getter_name,
+                ts=obj.ts,
+                content=(
+                    obj.content
+                    if isinstance(obj.content, Struct)
+                    else Struct(obj.content)
+                ),
+            )
+
+        if update_data:
+            logger.info(f"Updated message: {message_id}")
+        return result
 
     class Template:
         @staticmethod
