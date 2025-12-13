@@ -30,6 +30,54 @@ class PIPService:
             ensurepip.bootstrap()
 
     @staticmethod
+    def _reload_adapters_if_needed() -> None:
+        """
+        Reload adapter packages after a pip operation.
+
+        This is only concerned with distributions that expose the
+        'pushikoo.adapter' entry point group, and will:
+        - purge their loaded modules from sys.modules
+        - re-initialize AdapterInstanceService
+        - reload CronService to ensure scheduler uses fresh instances
+        """
+        from importlib import metadata as _metadata  # local import
+
+        from pushikoo.service.adapter import (
+            ADAPTER_ENTRY_GROUP,
+            AdapterInstanceService,
+        )
+        from pushikoo.service.refresh import CronService
+
+        try:
+            adapter_dist_names: set[str] = set()
+            for dist in _metadata.distributions():
+                try:
+                    entry_points = dist.entry_points
+                except Exception:
+                    continue
+                for ep in entry_points:
+                    if ep.group == ADAPTER_ENTRY_GROUP:
+                        dist_name = dist.metadata.get("Name")
+                        if dist_name:
+                            adapter_dist_names.add(dist_name)
+                        break
+
+            if not adapter_dist_names:
+                return
+
+            for dist_name in adapter_dist_names:
+                PIPService._purge_modules_by_distribution(dist_name)
+
+            AdapterInstanceService.init()
+            CronService._reload()
+            logger.info(
+                "Reloaded adapter instances and scheduler after pip operation "
+                f"for distributions: {sorted(adapter_dist_names)}"
+            )
+        except Exception as e:  # pragma: no cover - defensive
+            logger.error(f"Failed to reload adapters after pip operation: {e}")
+
+    @staticmethod
     def _purge_modules_by_distribution(dist_name: str) -> None:
         """Purge all modules belonging to a given installed distribution, using importlib.metadata."""
         try:
@@ -174,6 +222,11 @@ class PIPService:
             }
 
         logger.info(f"Successfully installed package: {target}")
+
+        # After a successful install, refresh adapter-related packages so that
+        # newly installed adapter versions are picked up without restarting.
+        PIPService._reload_adapters_if_needed()
+
         return {
             "ok": True,
             "target": target,
@@ -232,6 +285,10 @@ class PIPService:
             logger.debug(f"Purging loaded modules for distribution: {package_name}")
             PIPService._purge_modules_by_distribution(package_name)
             logger.info(f"Modules purged for distribution: {package_name}")
+
+        # After a successful uninstall, also refresh adapter-related packages so
+        # that in-memory state is consistent with the new environment.
+        PIPService._reload_adapters_if_needed()
 
         return {
             "ok": True,
