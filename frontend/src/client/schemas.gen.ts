@@ -142,18 +142,10 @@ export const CronSchema = {
             format: 'uuid',
             title: 'Id'
         },
-        getter_instance_id: {
+        flow_id: {
             type: 'string',
             format: 'uuid',
-            title: 'Getter Instance Id'
-        },
-        getter_name: {
-            type: 'string',
-            title: 'Getter Name'
-        },
-        getter_identifier: {
-            type: 'string',
-            title: 'Getter Identifier'
+            title: 'Flow Id'
         },
         cron: {
             type: 'string',
@@ -161,16 +153,16 @@ export const CronSchema = {
         }
     },
     type: 'object',
-    required: ['id', 'getter_instance_id', 'getter_name', 'getter_identifier', 'cron'],
+    required: ['id', 'flow_id', 'cron'],
     title: 'Cron'
 } as const;
 
 export const CronCreateSchema = {
     properties: {
-        getter_instance_id: {
+        flow_id: {
             type: 'string',
             format: 'uuid',
-            title: 'Getter Instance Id'
+            title: 'Flow Id'
         },
         cron: {
             type: 'string',
@@ -178,7 +170,7 @@ export const CronCreateSchema = {
         }
     },
     type: 'object',
-    required: ['getter_instance_id', 'cron'],
+    required: ['flow_id', 'cron'],
     title: 'CronCreate'
 } as const;
 

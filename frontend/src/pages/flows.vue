@@ -51,9 +51,13 @@
             </template>
 
             <template v-slot:item.actions="{ item }">
-              <v-btn icon="mdi-pencil-outline" variant="text" size="small" color="primary" @click="editFlow(item)" />
-              <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
-                @click="confirmDeleteFlow(item)" />
+              <div class="d-flex flex-nowrap">
+                <v-btn icon="mdi-pencil-outline" variant="text" size="small" color="primary" @click="editFlow(item)" />
+                <v-btn icon="mdi-history" variant="text" size="small" color="info" @click="openHistoryDialog(item)"
+                  title="Execution History" />
+                <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
+                  @click="confirmDeleteFlow(item)" />
+              </div>
             </template>
 
             <template v-slot:no-data>
@@ -142,6 +146,61 @@
       </v-card>
     </v-dialog>
 
+    <!-- Execution History Dialog -->
+    <v-dialog v-model="historyDialog" max-width="600px">
+      <v-card rounded="xl">
+        <v-card-title class="d-flex align-center pa-4">
+          <v-icon icon="mdi-history" class="mr-2"></v-icon>
+          Execution History
+          <v-spacer></v-spacer>
+          <v-btn icon="mdi-refresh" variant="text" size="small" @click="loadFlowInstances" :loading="loadingHistory"
+            class="mr-1"></v-btn>
+          <v-btn icon="mdi-close" variant="text" size="small" @click="historyDialog = false"></v-btn>
+        </v-card-title>
+        <v-divider></v-divider>
+        <v-card-text class="pa-4">
+          <!-- Status Filter -->
+          <v-chip-group v-model="statusFilter" selected-class="text-primary" class="mb-4">
+            <v-chip value="" variant="tonal" size="small" filter>All</v-chip>
+            <v-chip v-for="status in allStatuses" :key="status" :value="status" :color="statusColors[status]"
+              variant="tonal" size="small" filter>
+              {{ status }}
+            </v-chip>
+          </v-chip-group>
+
+          <!-- Instances List -->
+          <div v-if="loadingHistory" class="text-center py-6">
+            <v-progress-circular indeterminate color="primary" size="32"></v-progress-circular>
+            <div class="text-body-2 text-medium-emphasis mt-2">Loading history...</div>
+          </div>
+
+          <v-list v-else-if="flowInstances.length > 0" density="compact" class="bg-transparent">
+            <v-list-item v-for="instance in flowInstances" :key="instance.id" class="mb-2 rounded-lg"
+              style="border: 1px solid rgba(0,0,0,0.12);">
+              <template v-slot:prepend>
+                <v-avatar :color="statusColors[instance.status]" variant="tonal" size="36">
+                  <v-icon :icon="statusIcons[instance.status]" size="18"></v-icon>
+                </v-avatar>
+              </template>
+              <v-list-item-title class="font-weight-medium">
+                <v-chip :color="statusColors[instance.status]" size="small" label variant="tonal">
+                  {{ instance.status }}
+                </v-chip>
+              </v-list-item-title>
+              <v-list-item-subtitle class="text-caption mt-1">
+                ID: <code>{{ instance.id }}</code>
+              </v-list-item-subtitle>
+            </v-list-item>
+          </v-list>
+
+          <div v-else class="text-center py-6">
+            <v-icon icon="mdi-history" size="48" color="medium-emphasis" class="mb-2"></v-icon>
+            <div class="text-body-2 text-medium-emphasis">No execution records</div>
+          </div>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+
     <!-- Delete Confirmation -->
     <v-dialog v-model="deleteDialog" max-width="400px">
       <v-card rounded="xl">
@@ -151,6 +210,11 @@
         </v-card-title>
         <v-card-text>
           Are you sure you want to delete this flow? This action cannot be undone.
+          <v-alert type="info" variant="tonal" density="compact" class="mt-3">
+            <div class="text-caption">
+              Any scheduled tasks (crons) associated with this flow will also be deleted.
+            </div>
+          </v-alert>
         </v-card-text>
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
@@ -165,8 +229,8 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onActivated, inject } from 'vue'
-import { FlowsService, AdaptersService, type Flow } from '@/client'
+import { ref, onMounted, onActivated, inject, watch } from 'vue'
+import { FlowsService, AdaptersService, type Flow, type FlowInstance, type FlowInstanceStatus } from '@/client'
 import draggable from 'vuedraggable'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
@@ -187,10 +251,35 @@ const deleting = ref(false)
 const instanceMap = ref<Record<string, string>>({})
 const availableInstances = ref<{ id: string; displayName: string }[]>([])
 
+// Execution History
+const historyDialog = ref(false)
+const selectedFlowForHistory = ref<Flow | null>(null)
+const flowInstances = ref<FlowInstance[]>([])
+const loadingHistory = ref(false)
+const statusFilter = ref<FlowInstanceStatus | ''>('')
+
+const allStatuses: FlowInstanceStatus[] = ['waiting', 'running', 'completed', 'failed', 'cancelled']
+
+const statusColors: Record<FlowInstanceStatus, string> = {
+  waiting: 'grey',
+  running: 'blue',
+  completed: 'success',
+  failed: 'error',
+  cancelled: 'warning'
+}
+
+const statusIcons: Record<FlowInstanceStatus, string> = {
+  waiting: 'mdi-clock-outline',
+  running: 'mdi-play-circle-outline',
+  completed: 'mdi-check-circle-outline',
+  failed: 'mdi-close-circle-outline',
+  cancelled: 'mdi-cancel'
+}
+
 const headers = [
   { title: 'ID', key: 'id', width: '250px' },
   { title: 'Pipeline', key: 'nodes' },
-  { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false, width: '120px' },
+  { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false, width: '150px' },
 ]
 
 onMounted(async () => {
@@ -199,6 +288,13 @@ onMounted(async () => {
 
 onActivated(async () => {
   await refreshData()
+})
+
+// Watch status filter changes
+watch(statusFilter, () => {
+  if (historyDialog.value) {
+    loadFlowInstances()
+  }
 })
 
 const loadMetadata = async () => {
@@ -321,6 +417,32 @@ const deleteFlow = async () => {
     showSnackbar('Failed to delete flow', 'error')
   } finally {
     deleting.value = false
+  }
+}
+
+// Execution History Functions
+const openHistoryDialog = async (flow: Flow) => {
+  selectedFlowForHistory.value = flow
+  statusFilter.value = ''
+  flowInstances.value = []
+  historyDialog.value = true
+  await loadFlowInstances()
+}
+
+const loadFlowInstances = async () => {
+  if (!selectedFlowForHistory.value) return
+  loadingHistory.value = true
+  try {
+    flowInstances.value = await FlowsService.listFlowInstancesApiV1FlowsInstancesGet({
+      flowId: selectedFlowForHistory.value.id,
+      status: statusFilter.value || undefined,
+      limit: 50
+    })
+  } catch (e) {
+    console.error(e)
+    showSnackbar('Failed to load execution history', 'error')
+  } finally {
+    loadingHistory.value = false
   }
 }
 </script>

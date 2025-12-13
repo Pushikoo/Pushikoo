@@ -42,14 +42,12 @@ export type Body_install_package_by_whl_api_v1_pip_pkgs_whl_post = {
 
 export type Cron = {
     id: string;
-    getter_instance_id: string;
-    getter_name: string;
-    getter_identifier: string;
+    flow_id: string;
     cron: string;
 };
 
 export type CronCreate = {
-    getter_instance_id: string;
+    flow_id: string;
     cron: string;
 };
 
@@ -292,7 +290,7 @@ export type CreateCronApiV1CronsPostResponse = (Cron);
 
 export type ListCronsApiV1CronsGetData = {
     cron?: (string | null);
-    getterInstanceId?: (string | null);
+    flowId?: (string | null);
     limit?: (number | null);
     offset?: (number | null);
 };
@@ -319,6 +317,21 @@ export type ListFlowsApiV1FlowsGetData = {
 
 export type ListFlowsApiV1FlowsGetResponse = (Array<Flow>);
 
+export type ListFlowInstancesApiV1FlowsInstancesGetData = {
+    flowId?: (string | null);
+    limit?: (number | null);
+    offset?: (number | null);
+    status?: (FlowInstanceStatus | null);
+};
+
+export type ListFlowInstancesApiV1FlowsInstancesGetResponse = (Array<FlowInstance>);
+
+export type GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData = {
+    instanceId: string;
+};
+
+export type GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse = (FlowInstance);
+
 export type GetFlowApiV1FlowsFlowIdGetData = {
     flowId: string;
 };
@@ -337,21 +350,6 @@ export type DeleteFlowApiV1FlowsFlowIdDeleteData = {
 };
 
 export type DeleteFlowApiV1FlowsFlowIdDeleteResponse = (void);
-
-export type ListFlowInstancesApiV1FlowsInstancesGetData = {
-    flowId?: (string | null);
-    limit?: (number | null);
-    offset?: (number | null);
-    status?: (FlowInstanceStatus | null);
-};
-
-export type ListFlowInstancesApiV1FlowsInstancesGetResponse = (Array<FlowInstance>);
-
-export type GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData = {
-    instanceId: string;
-};
-
-export type GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse = (FlowInstance);
 
 export type CreateMessageApiV1MessagesPostData = {
     requestBody: MessageCreate;

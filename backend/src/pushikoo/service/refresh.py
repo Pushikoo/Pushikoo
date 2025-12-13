@@ -681,10 +681,9 @@ class CronService:
 
     @classmethod
     def init(cls):
-        with cls._lock:
-            cls._reload()
-            if not cls._scheduler.running:
-                cls._scheduler.start()
+        cls._reload()
+        if not cls._scheduler.running:
+            cls._scheduler.start()
 
     @classmethod
     def create(cls, cron_create: CronCreate) -> Cron:

@@ -7,7 +7,7 @@
           <div>
             <h1 class="text-h4 font-weight-bold mb-1">Scheduled Tasks</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Manage cron jobs for automated data fetching
+              Manage cron jobs for automated flow execution
             </p>
           </div>
           <div class="d-flex ga-2">
@@ -31,12 +31,12 @@
           </v-card-text>
           <v-data-table v-show="!initialLoading" :items="crons" :headers="headers" :loading="loading"
             class="elevation-0">
-            <template v-slot:item.getter_instance_id="{ item }">
+            <template v-slot:item.flow_id="{ item }">
               <div class="d-flex align-center">
                 <v-avatar color="primary" variant="tonal" size="32" class="mr-3">
-                  <v-icon icon="mdi-server" size="16"></v-icon>
+                  <v-icon icon="mdi-sitemap" size="16"></v-icon>
                 </v-avatar>
-                <span class="font-weight-medium">{{ getInstanceName(item.getter_instance_id) }}</span>
+                <span class="font-weight-medium">{{ getFlowDisplayName(item.flow_id) }}</span>
               </div>
             </template>
 
@@ -61,7 +61,7 @@
                 <v-icon icon="mdi-clock-outline" size="64" color="medium-emphasis" class="mb-4"></v-icon>
                 <div class="text-h6 text-medium-emphasis">No Scheduled Tasks</div>
                 <div class="text-body-2 text-medium-emphasis mb-4">
-                  Create a cron job to automate data fetching
+                  Create a cron job to automate flow execution
                 </div>
                 <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
                   Create Cron
@@ -85,8 +85,8 @@
         <v-divider></v-divider>
         <v-card-text class="pa-4">
           <v-form ref="form" @submit.prevent="saveItem">
-            <v-autocomplete v-model="newItem.getter_instance_id" :items="availableInstances" item-title="displayName"
-              item-value="id" label="Getter Instance" prepend-inner-icon="mdi-server" :rules="[v => !!v || 'Required']"
+            <v-autocomplete v-model="newItem.flow_id" :items="availableFlows" item-title="displayName"
+              item-value="id" label="Flow" prepend-inner-icon="mdi-sitemap" :rules="[v => !!v || 'Required']"
               class="mb-4">
               <template v-slot:item="{ props, item }">
                 <v-list-item v-bind="props"></v-list-item>
@@ -112,7 +112,7 @@
           <v-spacer></v-spacer>
           <v-btn variant="text" @click="closeDialog">Cancel</v-btn>
           <v-btn color="primary" @click="saveItem" :loading="saving"
-            :disabled="!newItem.getter_instance_id || !newItem.cron">
+            :disabled="!newItem.flow_id || !newItem.cron">
             Create
           </v-btn>
         </v-card-actions>
@@ -143,7 +143,7 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onActivated, inject } from 'vue'
-import { CronsService, AdaptersService, type Cron } from '@/client'
+import { CronsService, FlowsService, AdaptersService, type Cron, type Flow } from '@/client'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
@@ -154,15 +154,15 @@ const initialLoading = ref(true)
 const saving = ref(false)
 const dialog = ref(false)
 const deleteDialog = ref(false)
-const newItem = ref<{ getter_instance_id: string; cron: string }>({ getter_instance_id: '', cron: '' })
+const newItem = ref<{ flow_id: string; cron: string }>({ flow_id: '', cron: '' })
 const itemToDelete = ref<Cron | null>(null)
 const deleting = ref(false)
 
-const instanceMap = ref<Record<string, string>>({})
-const availableInstances = ref<{ id: string; displayName: string }[]>([])
+const flowMap = ref<Record<string, string>>({})
+const availableFlows = ref<{ id: string; displayName: string }[]>([])
 
 const headers = [
-  { title: 'Getter Instance', key: 'getter_instance_id' },
+  { title: 'Flow', key: 'flow_id' },
   { title: 'Schedule', key: 'cron', width: '200px' },
   { title: 'ID', key: 'id', width: '250px' },
   { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false, width: '80px' },
@@ -179,22 +179,41 @@ onActivated(async () => {
 
 const loadMetadata = async () => {
   try {
+    // Load all flows
+    const flows: Flow[] = await FlowsService.listFlowsApiV1FlowsGet({})
+    
+    // Load all adapter instances to display node names
     const adapters = (await AdaptersService.listAdaptersApiV1AdaptersGet()) || []
-    const allInstances: { id: string; displayName: string }[] = []
-    const map: Record<string, string> = {}
-
+    const instanceNameMap: Record<string, string> = {}
+    
     for (const adapter of adapters) {
       const instances = await AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({
         adapterName: adapter.name
       })
       for (const inst of instances) {
-        const name = `${adapter.name} / ${inst.identifier}`
-        map[inst.id] = name
-        allInstances.push({ id: inst.id, displayName: name })
+        instanceNameMap[inst.id] = `${adapter.name} / ${inst.identifier}`
       }
     }
-    instanceMap.value = map
-    availableInstances.value = allInstances
+    
+    // Build flow display name mapping
+    const map: Record<string, string> = {}
+    const list: { id: string; displayName: string }[] = []
+    
+    for (const flow of flows) {
+      const firstNodeId = flow.nodes[0]
+      const firstNodeName = firstNodeId 
+        ? (instanceNameMap[firstNodeId] || firstNodeId)
+        : 'Empty Flow'
+      const displayName = flow.nodes.length > 1 
+        ? `${firstNodeName} → ... (${flow.nodes.length} nodes)`
+        : firstNodeName
+      
+      map[flow.id] = displayName
+      list.push({ id: flow.id, displayName })
+    }
+    
+    flowMap.value = map
+    availableFlows.value = list
   } catch (e) {
     console.error('Failed to load metadata', e)
   }
@@ -218,12 +237,12 @@ const refreshData = async () => {
   await loadData()
 }
 
-const getInstanceName = (id: string) => {
-  return instanceMap.value[id] || id
+const getFlowDisplayName = (id: string) => {
+  return flowMap.value[id] || id
 }
 
 const openCreateDialog = () => {
-  newItem.value = { getter_instance_id: '', cron: '' }
+  newItem.value = { flow_id: '', cron: '' }
   dialog.value = true
 }
 
@@ -232,7 +251,7 @@ const closeDialog = () => {
 }
 
 const saveItem = async () => {
-  if (!newItem.value.getter_instance_id || !newItem.value.cron) return
+  if (!newItem.value.flow_id || !newItem.value.cron) return
 
   saving.value = true
   try {
