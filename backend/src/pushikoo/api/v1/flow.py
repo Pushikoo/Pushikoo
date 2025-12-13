@@ -2,8 +2,16 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response, status
 
-from pushikoo.model.flow import Flow, FlowCreate, FlowListFilter, FlowUpdate
-from pushikoo.service.refresh import FlowService
+from pushikoo.model.flow import (
+    Flow,
+    FlowCreate,
+    FlowInstance,
+    FlowInstanceListFilter,
+    FlowInstanceStatus,
+    FlowListFilter,
+    FlowUpdate,
+)
+from pushikoo.service.refresh import FlowInstanceService, FlowService
 
 
 router = APIRouter(prefix="/flows", tags=["flows"])
@@ -26,6 +34,33 @@ def list_flows(
         offset=offset,
     )
     return FlowService.list_(filter_obj)
+
+
+@router.get("/instances")
+def list_flow_instances(
+    flow_id: UUID | None = None,
+    status: FlowInstanceStatus | None = None,
+    limit: int | None = None,
+    offset: int | None = None,
+) -> list[FlowInstance]:
+    filter_obj = FlowInstanceListFilter(
+        flow_id=flow_id,
+        status=status,
+        limit=limit,
+        offset=offset,
+    )
+    return FlowInstanceService.list_(filter_obj)
+
+
+@router.get("/instances/{instance_id}")
+def get_flow_instance(instance_id: UUID) -> FlowInstance:
+    try:
+        return FlowInstanceService.get(instance_id)
+    except KeyError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Flow instance not found",
+        )
 
 
 @router.get("/{flow_id}")

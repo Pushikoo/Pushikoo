@@ -29,17 +29,16 @@ class AdapterInstance(SQLModel, table=True):
     identifier: str
 
 
-class GetterInstanceCron(SQLModel, table=True):
-    __table_args__ = (
-        UniqueConstraint("instance_id", "cron", name="uix_instance_cron"),
-    )
+class FlowCron(SQLModel, table=True):
+    __tablename__ = "flowcron"
+    __table_args__ = (UniqueConstraint("flow_id", "cron", name="uix_flow_cron"),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    instance_id: uuid.UUID = Field(foreign_key="adapterinstance.id")
+    flow_id: uuid.UUID = Field(foreign_key="flow.id")
     cron: str
 
     # relationship
-    instance: AdapterInstance = Relationship()
+    flow: "Flow" = Relationship()
 
 
 class Flow(SQLModel, table=True):
@@ -49,6 +48,12 @@ class Flow(SQLModel, table=True):
         default_factory=list,
         sa_column=Column(JSONField),
     )
+
+
+class FlowInstance(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    flow_id: uuid.UUID = Field(foreign_key="flow.id")
+    status: str
 
 
 class Message(SQLModel, table=True):
@@ -108,8 +113,9 @@ __all__ = [
     "init_db",
     # adapter
     "AdapterInstance",
-    "GetterInstanceCron",
     "Flow",
+    "FlowCron",
+    "FlowInstance",
     # message
     "Message",
     # config/files

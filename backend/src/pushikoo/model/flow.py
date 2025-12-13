@@ -1,3 +1,4 @@
+from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -20,3 +21,24 @@ class FlowListFilter(BaseModel):
 class Flow(BaseModel):
     id: UUID
     nodes: list[UUID]  # adapter_instance_id list, first is getter
+
+
+class FlowInstanceStatus(StrEnum):
+    WAITING = "waiting"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class FlowInstanceListFilter(BaseModel):
+    flow_id: UUID | None = None
+    status: FlowInstanceStatus | None = None
+    limit: int | None = None
+    offset: int | None = None
+
+
+class FlowInstance(BaseModel):
+    id: UUID
+    flow_id: UUID
+    status: FlowInstanceStatus

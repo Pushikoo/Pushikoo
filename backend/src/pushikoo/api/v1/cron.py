@@ -16,13 +16,13 @@ def create_cron(payload: CronCreate) -> Cron:
 
 @router.get("")
 def list_crons(
-    getter_instance_id: UUID | None = None,
+    flow_id: UUID | None = None,
     cron: str | None = None,
     limit: int | None = None,
     offset: int | None = None,
 ) -> list[Cron]:
     filter_obj = CronListFilter(
-        getter_instance_id=getter_instance_id,
+        flow_id=flow_id,
         cron=cron,
         limit=limit,
         offset=offset,
