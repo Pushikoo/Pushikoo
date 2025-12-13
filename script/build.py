@@ -8,6 +8,7 @@ FRONTEND = ROOT / "frontend"
 BACKEND = ROOT / "backend"
 BACKEND_DIST = BACKEND / "dist"
 FRONTEND_DIST = FRONTEND / "dist"
+BACKEND_DEVELOPMENT_TARGET_STATIC = BACKEND / "static"
 TARGET_STATIC = BACKEND / "src/pushikoo/frontend-static"
 
 
@@ -17,9 +18,9 @@ def safe_rmdir(path: Path):
         shutil.rmtree(path)
 
 
-def safe_move(src: Path, dst: Path):
-    print(f"Moving {src} -> {dst}")  # move
-    shutil.move(str(src), str(dst))
+def safe_copy(src: Path, dst: Path):
+    print(f"Copying {src} -> {dst}")  # move
+    shutil.copytree(str(src), str(dst))
 
 
 def run(cmd, cwd=None):
@@ -38,7 +39,10 @@ def main():
     # backend prepare
     safe_rmdir(BACKEND_DIST)
     safe_rmdir(TARGET_STATIC)
-    safe_move(FRONTEND_DIST, TARGET_STATIC)
+    safe_rmdir(BACKEND_DEVELOPMENT_TARGET_STATIC)
+    safe_copy(FRONTEND_DIST, BACKEND_DEVELOPMENT_TARGET_STATIC)
+    safe_copy(FRONTEND_DIST, TARGET_STATIC)
+    safe_rmdir(FRONTEND_DIST)
 
     # backend build
     run("uv build", cwd=BACKEND)
