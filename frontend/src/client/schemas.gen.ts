@@ -79,11 +79,20 @@ export const AdapterMetaSchema = {
             additionalProperties: true,
             type: 'object',
             title: 'Extra'
+        },
+        type: {
+            '$ref': '#/components/schemas/AdapterType'
         }
     },
     type: 'object',
-    required: ['name', 'version'],
+    required: ['name', 'version', 'type'],
     title: 'AdapterMeta'
+} as const;
+
+export const AdapterTypeSchema = {
+    type: 'string',
+    enum: ['getter', 'pusher', 'processer'],
+    title: 'AdapterType'
 } as const;
 
 export const AttemptSchema = {
@@ -208,6 +217,33 @@ export const FlowCreateSchema = {
     type: 'object',
     required: ['nodes'],
     title: 'FlowCreate'
+} as const;
+
+export const FlowInstanceSchema = {
+    properties: {
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        flow_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Flow Id'
+        },
+        status: {
+            '$ref': '#/components/schemas/FlowInstanceStatus'
+        }
+    },
+    type: 'object',
+    required: ['id', 'flow_id', 'status'],
+    title: 'FlowInstance'
+} as const;
+
+export const FlowInstanceStatusSchema = {
+    type: 'string',
+    enum: ['waiting', 'running', 'completed', 'failed', 'cancelled'],
+    title: 'FlowInstanceStatus'
 } as const;
 
 export const FlowUpdateSchema = {

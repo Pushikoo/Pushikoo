@@ -16,7 +16,10 @@ export type AdapterMeta = {
     extra?: {
         [key: string]: unknown;
     };
+    type: AdapterType;
 };
+
+export type AdapterType = 'getter' | 'pusher' | 'processer';
 
 export type Attempt = {
     /**
@@ -58,6 +61,14 @@ export type Flow = {
 export type FlowCreate = {
     nodes: Array<(string)>;
 };
+
+export type FlowInstance = {
+    id: string;
+    flow_id: string;
+    status: FlowInstanceStatus;
+};
+
+export type FlowInstanceStatus = 'waiting' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 export type FlowUpdate = {
     nodes?: (Array<(string)> | null);
@@ -326,6 +337,21 @@ export type DeleteFlowApiV1FlowsFlowIdDeleteData = {
 };
 
 export type DeleteFlowApiV1FlowsFlowIdDeleteResponse = (void);
+
+export type ListFlowInstancesApiV1FlowsInstancesGetData = {
+    flowId?: (string | null);
+    limit?: (number | null);
+    offset?: (number | null);
+    status?: (FlowInstanceStatus | null);
+};
+
+export type ListFlowInstancesApiV1FlowsInstancesGetResponse = (Array<FlowInstance>);
+
+export type GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData = {
+    instanceId: string;
+};
+
+export type GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse = (FlowInstance);
 
 export type CreateMessageApiV1MessagesPostData = {
     requestBody: MessageCreate;

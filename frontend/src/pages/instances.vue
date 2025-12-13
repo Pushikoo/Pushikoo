@@ -33,7 +33,10 @@
                     <v-data-table v-show="!initialLoading" :items="instances" :headers="instanceHeaders"
                         :loading="loadingInstances" class="elevation-0">
                         <template v-slot:item.adapter_name="{ item }">
-                            <v-chip color="primary" variant="tonal" size="small" label>
+                            <v-chip :color="getAdapterTypeColor(getAdapterType(item.adapter_name))" variant="tonal"
+                                size="small" label>
+                                <v-icon :icon="getAdapterTypeIcon(getAdapterType(item.adapter_name))" size="small"
+                                    start></v-icon>
                                 {{ item.adapter_name }}
                             </v-chip>
                         </template>
@@ -93,7 +96,24 @@
                                     @update:model-value="onAdapterSelect">
                                     <template v-slot:item="{ props, item }">
                                         <v-list-item v-bind="props"
-                                            :subtitle="item.raw.summary || item.raw.description || ''"></v-list-item>
+                                            :subtitle="item.raw.summary || item.raw.description || ''">
+                                            <template v-slot:prepend>
+                                                <v-icon :icon="getAdapterTypeIcon(item.raw.type)"
+                                                    :color="getAdapterTypeColor(item.raw.type)" class="mr-2"></v-icon>
+                                            </template>
+                                            <template v-slot:append>
+                                                <v-chip size="x-small" :color="getAdapterTypeColor(item.raw.type)"
+                                                    variant="tonal">
+                                                    {{ item.raw.type }}
+                                                </v-chip>
+                                            </template>
+                                        </v-list-item>
+                                    </template>
+                                    <template v-slot:selection="{ item }">
+                                        <v-icon :icon="getAdapterTypeIcon(item.raw.type)"
+                                            :color="getAdapterTypeColor(item.raw.type)" size="small"
+                                            class="mr-2"></v-icon>
+                                        {{ item.raw.name }}
                                     </template>
                                 </v-select>
                                 <v-text-field v-else v-model="selectedAdapterName" label="Adapter"
@@ -166,11 +186,35 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onActivated, inject } from 'vue'
-import { AdaptersService, type AdapterMeta, type AdapterInstance } from '@/client'
+import { AdaptersService, type AdapterMeta, type AdapterInstance, type AdapterType } from '@/client'
 import SchemaForm from '@/components/SchemaForm.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+
+// Adapter type helpers
+const getAdapterTypeColor = (type: AdapterType | undefined): string => {
+    switch (type) {
+        case 'getter': return 'success'
+        case 'pusher': return 'info'
+        case 'processer': return 'warning'
+        default: return 'primary'
+    }
+}
+
+const getAdapterTypeIcon = (type: AdapterType | undefined): string => {
+    switch (type) {
+        case 'getter': return 'mdi-download-outline'
+        case 'pusher': return 'mdi-upload-outline'
+        case 'processer': return 'mdi-cog-outline'
+        default: return 'mdi-puzzle-outline'
+    }
+}
+
+const getAdapterType = (adapterName: string | undefined): AdapterType | undefined => {
+    if (!adapterName) return undefined
+    return adapters.value.find(a => a.name === adapterName)?.type
+}
 
 const adapters = ref<AdapterMeta[]>([])
 const instances = ref<(AdapterInstance & { adapter_name?: string })[]>([])

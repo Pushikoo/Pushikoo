@@ -3,7 +3,7 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { ListAdaptersApiV1AdaptersGetResponse, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse, CreateCronApiV1CronsPostData, CreateCronApiV1CronsPostResponse, ListCronsApiV1CronsGetData, ListCronsApiV1CronsGetResponse, DeleteCronApiV1CronsCronIdDeleteData, DeleteCronApiV1CronsCronIdDeleteResponse, CreateFlowApiV1FlowsPostData, CreateFlowApiV1FlowsPostResponse, ListFlowsApiV1FlowsGetData, ListFlowsApiV1FlowsGetResponse, GetFlowApiV1FlowsFlowIdGetData, GetFlowApiV1FlowsFlowIdGetResponse, UpdateFlowApiV1FlowsFlowIdPutData, UpdateFlowApiV1FlowsFlowIdPutResponse, DeleteFlowApiV1FlowsFlowIdDeleteData, DeleteFlowApiV1FlowsFlowIdDeleteResponse, CreateMessageApiV1MessagesPostData, CreateMessageApiV1MessagesPostResponse, ListMessagesApiV1MessagesGetData, ListMessagesApiV1MessagesGetResponse, GetMessageApiV1MessagesMessageIdGetData, GetMessageApiV1MessagesMessageIdGetResponse, DeleteMessageApiV1MessagesMessageIdDeleteData, DeleteMessageApiV1MessagesMessageIdDeleteResponse, UpdateMessageApiV1MessagesMessageIdPatchData, UpdateMessageApiV1MessagesMessageIdPatchResponse, SsoLoginApiV1OauthLoginGetResponse, SsoCallbackApiV1OauthCallbackGetResponse, InstallPackageByWhlApiV1PipPkgsWhlPostData, InstallPackageByWhlApiV1PipPkgsWhlPostResponse, InstallPackageApiV1PipPkgsSpecPostData, InstallPackageApiV1PipPkgsSpecPostResponse, UninstallPackageApiV1PipPkgsPackageNameDeleteData, UninstallPackageApiV1PipPkgsPackageNameDeleteResponse, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse, ServeIndexGetResponse, ServeSpaFullPathGetData, ServeSpaFullPathGetResponse, GetSystemConfigApiV1SystemConfigGetResponse, SetSystemConfigApiV1SystemConfigPutData, SetSystemConfigApiV1SystemConfigPutResponse, GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse, AddRecipientApiV1WarningsRecipientsPostData, AddRecipientApiV1WarningsRecipientsPostResponse, ListRecipientsApiV1WarningsRecipientsGetData, ListRecipientsApiV1WarningsRecipientsGetResponse, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse } from './types.gen';
+import type { ListAdaptersApiV1AdaptersGetResponse, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse, CreateCronApiV1CronsPostData, CreateCronApiV1CronsPostResponse, ListCronsApiV1CronsGetData, ListCronsApiV1CronsGetResponse, DeleteCronApiV1CronsCronIdDeleteData, DeleteCronApiV1CronsCronIdDeleteResponse, CreateFlowApiV1FlowsPostData, CreateFlowApiV1FlowsPostResponse, ListFlowsApiV1FlowsGetData, ListFlowsApiV1FlowsGetResponse, GetFlowApiV1FlowsFlowIdGetData, GetFlowApiV1FlowsFlowIdGetResponse, UpdateFlowApiV1FlowsFlowIdPutData, UpdateFlowApiV1FlowsFlowIdPutResponse, DeleteFlowApiV1FlowsFlowIdDeleteData, DeleteFlowApiV1FlowsFlowIdDeleteResponse, ListFlowInstancesApiV1FlowsInstancesGetData, ListFlowInstancesApiV1FlowsInstancesGetResponse, GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData, GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse, CreateMessageApiV1MessagesPostData, CreateMessageApiV1MessagesPostResponse, ListMessagesApiV1MessagesGetData, ListMessagesApiV1MessagesGetResponse, GetMessageApiV1MessagesMessageIdGetData, GetMessageApiV1MessagesMessageIdGetResponse, DeleteMessageApiV1MessagesMessageIdDeleteData, DeleteMessageApiV1MessagesMessageIdDeleteResponse, UpdateMessageApiV1MessagesMessageIdPatchData, UpdateMessageApiV1MessagesMessageIdPatchResponse, SsoLoginApiV1OauthLoginGetResponse, SsoCallbackApiV1OauthCallbackGetResponse, InstallPackageByWhlApiV1PipPkgsWhlPostData, InstallPackageByWhlApiV1PipPkgsWhlPostResponse, InstallPackageApiV1PipPkgsSpecPostData, InstallPackageApiV1PipPkgsSpecPostResponse, UninstallPackageApiV1PipPkgsPackageNameDeleteData, UninstallPackageApiV1PipPkgsPackageNameDeleteResponse, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse, ServeIndexGetResponse, ServeSpaFullPathGetData, ServeSpaFullPathGetResponse, GetSystemConfigApiV1SystemConfigGetResponse, SetSystemConfigApiV1SystemConfigPutData, SetSystemConfigApiV1SystemConfigPutResponse, GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse, AddRecipientApiV1WarningsRecipientsPostData, AddRecipientApiV1WarningsRecipientsPostResponse, ListRecipientsApiV1WarningsRecipientsGetData, ListRecipientsApiV1WarningsRecipientsGetResponse, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse } from './types.gen';
 
 export class AdaptersService {
     /**
@@ -388,6 +388,52 @@ export class FlowsService {
             url: '/api/v1/flows/{flow_id}',
             path: {
                 flow_id: data.flowId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * List Flow Instances
+     * @param data The data for the request.
+     * @param data.flowId
+     * @param data.status
+     * @param data.limit
+     * @param data.offset
+     * @returns FlowInstance Successful Response
+     * @throws ApiError
+     */
+    public static listFlowInstancesApiV1FlowsInstancesGet(data: ListFlowInstancesApiV1FlowsInstancesGetData = {}): CancelablePromise<ListFlowInstancesApiV1FlowsInstancesGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/flows/instances',
+            query: {
+                flow_id: data.flowId,
+                status: data.status,
+                limit: data.limit,
+                offset: data.offset
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Get Flow Instance
+     * @param data The data for the request.
+     * @param data.instanceId
+     * @returns FlowInstance Successful Response
+     * @throws ApiError
+     */
+    public static getFlowInstanceApiV1FlowsInstancesInstanceIdGet(data: GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData): CancelablePromise<GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/flows/instances/{instance_id}',
+            path: {
+                instance_id: data.instanceId
             },
             errors: {
                 422: 'Validation Error'
@@ -1534,6 +1580,52 @@ export class V1Service {
             url: '/api/v1/flows/{flow_id}',
             path: {
                 flow_id: data.flowId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * List Flow Instances
+     * @param data The data for the request.
+     * @param data.flowId
+     * @param data.status
+     * @param data.limit
+     * @param data.offset
+     * @returns FlowInstance Successful Response
+     * @throws ApiError
+     */
+    public static listFlowInstancesApiV1FlowsInstancesGet(data: ListFlowInstancesApiV1FlowsInstancesGetData = {}): CancelablePromise<ListFlowInstancesApiV1FlowsInstancesGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/flows/instances',
+            query: {
+                flow_id: data.flowId,
+                status: data.status,
+                limit: data.limit,
+                offset: data.offset
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Get Flow Instance
+     * @param data The data for the request.
+     * @param data.instanceId
+     * @returns FlowInstance Successful Response
+     * @throws ApiError
+     */
+    public static getFlowInstanceApiV1FlowsInstancesInstanceIdGet(data: GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData): CancelablePromise<GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/flows/instances/{instance_id}',
+            path: {
+                instance_id: data.instanceId
             },
             errors: {
                 422: 'Validation Error'

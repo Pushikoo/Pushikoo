@@ -2,13 +2,13 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.encoders import jsonable_encoder
-from pushikoo_interface import AdapterMeta
 from pydantic import ValidationError
 
 from pushikoo.model.adapter import (
     AdapterInstance,
     AdapterInstanceCreate,
     AdapterInstanceListFilter,
+    AdapterMeta,
 )
 from pushikoo.service.adapter import AdapterInstanceService, AdapterService
 
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/adapters", tags=["adapters"])
 
 @router.get("")
 def list_adapters() -> list[AdapterMeta]:
-    return [meta for _, meta in AdapterService.list_all_adapter()]
+    return [meta for _, meta in AdapterService.list_all_adapter_with_type()]
 
 
 @router.get("/{adapter_name}/config")

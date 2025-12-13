@@ -29,15 +29,19 @@
                             <v-list-item v-for="adapter in adapters" :key="adapter.name" rounded="lg" class="mb-2"
                                 border>
                                 <template v-slot:prepend>
-                                    <v-avatar color="primary" variant="tonal" size="48">
-                                        <v-icon icon="mdi-puzzle-outline"></v-icon>
+                                    <v-avatar :color="getAdapterTypeColor(adapter.type)" variant="tonal" size="48">
+                                        <v-icon :icon="getAdapterTypeIcon(adapter.type)"></v-icon>
                                     </v-avatar>
                                 </template>
                                 <v-list-item-title class="font-weight-bold">{{ adapter.name }}</v-list-item-title>
                                 <v-list-item-subtitle>{{ adapter.summary || adapter.description || 'No description'
                                 }}</v-list-item-subtitle>
                                 <template v-slot:append>
-                                    <v-chip size="small" color="info" variant="tonal" class="mr-3">
+                                    <v-chip size="small" :color="getAdapterTypeColor(adapter.type)" variant="tonal"
+                                        class="mr-2">
+                                        {{ adapter.type }}
+                                    </v-chip>
+                                    <v-chip size="small" color="grey" variant="tonal" class="mr-3">
                                         v{{ adapter.version }}
                                     </v-chip>
                                     <v-btn variant="tonal" color="primary" size="small" @click="openConfig(adapter)">
@@ -213,11 +217,30 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onActivated, inject } from 'vue'
-import { AdaptersService, PipService, type AdapterMeta } from '@/client'
+import { AdaptersService, PipService, type AdapterMeta, type AdapterType } from '@/client'
 import SchemaForm from '@/components/SchemaForm.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+
+// Adapter type helpers
+const getAdapterTypeColor = (type: AdapterType): string => {
+    switch (type) {
+        case 'getter': return 'success'
+        case 'pusher': return 'info'
+        case 'processer': return 'warning'
+        default: return 'primary'
+    }
+}
+
+const getAdapterTypeIcon = (type: AdapterType): string => {
+    switch (type) {
+        case 'getter': return 'mdi-download-outline'
+        case 'pusher': return 'mdi-upload-outline'
+        case 'processer': return 'mdi-cog-outline'
+        default: return 'mdi-puzzle-outline'
+    }
+}
 
 const tab = ref('adapters')
 const adapters = ref<AdapterMeta[]>([])

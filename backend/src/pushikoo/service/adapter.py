@@ -9,7 +9,13 @@ from pushikoo_interface import (
     AdapterFrameworkContext as AdapterFrameworkContextInterface,
 )
 from pushikoo_interface import Adapter as InterfaceAdapter
-from pushikoo_interface import AdapterMeta, get_adapter_config_types
+from pushikoo_interface import (
+    AdapterMeta as InterfaceAdapterMeta,
+    Getter,
+    Processer,
+    Pusher,
+    get_adapter_config_types,
+)
 from pydantic import ValidationError
 from sqlmodel import select
 
@@ -19,6 +25,8 @@ from pushikoo.model.adapter import (
     AdapterInstance,
     AdapterInstanceCreate,
     AdapterInstanceListFilter,
+    AdapterMeta,
+    AdapterType,
 )
 from pushikoo.model.config import SystemConfig
 from pushikoo.service.config import ConfigService
@@ -43,16 +51,41 @@ class AdapterService:
         return list(entry_points().select(group=ADAPTER_ENTRY_GROUP))
 
     @staticmethod
-    def list_all_adapter():
-        """List all available adapter classes with their metadata."""
-        adapters: list[tuple[type, AdapterMeta]] = []
+    def list_all_adapter() -> list[tuple[type, InterfaceAdapterMeta]]:
+        """List all available adapter classes with their metadata (without type)."""
+        adapters: list[tuple[type, InterfaceAdapterMeta]] = []
         for ep in AdapterService._discover():
             cls = ep.load()
             meta = getattr(cls, "meta", None)
-            if not isinstance(meta, AdapterMeta):
+            if not isinstance(meta, InterfaceAdapterMeta):
                 raise TypeError(f"Adapter {ep.name} has invalid or missing meta")
             adapters.append((cls, meta))
         return adapters
+
+    @staticmethod
+    def list_all_adapter_with_type() -> list[tuple[type, AdapterMeta]]:
+        """List all available adapter classes with metadata including adapter type."""
+        result: list[tuple[type, AdapterMeta]] = []
+
+        for cls, meta in AdapterService.list_all_adapter():
+            if issubclass(cls, Getter):
+                adapter_type = AdapterType.GETTER
+            elif issubclass(cls, Pusher):
+                adapter_type = AdapterType.PUSHER
+            elif issubclass(cls, Processer):
+                adapter_type = AdapterType.PROCESSER
+            else:
+                raise TypeError(
+                    f"Adapter {cls.__name__} must be subclass of Getter, Pusher or Processer"
+                )
+
+            enriched_meta = AdapterMeta(
+                **meta.model_dump(),
+                type=adapter_type,
+            )
+            result.append((cls, enriched_meta))
+
+        return result
 
     @staticmethod
     def get_clsobj_by_name(adapter_name) -> type[Adapter]:
