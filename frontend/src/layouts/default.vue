@@ -1,7 +1,7 @@
 <template>
   <v-app>
-    <!-- Navigation Drawer (Fixed, no collapse) -->
-    <v-navigation-drawer v-model="drawer" permanent color="surface" class="nav-drawer">
+    <!-- Navigation Drawer -->
+    <v-navigation-drawer v-model="drawer" :temporary="isMobile" :permanent="!isMobile" color="surface" class="nav-drawer">
       <!-- Header -->
       <div class="d-flex align-center pa-4">
         <!-- <v-icon icon="mdi-rocket-launch" color="primary" class="mr-2"></v-icon> -->
@@ -13,7 +13,7 @@
       <!-- Navigation Items -->
       <div class="nav-items pa-2">
         <div v-for="item in navItems" :key="item.to" class="nav-item"
-          :class="{ 'nav-item--active': route.path === item.to }" @click="router.push(item.to)">
+          :class="{ 'nav-item--active': route.path === item.to }" @click="navigateTo(item.to)">
           <v-icon :icon="item.icon" size="20"></v-icon>
           <span class="nav-item-text">{{ $t(`nav.${item.key}`) }}</span>
         </div>
@@ -70,7 +70,7 @@
 
     <!-- Main Content with scroll -->
     <v-main class="bg-background" style="overflow-y: auto;">
-      <v-container fluid class="pa-6">
+      <v-container fluid class="pa-2 pa-sm-4 pa-md-6">
         <router-view v-slot="{ Component }">
           <keep-alive :max="10">
             <component :is="Component" />
@@ -93,18 +93,35 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, provide } from 'vue'
+import { ref, computed, provide, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { useTheme } from 'vuetify'
+import { useTheme, useDisplay } from 'vuetify'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
 
 const { t, locale } = useI18n()
+const { mobile } = useDisplay()
+const isMobile = computed(() => mobile.value)
 const drawer = ref(true)
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const theme = useTheme()
+
+// Initialize drawer state based on screen size
+onMounted(() => {
+  if (isMobile.value) {
+    drawer.value = false
+  }
+})
+
+// Navigation with mobile drawer close
+const navigateTo = (to: string) => {
+  router.push(to)
+  if (isMobile.value) {
+    drawer.value = false
+  }
+}
 
 // Navigation items
 const navItems = [

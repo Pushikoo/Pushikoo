@@ -5,7 +5,7 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('crons.title') }}</h1>
+            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-1">{{ $t('crons.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
               {{ $t('crons.description') }}
             </p>
@@ -74,8 +74,8 @@
     </v-row>
 
     <!-- Create Dialog -->
-    <v-dialog v-model="dialog" max-width="500px">
-      <v-card rounded="xl">
+    <v-dialog v-model="dialog" max-width="500px" :fullscreen="$vuetify.display.smAndDown">
+      <v-card :rounded="$vuetify.display.smAndDown ? '0' : 'xl'">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-plus-circle" class="mr-2"></v-icon>
           {{ $t('crons.createScheduledTask') }}
@@ -115,7 +115,7 @@
           </v-form>
         </v-card-text>
         <v-divider></v-divider>
-        <v-card-actions class="pa-4">
+        <v-card-actions class="pa-2 pa-sm-4">
           <v-spacer></v-spacer>
           <v-btn variant="text" @click="closeDialog">{{ $t('common.cancel') }}</v-btn>
           <v-btn color="primary" @click="saveItem" :loading="saving" :disabled="!newItem.flow_id || !newItem.cron">

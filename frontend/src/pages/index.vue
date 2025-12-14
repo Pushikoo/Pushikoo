@@ -5,7 +5,7 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('dashboard.title') }}</h1>
+            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-1">{{ $t('dashboard.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
               {{ $t('dashboard.welcome') }}
             </p>

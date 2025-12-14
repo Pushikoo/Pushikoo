@@ -5,7 +5,7 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('messages.title') }}</h1>
+            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-1">{{ $t('messages.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
               {{ $t('messages.description') }}
             </p>
@@ -89,8 +89,8 @@
     </v-row>
 
     <!-- View Dialog -->
-    <v-dialog v-model="dialog" max-width="800px" scrollable>
-      <v-card rounded="xl">
+    <v-dialog v-model="dialog" max-width="800px" scrollable :fullscreen="$vuetify.display.smAndDown">
+      <v-card :rounded="$vuetify.display.smAndDown ? '0' : 'xl'">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-message-text" class="mr-2"></v-icon>
           {{ $t('messages.messageDetails') }}
@@ -127,7 +127,7 @@
           </v-sheet>
         </v-card-text>
         <v-divider></v-divider>
-        <v-card-actions class="pa-4">
+        <v-card-actions class="pa-2 pa-sm-4">
           <v-spacer></v-spacer>
           <v-btn variant="tonal" @click="close">{{ $t('common.close') }}</v-btn>
         </v-card-actions>

@@ -6,7 +6,7 @@ meta:
 <template>
   <v-app>
     <v-main class="d-flex align-center justify-center bg-white">
-      <v-card width="480" class="pa-6 login-card" rounded="xl">
+      <v-card max-width="480" width="100%" class="pa-4 pa-sm-6 mx-2 login-card" rounded="xl">
         <!-- Header -->
         <div class="text-center mb-6">
           <v-icon icon="mdi-account-circle" size="64" class="mb-1 icon-light-blue" />

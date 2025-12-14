@@ -5,7 +5,7 @@
             <v-col cols="12">
                 <div class="d-flex align-center justify-space-between flex-wrap ga-4">
                     <div>
-                        <h1 class="text-h4 font-weight-bold mb-1">{{ $t('instances.title') }}</h1>
+                        <h1 class="text-h5 text-sm-h4 font-weight-bold mb-1">{{ $t('instances.title') }}</h1>
                         <p class="text-body-2 text-medium-emphasis mb-0">
                             {{ $t('instances.description') }}
                         </p>
@@ -78,16 +78,18 @@
         </v-row>
 
         <!-- Create/Edit Dialog -->
-        <v-dialog v-model="dialog" max-width="800px" scrollable persistent>
-            <v-card rounded="xl">
-                <v-card-title class="d-flex align-center pa-4">
+        <v-dialog v-model="dialog" max-width="800px" scrollable persistent :fullscreen="$vuetify.display.smAndDown">
+            <v-card :rounded="$vuetify.display.smAndDown ? '0' : 'xl'" class="d-flex flex-column"
+                :style="$vuetify.display.smAndDown ? 'height: 100%' : ''">
+                <v-card-title class="d-flex align-center pa-3 pa-sm-4">
                     <v-icon :icon="isEditing ? 'mdi-pencil' : 'mdi-plus-circle'" class="mr-2"></v-icon>
                     {{ isEditing ? $t('instances.editInstance') : $t('instances.createInstance') }}
                     <v-spacer></v-spacer>
                     <v-btn icon="mdi-close" variant="text" size="small" @click="closeDialog"></v-btn>
                 </v-card-title>
                 <v-divider></v-divider>
-                <v-card-text style="max-height: 60vh;" class="pa-4">
+                <v-card-text :style="$vuetify.display.smAndDown ? 'flex: 1; overflow-y: auto;' : 'max-height: 60vh;'"
+                    class="pa-3 pa-sm-4">
                     <v-form ref="form">
                         <v-row>
                             <v-col cols="12" md="6">
@@ -153,7 +155,7 @@
                     </v-form>
                 </v-card-text>
                 <v-divider></v-divider>
-                <v-card-actions class="pa-4">
+                <v-card-actions class="pa-2 pa-sm-4">
                     <v-spacer></v-spacer>
                     <v-btn variant="text" @click="closeDialog">{{ $t('common.cancel') }}</v-btn>
                     <v-btn color="primary" @click="saveInstance" :loading="saving"

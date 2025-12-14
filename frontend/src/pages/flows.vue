@@ -5,7 +5,7 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('flows.title') }}</h1>
+            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-1">{{ $t('flows.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
               {{ $t('flows.description') }}
             </p>
@@ -78,8 +78,8 @@
     </v-row>
 
     <!-- Create/Edit Dialog -->
-    <v-dialog v-model="dialog" max-width="700px" persistent>
-      <v-card rounded="xl">
+    <v-dialog v-model="dialog" max-width="700px" persistent :fullscreen="$vuetify.display.smAndDown">
+      <v-card :rounded="$vuetify.display.smAndDown ? '0' : 'xl'">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon :icon="isEditing ? 'mdi-pencil' : 'mdi-plus-circle'" class="mr-2"></v-icon>
           {{ isEditing ? $t('flows.editFlow') : $t('flows.createFlow') }}
@@ -136,7 +136,7 @@
           </v-autocomplete>
         </v-card-text>
         <v-divider></v-divider>
-        <v-card-actions class="pa-4">
+        <v-card-actions class="pa-2 pa-sm-4">
           <v-spacer></v-spacer>
           <v-btn variant="text" @click="closeDialog">{{ $t('common.cancel') }}</v-btn>
           <v-btn color="primary" @click="saveFlow" :loading="saving">
@@ -147,8 +147,8 @@
     </v-dialog>
 
     <!-- Execution History Dialog -->
-    <v-dialog v-model="historyDialog" max-width="600px">
-      <v-card rounded="xl">
+    <v-dialog v-model="historyDialog" max-width="600px" :fullscreen="$vuetify.display.smAndDown">
+      <v-card :rounded="$vuetify.display.smAndDown ? '0' : 'xl'">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-history" class="mr-2"></v-icon>
           {{ $t('flows.executionHistory') }}

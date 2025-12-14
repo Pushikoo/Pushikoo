@@ -3,7 +3,7 @@
         <!-- Page Header -->
         <v-row class="mb-6">
             <v-col cols="12">
-                <h1 class="text-h4 font-weight-bold mb-1">{{ $t('adapters.title') }}</h1>
+                <h1 class="text-h5 text-sm-h4 font-weight-bold mb-1">{{ $t('adapters.title') }}</h1>
                 <p class="text-body-2 text-medium-emphasis mb-0">
                     {{ $t('adapters.description') }}
                 </p>
@@ -29,23 +29,34 @@
                             <v-list-item v-for="adapter in adapters" :key="adapter.name" rounded="lg" class="mb-2"
                                 border>
                                 <template v-slot:prepend>
-                                    <v-avatar :color="getAdapterTypeColor(adapter.type)" variant="tonal" size="48">
+                                    <v-avatar :color="getAdapterTypeColor(adapter.type)" variant="tonal" size="48"
+                                        class="d-none d-sm-flex">
                                         <v-icon :icon="getAdapterTypeIcon(adapter.type)"></v-icon>
+                                    </v-avatar>
+                                    <v-avatar :color="getAdapterTypeColor(adapter.type)" variant="tonal" size="36"
+                                        class="d-flex d-sm-none">
+                                        <v-icon :icon="getAdapterTypeIcon(adapter.type)" size="18"></v-icon>
                                     </v-avatar>
                                 </template>
                                 <v-list-item-title class="font-weight-bold">{{ adapter.name }}</v-list-item-title>
-                                <v-list-item-subtitle>{{ adapter.summary || adapter.description || 'No description'
-                                    }}</v-list-item-subtitle>
-                                <template v-slot:append>
-                                    <v-chip size="small" :color="getAdapterTypeColor(adapter.type)" variant="tonal"
-                                        class="mr-2">
+                                <v-list-item-subtitle class="d-flex flex-wrap align-center ga-1 mt-1">
+                                    <v-chip size="x-small" :color="getAdapterTypeColor(adapter.type)" variant="tonal">
                                         {{ adapter.type }}
                                     </v-chip>
-                                    <v-chip size="small" color="grey" variant="tonal" class="mr-3">
+                                    <v-chip size="x-small" color="grey" variant="tonal">
                                         v{{ adapter.version }}
                                     </v-chip>
-                                    <v-btn variant="tonal" color="primary" size="small" @click="openConfig(adapter)">
+                                    <span class="text-caption text-medium-emphasis d-none d-sm-inline ml-1">{{
+                                        adapter.summary || adapter.description ||
+                                        '' }}</span>
+                                </v-list-item-subtitle>
+                                <template v-slot:append>
+                                    <v-btn variant="tonal" color="primary" size="small" @click="openConfig(adapter)"
+                                        class="d-none d-sm-flex">
                                         {{ $t('common.configure') }}
+                                    </v-btn>
+                                    <v-btn icon="mdi-cog" variant="tonal" color="primary" size="small"
+                                        @click="openConfig(adapter)" class="d-flex d-sm-none">
                                     </v-btn>
                                 </template>
                             </v-list-item>
@@ -189,16 +200,18 @@
         </v-card>
 
         <!-- Config Dialog -->
-        <v-dialog v-model="configDialog" max-width="800px" scrollable>
-            <v-card rounded="xl">
-                <v-card-title class="d-flex align-center pa-4">
+        <v-dialog v-model="configDialog" max-width="800px" scrollable :fullscreen="$vuetify.display.smAndDown">
+            <v-card :rounded="$vuetify.display.smAndDown ? '0' : 'xl'" class="d-flex flex-column"
+                :style="$vuetify.display.smAndDown ? 'height: 100%' : ''">
+                <v-card-title class="d-flex align-center pa-3 pa-sm-4">
                     <v-icon icon="mdi-cog" class="mr-2"></v-icon>
                     {{ $t('adapters.configure') }} {{ currentAdapter?.name }}
                     <v-spacer></v-spacer>
                     <v-btn icon="mdi-close" variant="text" size="small" @click="configDialog = false"></v-btn>
                 </v-card-title>
                 <v-divider></v-divider>
-                <v-card-text style="max-height: 60vh;" class="pa-4">
+                <v-card-text :style="$vuetify.display.smAndDown ? 'flex: 1; overflow-y: auto;' : 'max-height: 60vh;'"
+                    class="pa-3 pa-sm-4">
                     <LoadingSpinner v-if="loadingConfig" :text="$t('system.loadingSystemStatus')" />
                     <v-empty-state v-else-if="!adapterSchema" icon="mdi-file-document-outline"
                         :title="$t('adapters.noSchemaAvailable')"
@@ -206,7 +219,7 @@
                     <SchemaForm v-else v-model="adapterConfig" :schema="adapterSchema" :root-schema="adapterSchema" />
                 </v-card-text>
                 <v-divider></v-divider>
-                <v-card-actions class="pa-4">
+                <v-card-actions class="pa-2 pa-sm-4">
                     <v-spacer></v-spacer>
                     <v-btn variant="text" @click="configDialog = false">{{ $t('common.cancel') }}</v-btn>
                     <v-btn color="primary" @click="saveConfig" :loading="savingConfig" :disabled="!adapterSchema">
