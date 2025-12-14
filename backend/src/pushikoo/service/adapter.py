@@ -175,7 +175,7 @@ class AdapterInstanceService:
     @staticmethod
     def get_object_by_id(instance_id: UUID) -> InterfaceAdapter:
         try:
-            return AdapterInstanceService.instance_objects[instance_id]
+            return AdapterInstanceService.instance_objects[UUID(instance_id)]
         except KeyError:
             raise KeyError(f"Adapter instance {instance_id} not found")
 
