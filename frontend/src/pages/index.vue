@@ -88,9 +88,9 @@
     </v-row>
 
     <!-- Navigation Cards Grid -->
-    <v-row class="mb-6">
+    <v-row class="">
       <v-col cols="12">
-        <h2 class="text-h6 font-weight-bold mb-4">{{ $t('dashboard.quickNavigation') }}</h2>
+        <h2 class="text-h6 font-weight-bold">{{ $t('dashboard.quickNavigation') }}</h2>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-for="item in navigationItems" :key="item.title">
         <v-card :to="item.to" hover class="h-100 transition-swing card-outlined">
@@ -113,7 +113,7 @@
       <v-col cols="12" md="6">
         <v-card class="card-outlined">
           <v-card-title class="d-flex align-center">
-            <v-icon icon="mdi-server" class="mr-2"></v-icon>
+            <v-icon icon="mdi-server" class="mr-2" size="20"></v-icon>
             {{ $t('dashboard.systemStatus') }}
           </v-card-title>
           <v-divider></v-divider>
@@ -163,7 +163,7 @@
       <v-col cols="12" md="6">
         <v-card class="h-100 card-outlined">
           <v-card-title class="d-flex align-center">
-            <v-icon icon="mdi-lightning-bolt" class="mr-2"></v-icon>
+            <v-icon icon="mdi-lightning-bolt" class="mr-2" size="20"></v-icon>
             {{ $t('dashboard.quickActions') }}
           </v-card-title>
           <v-divider></v-divider>
@@ -208,7 +208,7 @@ const systemConfig = ref<SystemConfig | null>(null)
 const navigationItems = computed(() => [
   { title: t('nav.crons'), subtitle: t('dashboard.quickNavCronsSubtitle'), icon: 'mdi-clock-outline', to: '/crons', color: 'tertiary' },
   { title: t('nav.warnings'), subtitle: t('dashboard.quickNavWarningsSubtitle'), icon: 'mdi-alert-outline', to: '/warnings', color: 'error' },
-  { title: t('nav.system'), subtitle: t('dashboard.quickNavSystemSubtitle'), icon: 'mdi-cog-outline', to: ' /system', color: 'primary' },
+  { title: t('nav.system'), subtitle: t('dashboard.quickNavSystemSubtitle'), icon: 'mdi-cog-outline', to: '/system', color: 'primary' },
 ])
 
 onMounted(async () => {
