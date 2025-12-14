@@ -26,7 +26,10 @@
         "retry": "Retry",
         "apply": "Apply",
         "required": "Required",
-        "itemsPerPage": "Items per page"
+        "itemsPerPage": "Items per page",
+        "copy": "Copy",
+        "copied": "Copied to clipboard",
+        "copyFailed": "Failed to copy"
     },
     "nav": {
         "dashboard": "Dashboard",
@@ -233,7 +236,9 @@
         "tableHeaderGetter": "Getter",
         "tableHeaderIdentifier": "Identifier",
         "tableHeaderContent": "Content",
-        "tableHeaderActions": "Actions"
+        "tableHeaderActions": "Actions",
+        "messageIdentifier": "Message Identifier",
+        "noTextContent": "No text content available"
     },
     "warnings": {
         "title": "Warning Recipients",

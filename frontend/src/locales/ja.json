@@ -26,7 +26,10 @@
         "retry": "再試行",
         "apply": "適用",
         "required": "必須",
-        "itemsPerPage": "ページあたりの項目数"
+        "itemsPerPage": "ページあたりの項目数",
+        "copy": "コピー",
+        "copied": "クリップボードにコピーしました",
+        "copyFailed": "コピーに失敗しました"
     },
     "nav": {
         "dashboard": "ダッシュボード",
@@ -233,7 +236,9 @@
         "tableHeaderGetter": "ゲッター",
         "tableHeaderIdentifier": "識別子",
         "tableHeaderContent": "コンテンツ",
-        "tableHeaderActions": "アクション"
+        "tableHeaderActions": "アクション",
+        "messageIdentifier": "メッセージ識別子",
+        "noTextContent": "利用可能なテキストコンテンツがありません"
     },
     "warnings": {
         "title": "警告受信者",

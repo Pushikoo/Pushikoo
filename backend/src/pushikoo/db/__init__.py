@@ -2,6 +2,7 @@ import datetime
 import uuid
 from typing import Optional
 
+from pushikoo_interface import Struct
 from sqlalchemy import JSON, Column, UniqueConstraint
 from sqlmodel import Field, Relationship, Session, SQLModel, create_engine
 
@@ -67,7 +68,7 @@ class Message(SQLModel, table=True):
     message_identifier: str
     getter_name: str
     ts: float
-    content: dict = Field(sa_column=Column(JSON))
+    content: Struct = Field(sa_column=Column(JSON))
 
 
 class Config(SQLModel, table=True):

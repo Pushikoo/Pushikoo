@@ -52,8 +52,10 @@
             </template>
 
             <template v-slot:item.actions="{ item }">
-              <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
-                @click="confirmDeleteItem(item)" />
+              <div class="d-flex flex-nowrap">
+                <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
+                  @click="confirmDeleteItem(item)" />
+              </div>
             </template>
 
             <template v-slot:no-data>

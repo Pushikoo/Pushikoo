@@ -54,10 +54,12 @@
                         </template>
 
                         <template v-slot:item.actions="{ item }">
-                            <v-btn icon="mdi-cog-outline" variant="text" size="small" color="primary"
-                                @click="editInstance(item)" />
-                            <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
-                                @click="deleteInstance(item)" />
+                            <div class="d-flex flex-nowrap">
+                                <v-btn icon="mdi-cog-outline" variant="text" size="small" color="primary"
+                                    @click="editInstance(item)" />
+                                <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
+                                    @click="deleteInstance(item)" />
+                            </div>
                         </template>
 
                         <template v-slot:no-data>

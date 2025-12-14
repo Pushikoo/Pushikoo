@@ -19,16 +19,11 @@ class MessageService:
     @staticmethod
     def create(message_create: MessageCreate) -> Message:
         with get_session() as session:
-            content = (
-                message_create.content.model_dump()
-                if hasattr(message_create.content, "model_dump")
-                else message_create.content
-            )
             db_obj = MessageDB(
                 message_identifier=message_create.message_identifier,
                 getter_name=message_create.getter_name,
                 ts=message_create.ts,
-                content=content,
+                content=message_create.content,
             )
             session.add(db_obj)
             session.commit()
@@ -85,11 +80,7 @@ class MessageService:
                     message_identifier=m.message_identifier,
                     getter_name=m.getter_name,
                     ts=m.ts,
-                    content=(
-                        m.content
-                        if isinstance(m.content, Struct)
-                        else Struct(m.content)
-                    ),
+                    content=m.content,
                 )
                 for m in rows
             ]
@@ -116,7 +107,7 @@ class MessageService:
             message_identifier=m.message_identifier,
             getter_name=m.getter_name,
             ts=m.ts,
-            content=(m.content if isinstance(m.content, Struct) else Struct(m.content)),
+            content=m.content,
         )
 
     @staticmethod
@@ -165,11 +156,7 @@ class MessageService:
                 message_identifier=obj.message_identifier,
                 getter_name=obj.getter_name,
                 ts=obj.ts,
-                content=(
-                    obj.content
-                    if isinstance(obj.content, Struct)
-                    else Struct(obj.content)
-                ),
+                content=obj.content,
             )
 
         if update_data:

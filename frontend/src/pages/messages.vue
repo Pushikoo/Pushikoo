@@ -65,15 +65,23 @@
               </v-chip>
             </template>
 
+            <template v-slot:item.message_identifier="{ item }">
+              <div class="text-truncate" style="max-width: 200px;" :title="item.message_identifier">
+                {{ item.message_identifier }}
+              </div>
+            </template>
+
             <template v-slot:item.content="{ item }">
-              <div class="text-truncate" style="max-width: 350px;">
-                {{ getMessagePreview(item) }}
+              <div class="text-truncate" style="max-width: 200px;" :title="getFullContentPreview(item)">
+                {{ getContentPreview(item) }}
               </div>
             </template>
 
             <template v-slot:item.actions="{ item }">
-              <v-btn icon="mdi-eye-outline" variant="text" size="small" color="primary" @click="viewItem(item)" />
-              <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error" @click="deleteItem(item)" />
+              <div class="d-flex flex-nowrap">
+                <v-btn icon="mdi-eye-outline" variant="text" size="small" color="primary" @click="viewItem(item)" />
+                <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error" @click="deleteItem(item)" />
+              </div>
             </template>
 
             <template v-slot:no-data>
@@ -111,7 +119,7 @@
               </v-chip>
             </v-col>
             <v-col cols="12" md="6">
-              <div class="text-caption text-medium-emphasis mb-1">{{ $t('instances.identifier') }}</div>
+              <div class="text-caption text-medium-emphasis mb-1">{{ $t('messages.messageIdentifier') }}</div>
               <div class="text-body-1">{{ editedItem.message_identifier }}</div>
             </v-col>
             <v-col cols="12" md="6">
@@ -121,8 +129,20 @@
           </v-row>
           <v-divider class="my-4"></v-divider>
           <div class="text-subtitle-2 font-weight-bold mb-2">{{ $t('messages.content') }}</div>
-          <v-sheet color="surface-light" rounded="lg" class="pa-4 overflow-auto" style="max-height: 400px;">
-            <pre class="text-body-2" style="white-space: pre-wrap; word-break: break-word;">{{
+          <v-sheet color="surface-light" rounded="lg" class="pa-4 mb-4">
+            <div v-if="getRenderedContent(editedItem)" style="white-space: pre-wrap; word-break: break-word;">
+              {{ getRenderedContent(editedItem) }}
+            </div>
+            <div v-else class="text-medium-emphasis">{{ $t('messages.noTextContent') }}</div>
+          </v-sheet>
+          <div class="d-flex align-center justify-space-between mb-2">
+            <div class="text-subtitle-2 font-weight-bold">JSON</div>
+            <v-btn size="small" variant="tonal" prepend-icon="mdi-content-copy" @click="copyJson">
+              {{ $t('common.copy') }}
+            </v-btn>
+          </div>
+          <v-sheet color="surface-light" rounded="lg" class="pa-4 overflow-auto" style="max-height: 300px;">
+            <pre class="text-body-2" style="white-space: pre-wrap; word-break: break-word; margin: 0;">{{
               JSON.stringify(editedItem.content, null, 2) }}</pre>
           </v-sheet>
         </v-card-text>
@@ -170,7 +190,7 @@ const headers = computed(() => [
   { title: t('messages.tableHeaderGetter'), key: 'getter_name', width: '150px' },
   { title: t('messages.tableHeaderIdentifier'), key: 'message_identifier', width: '200px' },
   { title: t('messages.tableHeaderContent'), key: 'content', sortable: false },
-  { title: t('messages.tableHeaderActions'), key: 'actions', sortable: false, align: 'end' as const, width: '120px' },
+  { title: t('messages.tableHeaderActions'), key: 'actions', sortable: false, align: 'end' as const, width: '100px' },
 ])
 
 const items = ref<Message[]>([])
@@ -234,6 +254,40 @@ const getMessagePreview = (item: Message) => {
     return firstText.text
   }
   return 'Media/Mixed Content'
+}
+
+const getFullContentPreview = (item: Message): string => {
+  if (!item.content?.content) return ''
+  const texts = item.content.content
+    .filter((c: any) => c.type === 'text' || c.type === 'title')
+    .map((c: any) => c.text || '')
+    .join(' ')
+  return texts || 'Media/Mixed Content'
+}
+
+const getContentPreview = (item: Message): string => {
+  const full = getFullContentPreview(item)
+  if (full.length <= 30) return full
+  return full.slice(0, 30) + '...'
+}
+
+const getRenderedContent = (item: Message): string => {
+  if (!item.content?.content) return ''
+  const texts = item.content.content
+    .filter((c: any) => c.type === 'text' || c.type === 'title')
+    .map((c: any) => c.text || '')
+    .join('\n\n')
+  return texts
+}
+
+const copyJson = async () => {
+  if (!editedItem.value) return
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(editedItem.value.content, null, 2))
+    showSnackbar(t('common.copied'), 'success')
+  } catch (e) {
+    showSnackbar(t('common.copyFailed'), 'error')
+  }
 }
 
 const viewItem = (item: Message) => {
