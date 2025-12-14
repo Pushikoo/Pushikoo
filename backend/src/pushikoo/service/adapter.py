@@ -31,6 +31,8 @@ from pushikoo.model.adapter import (
 from pushikoo.model.config import SystemConfig
 from pushikoo.service.config import ConfigService
 from pushikoo.util.setting import DATA_DIR
+from sqlmodel import func
+from pushikoo.model.pagination import Page
 
 ADAPTER_ENTRY_GROUP = "pushikoo.adapter"
 
@@ -98,7 +100,7 @@ class AdapterService:
         if not adapter_matched:
             raise KeyError(f"Adapter class {adapter_name} not found")
 
-        AdapterClass, adapter_meta = adapter_matched[0]
+        AdapterClass, _adapter_meta = adapter_matched[0]
         return AdapterClass
 
     @staticmethod
@@ -140,13 +142,13 @@ class AdapterService:
     @staticmethod
     def get_config_jsonschema(name: str) -> dict:
         obj = AdapterService.get_clsobj_by_name(name)
-        adapter_config_type, adapter_config_inst_type = get_adapter_config_types(obj)
+        adapter_config_type, _ = get_adapter_config_types(obj)
         return adapter_config_type.model_json_schema()
 
     @staticmethod
     def get_instance_config_jsonschema(name: str) -> dict:
         obj = AdapterService.get_clsobj_by_name(name)
-        adapter_config_type, adapter_config_inst_type = get_adapter_config_types(obj)
+        _, adapter_config_inst_type = get_adapter_config_types(obj)
         return adapter_config_inst_type.model_json_schema()
 
 
@@ -204,7 +206,7 @@ class AdapterInstanceService:
         )
 
     @staticmethod
-    def list(filter: AdapterInstanceListFilter) -> list[AdapterInstance]:
+    def list(filter: AdapterInstanceListFilter) -> Page[AdapterInstance]:
         with get_session() as session:
             q = select(AdapterInstanceDB)
             if filter:
@@ -212,18 +214,30 @@ class AdapterInstanceService:
                     q = q.where(AdapterInstanceDB.adapter_name == filter.adapter_name)
                 if filter.identifier is not None:
                     q = q.where(AdapterInstanceDB.identifier == filter.identifier)
+
+            # Get total count before pagination
+            count_q = select(func.count()).select_from(q.subquery())
+            total = session.exec(count_q).one()
+
             q = q.order_by(AdapterInstanceDB.adapter_name, AdapterInstanceDB.identifier)
             if filter and filter.offset is not None:
                 q = q.offset(filter.offset)
             if filter and filter.limit is not None:
                 q = q.limit(filter.limit)
             rows = session.exec(q).all()
-            return [
+            items = [
                 AdapterInstance(
                     id=i.id, adapter_name=i.adapter_name, identifier=i.identifier
                 )
                 for i in rows
             ]
+
+            return Page(
+                items=items,
+                total=total,
+                limit=filter.limit if filter else None,
+                offset=filter.offset if filter else None,
+            )
 
     @staticmethod
     def delete(adapter_name: str, identifier: str) -> None:

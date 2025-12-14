@@ -222,14 +222,9 @@ const loadItems = async ({ page, itemsPerPage, sortBy }: any) => {
       messageIdentifier: search.value || undefined
     } as any)
 
-    if (Array.isArray(response)) {
-      items.value = response
-      if (response.length < itemsPerPage) {
-        totalItems.value = offset + response.length
-      } else {
-        totalItems.value = offset + itemsPerPage + 100
-      }
-    }
+    // Response is now a Page object with items and total
+    items.value = response.items
+    totalItems.value = response.total
   } catch (error) {
     console.error('Error loading messages:', error)
     showSnackbar('Failed to load messages', 'error')

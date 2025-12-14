@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Response, status
 
 from pushikoo.model.adapter import AdapterInstance
+from pushikoo.model.pagination import Page
 from pushikoo.model.warning import WarningRecipientCreate
 from pushikoo.service.warning import WarningService
 
@@ -28,7 +29,7 @@ def add_recipient(payload: WarningRecipientCreate) -> AdapterInstance:
 def list_recipients(
     limit: int | None = None,
     offset: int | None = None,
-) -> list[AdapterInstance]:
+) -> Page[AdapterInstance]:
     return WarningService.list_recipients(limit=limit, offset=offset)
 
 

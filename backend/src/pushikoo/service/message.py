@@ -1,11 +1,12 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlmodel import select
-from pushikoo_interface import Detail, Struct, StructImage, StructText
 from loguru import logger
+from pushikoo_interface import Detail, Struct, StructImage, StructText
+from sqlmodel import func, select
 
-from pushikoo.db import Message as MessageDB, get_session
+from pushikoo.db import Message as MessageDB
+from pushikoo.db import get_session
 from pushikoo.model.message import (
     Message,
     MessageCreate,
@@ -13,6 +14,7 @@ from pushikoo.model.message import (
     MessageOrder,
     MessageUpdate,
 )
+from pushikoo.model.pagination import Page
 
 
 class MessageService:
@@ -23,7 +25,7 @@ class MessageService:
                 message_identifier=message_create.message_identifier,
                 getter_name=message_create.getter_name,
                 ts=message_create.ts,
-                content=message_create.content,
+                content=message_create.content.model_dump(),
             )
             session.add(db_obj)
             session.commit()
@@ -40,8 +42,9 @@ class MessageService:
         )
 
     @staticmethod
-    def list(filter: MessageListFilter) -> list[Message]:
+    def list(filter: MessageListFilter) -> Page[Message]:
         with get_session() as session:
+            # Build base query for filtering
             q = select(MessageDB)
             if filter:
                 if filter.getter_name is not None:
@@ -54,6 +57,13 @@ class MessageService:
                     q = q.where(MessageDB.ts >= filter.ts_from)
                 if filter.ts_to is not None:
                     q = q.where(MessageDB.ts <= filter.ts_to)
+
+            # Get total count before pagination
+            count_q = select(func.count()).select_from(q.subquery())
+            total = session.exec(count_q).one()
+
+            # Apply ordering and pagination
+            if filter:
                 if filter.order == MessageOrder.TS_ASC:
                     q = q.order_by(MessageDB.ts.asc())
                 elif filter.order == MessageOrder.TS_DESC:
@@ -74,16 +84,23 @@ class MessageService:
                     q = q.limit(filter.limit)
 
             rows = session.exec(q).all()
-            return [
+            items = [
                 Message(
                     id=m.id,
                     message_identifier=m.message_identifier,
                     getter_name=m.getter_name,
                     ts=m.ts,
-                    content=m.content,
+                    content=Struct.model_validate(m.content),
                 )
                 for m in rows
             ]
+
+            return Page(
+                items=items,
+                total=total,
+                limit=filter.limit if filter else None,
+                offset=filter.offset if filter else None,
+            )
 
     @staticmethod
     def exists(getter_name: str, message_identifier: str) -> bool:
@@ -107,7 +124,7 @@ class MessageService:
             message_identifier=m.message_identifier,
             getter_name=m.getter_name,
             ts=m.ts,
-            content=m.content,
+            content=Struct.model_validate(m.content),
         )
 
     @staticmethod
@@ -156,7 +173,7 @@ class MessageService:
                 message_identifier=obj.message_identifier,
                 getter_name=obj.getter_name,
                 ts=obj.ts,
-                content=obj.content,
+                content=Struct.model_validate(obj.content),
             )
 
         if update_data:

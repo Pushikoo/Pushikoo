@@ -27,6 +27,7 @@
         "apply": "Apply",
         "required": "Required",
         "itemsPerPage": "Items per page",
+        "paginationInfo": "Showing {from}-{to} of {total}",
         "copy": "Copy",
         "copied": "Copied to clipboard",
         "copyFailed": "Failed to copy"

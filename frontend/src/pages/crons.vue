@@ -190,17 +190,18 @@ onActivated(async () => {
 const loadMetadata = async () => {
   try {
     // Load all flows
-    const flows: Flow[] = await FlowsService.listFlowsApiV1FlowsGet({})
+    const flowsResponse = await FlowsService.listFlowsApiV1FlowsGet({})
+    const flows: Flow[] = flowsResponse.items || []
 
     // Load all adapter instances to display node names
     const adapters = (await AdaptersService.listAdaptersApiV1AdaptersGet()) || []
     const instanceNameMap: Record<string, string> = {}
 
     for (const adapter of adapters) {
-      const instances = await AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({
+      const response = await AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({
         adapterName: adapter.name
       })
-      for (const inst of instances) {
+      for (const inst of response.items || []) {
         instanceNameMap[inst.id] = `${adapter.name} / ${inst.identifier}`
       }
     }
@@ -232,7 +233,8 @@ const loadMetadata = async () => {
 const loadData = async () => {
   loading.value = true
   try {
-    crons.value = await CronsService.listCronsApiV1CronsGet({})
+    const response = await CronsService.listCronsApiV1CronsGet({})
+    crons.value = response.items || []
   } catch (e) {
     console.error(e)
     showSnackbar('Failed to load crons', 'error')

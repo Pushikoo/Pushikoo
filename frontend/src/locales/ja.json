@@ -27,6 +27,7 @@
         "apply": "適用",
         "required": "必須",
         "itemsPerPage": "ページあたりの項目数",
+        "paginationInfo": "{from}-{to} / {total} 件",
         "copy": "コピー",
         "copied": "クリップボードにコピーしました",
         "copyFailed": "コピーに失敗しました"

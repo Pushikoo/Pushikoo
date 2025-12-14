@@ -108,7 +108,7 @@ export class AdaptersService {
      * @param data.identifier
      * @param data.limit
      * @param data.offset
-     * @returns AdapterInstance Successful Response
+     * @returns Page_AdapterInstance_ Successful Response
      * @throws ApiError
      */
     public static listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet(data: ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData): CancelablePromise<ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse> {
@@ -248,7 +248,7 @@ export class CronsService {
      * @param data.cron
      * @param data.limit
      * @param data.offset
-     * @returns Cron Successful Response
+     * @returns Page_Cron_ Successful Response
      * @throws ApiError
      */
     public static listCronsApiV1CronsGet(data: ListCronsApiV1CronsGetData = {}): CancelablePromise<ListCronsApiV1CronsGetResponse> {
@@ -314,7 +314,7 @@ export class FlowsService {
      * @param data.getterInstanceId
      * @param data.limit
      * @param data.offset
-     * @returns Flow Successful Response
+     * @returns Page_Flow_ Successful Response
      * @throws ApiError
      */
     public static listFlowsApiV1FlowsGet(data: ListFlowsApiV1FlowsGetData = {}): CancelablePromise<ListFlowsApiV1FlowsGetResponse> {
@@ -339,7 +339,7 @@ export class FlowsService {
      * @param data.status
      * @param data.limit
      * @param data.offset
-     * @returns FlowInstance Successful Response
+     * @returns Page_FlowInstance_ Successful Response
      * @throws ApiError
      */
     public static listFlowInstancesApiV1FlowsInstancesGet(data: ListFlowInstancesApiV1FlowsInstancesGetData = {}): CancelablePromise<ListFlowInstancesApiV1FlowsInstancesGetResponse> {
@@ -494,7 +494,7 @@ export class MessagesService {
      * @param data.limit
      * @param data.offset
      * @param data.order
-     * @returns Message Successful Response
+     * @returns Page_Message_ Successful Response
      * @throws ApiError
      */
     public static listMessagesApiV1MessagesGet(data: ListMessagesApiV1MessagesGetData = {}): CancelablePromise<ListMessagesApiV1MessagesGetResponse> {
@@ -1105,7 +1105,7 @@ export class V1Service {
      * @param data.identifier
      * @param data.limit
      * @param data.offset
-     * @returns AdapterInstance Successful Response
+     * @returns Page_AdapterInstance_ Successful Response
      * @throws ApiError
      */
     public static listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet(data: ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData): CancelablePromise<ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse> {
@@ -1247,7 +1247,7 @@ export class V1Service {
      * @param data.limit
      * @param data.offset
      * @param data.order
-     * @returns Message Successful Response
+     * @returns Page_Message_ Successful Response
      * @throws ApiError
      */
     public static listMessagesApiV1MessagesGet(data: ListMessagesApiV1MessagesGetData = {}): CancelablePromise<ListMessagesApiV1MessagesGetResponse> {
@@ -1357,7 +1357,7 @@ export class V1Service {
      * @param data The data for the request.
      * @param data.limit
      * @param data.offset
-     * @returns AdapterInstance Successful Response
+     * @returns Page_AdapterInstance_ Successful Response
      * @throws ApiError
      */
     public static listRecipientsApiV1WarningsRecipientsGet(data: ListRecipientsApiV1WarningsRecipientsGetData = {}): CancelablePromise<ListRecipientsApiV1WarningsRecipientsGetResponse> {
@@ -1420,7 +1420,7 @@ export class V1Service {
      * @param data.cron
      * @param data.limit
      * @param data.offset
-     * @returns Cron Successful Response
+     * @returns Page_Cron_ Successful Response
      * @throws ApiError
      */
     public static listCronsApiV1CronsGet(data: ListCronsApiV1CronsGetData = {}): CancelablePromise<ListCronsApiV1CronsGetResponse> {
@@ -1527,7 +1527,7 @@ export class V1Service {
      * @param data.getterInstanceId
      * @param data.limit
      * @param data.offset
-     * @returns Flow Successful Response
+     * @returns Page_Flow_ Successful Response
      * @throws ApiError
      */
     public static listFlowsApiV1FlowsGet(data: ListFlowsApiV1FlowsGetData = {}): CancelablePromise<ListFlowsApiV1FlowsGetResponse> {
@@ -1552,7 +1552,7 @@ export class V1Service {
      * @param data.status
      * @param data.limit
      * @param data.offset
-     * @returns FlowInstance Successful Response
+     * @returns Page_FlowInstance_ Successful Response
      * @throws ApiError
      */
     public static listFlowInstancesApiV1FlowsInstancesGet(data: ListFlowInstancesApiV1FlowsInstancesGetData = {}): CancelablePromise<ListFlowInstancesApiV1FlowsInstancesGetResponse> {
@@ -1701,7 +1701,7 @@ export class WarningsService {
      * @param data The data for the request.
      * @param data.limit
      * @param data.offset
-     * @returns AdapterInstance Successful Response
+     * @returns Page_AdapterInstance_ Successful Response
      * @throws ApiError
      */
     public static listRecipientsApiV1WarningsRecipientsGet(data: ListRecipientsApiV1WarningsRecipientsGetData = {}): CancelablePromise<ListRecipientsApiV1WarningsRecipientsGetResponse> {

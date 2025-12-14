@@ -10,6 +10,7 @@ from pushikoo.model.adapter import (
     AdapterInstanceListFilter,
     AdapterMeta,
 )
+from pushikoo.model.pagination import Page
 from pushikoo.service.adapter import AdapterInstanceService, AdapterService
 
 router = APIRouter(prefix="/adapters", tags=["adapters"])
@@ -71,7 +72,7 @@ def list_adapter_instances(
     identifier: str | None = None,
     limit: int | None = None,
     offset: int | None = None,
-) -> list[AdapterInstance]:
+) -> Page[AdapterInstance]:
     filter_obj = AdapterInstanceListFilter(
         adapter_name=adapter_name,
         identifier=identifier,

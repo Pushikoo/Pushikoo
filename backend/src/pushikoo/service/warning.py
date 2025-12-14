@@ -2,13 +2,14 @@ from uuid import UUID
 
 from loguru import logger
 from pushikoo_interface import Pusher, Struct
-from sqlmodel import select
+from sqlmodel import func, select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
 from pushikoo.db import WarningRecipient as WarningRecipientDB
 from pushikoo.db import get_session
-from pushikoo.service.adapter import AdapterInstanceService
 from pushikoo.model.adapter import AdapterInstance
+from pushikoo.model.pagination import Page
+from pushikoo.service.adapter import AdapterInstanceService
 
 
 class WarningService:
@@ -81,19 +82,24 @@ class WarningService:
     def list_recipients(
         limit: int | None = None,
         offset: int | None = None,
-    ) -> list[AdapterInstance]:
+    ) -> Page[AdapterInstance]:
         with get_session() as session:
             q = (
                 select(WarningRecipientDB)
                 .join(AdapterInstanceDB)
                 .order_by(WarningRecipientDB.created_at.desc())
             )
+
+            # Get total count before pagination
+            count_q = select(func.count()).select_from(q.subquery())
+            total = session.exec(count_q).one()
+
             if offset is not None:
                 q = q.offset(offset)
             if limit is not None:
                 q = q.limit(limit)
             recipients = session.exec(q).all()
-            return [
+            items = [
                 AdapterInstance(
                     id=r.adapter_instance.id,
                     adapter_name=r.adapter_instance.adapter_name,
@@ -101,6 +107,13 @@ class WarningService:
                 )
                 for r in recipients
             ]
+
+            return Page(
+                items=items,
+                total=total,
+                limit=limit,
+                offset=offset,
+            )
 
     @staticmethod
     def issue(message: Struct) -> None:

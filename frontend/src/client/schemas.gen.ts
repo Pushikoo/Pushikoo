@@ -396,6 +396,211 @@ export const NetworkSchema = {
     title: 'Network'
 } as const;
 
+export const Page_AdapterInstance_Schema = {
+    properties: {
+        items: {
+            items: {
+                '$ref': '#/components/schemas/AdapterInstance'
+            },
+            type: 'array',
+            title: 'Items'
+        },
+        total: {
+            type: 'integer',
+            title: 'Total'
+        },
+        limit: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Limit'
+        },
+        offset: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Offset'
+        }
+    },
+    type: 'object',
+    required: ['items', 'total', 'limit', 'offset'],
+    title: 'Page[AdapterInstance]'
+} as const;
+
+export const Page_Cron_Schema = {
+    properties: {
+        items: {
+            items: {
+                '$ref': '#/components/schemas/Cron'
+            },
+            type: 'array',
+            title: 'Items'
+        },
+        total: {
+            type: 'integer',
+            title: 'Total'
+        },
+        limit: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Limit'
+        },
+        offset: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Offset'
+        }
+    },
+    type: 'object',
+    required: ['items', 'total', 'limit', 'offset'],
+    title: 'Page[Cron]'
+} as const;
+
+export const Page_FlowInstance_Schema = {
+    properties: {
+        items: {
+            items: {
+                '$ref': '#/components/schemas/FlowInstance'
+            },
+            type: 'array',
+            title: 'Items'
+        },
+        total: {
+            type: 'integer',
+            title: 'Total'
+        },
+        limit: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Limit'
+        },
+        offset: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Offset'
+        }
+    },
+    type: 'object',
+    required: ['items', 'total', 'limit', 'offset'],
+    title: 'Page[FlowInstance]'
+} as const;
+
+export const Page_Flow_Schema = {
+    properties: {
+        items: {
+            items: {
+                '$ref': '#/components/schemas/Flow'
+            },
+            type: 'array',
+            title: 'Items'
+        },
+        total: {
+            type: 'integer',
+            title: 'Total'
+        },
+        limit: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Limit'
+        },
+        offset: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Offset'
+        }
+    },
+    type: 'object',
+    required: ['items', 'total', 'limit', 'offset'],
+    title: 'Page[Flow]'
+} as const;
+
+export const Page_Message_Schema = {
+    properties: {
+        items: {
+            items: {
+                '$ref': '#/components/schemas/Message'
+            },
+            type: 'array',
+            title: 'Items'
+        },
+        total: {
+            type: 'integer',
+            title: 'Total'
+        },
+        limit: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Limit'
+        },
+        offset: {
+            anyOf: [
+                {
+                    type: 'integer'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Offset'
+        }
+    },
+    type: 'object',
+    required: ['items', 'total', 'limit', 'offset'],
+    title: 'Page[Message]'
+} as const;
+
 export const PipCommandResultSchema = {
     properties: {
         target: {

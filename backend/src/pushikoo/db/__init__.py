@@ -68,7 +68,7 @@ class Message(SQLModel, table=True):
     message_identifier: str
     getter_name: str
     ts: float
-    content: Struct = Field(sa_column=Column(JSON))
+    content: dict = Field(sa_column=Column(JSON))
 
 
 class Config(SQLModel, table=True):

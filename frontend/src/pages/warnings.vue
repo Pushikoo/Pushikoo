@@ -162,7 +162,8 @@ onActivated(async () => {
 const loadRecipients = async () => {
     loadingRecipients.value = true
     try {
-        recipients.value = (await WarningsService.listRecipientsApiV1WarningsRecipientsGet({})) || []
+        const response = await WarningsService.listRecipientsApiV1WarningsRecipientsGet({})
+        recipients.value = response.items || []
     } catch (e) {
         console.error(e)
     } finally {
@@ -178,7 +179,7 @@ const openAddDialog = async () => {
         const adapters = (await AdaptersService.listAdaptersApiV1AdaptersGet()) || []
         const promises = adapters.map(a =>
             AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({ adapterName: a.name })
-                .then(res => (res ? res.map(i => ({ ...i, adapter_name: a.name })) : []))
+                .then(res => (res.items ? res.items.map((i: any) => ({ ...i, adapter_name: a.name })) : []))
                 .catch(() => [])
         )
         const results = await Promise.all(promises)

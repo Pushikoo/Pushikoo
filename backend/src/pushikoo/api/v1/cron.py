@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Response, status
 
 from pushikoo.model.cron import Cron, CronCreate, CronListFilter
+from pushikoo.model.pagination import Page
 from pushikoo.service.refresh import CronService
 
 
@@ -20,7 +21,7 @@ def list_crons(
     cron: str | None = None,
     limit: int | None = None,
     offset: int | None = None,
-) -> list[Cron]:
+) -> Page[Cron]:
     filter_obj = CronListFilter(
         flow_id=flow_id,
         cron=cron,

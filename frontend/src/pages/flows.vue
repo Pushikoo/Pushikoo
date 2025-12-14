@@ -199,6 +199,18 @@
             <v-icon icon="mdi-history" size="48" color="medium-emphasis" class="mb-2"></v-icon>
             <div class="text-body-2 text-medium-emphasis">{{ $t('flows.noExecutionRecords') }}</div>
           </div>
+
+          <div v-if="totalHistoryItems > 0" class="d-flex align-center justify-space-between mt-4">
+            <div class="text-caption text-medium-emphasis">
+              {{ $t('common.paginationInfo', {
+                from: historyOffset + 1,
+                to: Math.min(historyOffset + historyItemsPerPage, totalHistoryItems),
+                total: totalHistoryItems
+              }) }}
+            </div>
+            <v-pagination v-model="historyPage" :length="Math.ceil(totalHistoryItems / historyItemsPerPage)"
+              :total-visible="5" size="small" density="comfortable"></v-pagination>
+          </div>
         </v-card-text>
       </v-card>
     </v-dialog>
@@ -261,6 +273,10 @@ const historyDialog = ref(false)
 const selectedFlowForHistory = ref<Flow | null>(null)
 const flowInstances = ref<FlowInstance[]>([])
 const loadingHistory = ref(false)
+const historyPage = ref(1)
+const historyItemsPerPage = ref(10)
+const totalHistoryItems = ref(0)
+const historyOffset = computed(() => (historyPage.value - 1) * historyItemsPerPage.value)
 const statusFilter = ref<FlowInstanceStatus | ''>('')
 
 const allStatuses: FlowInstanceStatus[] = ['waiting', 'running', 'completed', 'failed', 'cancelled']
@@ -308,8 +324,8 @@ const loadMetadata = async () => {
     const instancePromises = adapters.map(adapter =>
       AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({
         adapterName: adapter.name
-      }).then(instances =>
-        instances ? instances.map(i => ({ ...i, adapterName: adapter.name })) : []
+      }).then(response =>
+        response.items ? response.items.map((i: any) => ({ ...i, adapterName: adapter.name })) : []
       )
     )
 
@@ -334,7 +350,8 @@ const loadMetadata = async () => {
 const loadFlows = async () => {
   loading.value = true
   try {
-    flows.value = (await FlowsService.listFlowsApiV1FlowsGet({})) || []
+    const response = await FlowsService.listFlowsApiV1FlowsGet({})
+    flows.value = response.items || []
   } catch (e) {
     console.error(e)
     showSnackbar('Failed to load flows', 'error')
@@ -451,11 +468,14 @@ const loadFlowInstances = async () => {
   if (!selectedFlowForHistory.value) return
   loadingHistory.value = true
   try {
-    flowInstances.value = await FlowsService.listFlowInstancesApiV1FlowsInstancesGet({
+    const response = await FlowsService.listFlowInstancesApiV1FlowsInstancesGet({
       flowId: selectedFlowForHistory.value.id,
       status: statusFilter.value || undefined,
-      limit: 50
+      limit: historyItemsPerPage.value,
+      offset: historyOffset.value
     })
+    flowInstances.value = response.items || []
+    totalHistoryItems.value = response.total || 0
   } catch (e) {
     console.error(e)
     showSnackbar('Failed to load execution history', 'error')

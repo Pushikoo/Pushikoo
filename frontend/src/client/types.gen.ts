@@ -109,6 +109,41 @@ export type Network = {
     };
 };
 
+export type Page_AdapterInstance_ = {
+    items: Array<AdapterInstance>;
+    total: number;
+    limit: (number | null);
+    offset: (number | null);
+};
+
+export type Page_Cron_ = {
+    items: Array<Cron>;
+    total: number;
+    limit: (number | null);
+    offset: (number | null);
+};
+
+export type Page_Flow_ = {
+    items: Array<Flow>;
+    total: number;
+    limit: (number | null);
+    offset: (number | null);
+};
+
+export type Page_FlowInstance_ = {
+    items: Array<FlowInstance>;
+    total: number;
+    limit: (number | null);
+    offset: (number | null);
+};
+
+export type Page_Message_ = {
+    items: Array<Message>;
+    total: number;
+    limit: (number | null);
+    offset: (number | null);
+};
+
 export type PipCommandResult = {
     target: string;
     output: string;
@@ -245,7 +280,7 @@ export type ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData = {
     offset?: (number | null);
 };
 
-export type ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse = (Array<AdapterInstance>);
+export type ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse = (Page_AdapterInstance_);
 
 export type CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData = {
     adapterName: string;
@@ -295,7 +330,7 @@ export type ListCronsApiV1CronsGetData = {
     offset?: (number | null);
 };
 
-export type ListCronsApiV1CronsGetResponse = (Array<Cron>);
+export type ListCronsApiV1CronsGetResponse = (Page_Cron_);
 
 export type DeleteCronApiV1CronsCronIdDeleteData = {
     cronId: string;
@@ -315,7 +350,7 @@ export type ListFlowsApiV1FlowsGetData = {
     offset?: (number | null);
 };
 
-export type ListFlowsApiV1FlowsGetResponse = (Array<Flow>);
+export type ListFlowsApiV1FlowsGetResponse = (Page_Flow_);
 
 export type ListFlowInstancesApiV1FlowsInstancesGetData = {
     flowId?: (string | null);
@@ -324,7 +359,7 @@ export type ListFlowInstancesApiV1FlowsInstancesGetData = {
     status?: (FlowInstanceStatus | null);
 };
 
-export type ListFlowInstancesApiV1FlowsInstancesGetResponse = (Array<FlowInstance>);
+export type ListFlowInstancesApiV1FlowsInstancesGetResponse = (Page_FlowInstance_);
 
 export type GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData = {
     instanceId: string;
@@ -374,7 +409,7 @@ export type ListMessagesApiV1MessagesGetData = {
     tsTo?: (number | null);
 };
 
-export type ListMessagesApiV1MessagesGetResponse = (Array<Message>);
+export type ListMessagesApiV1MessagesGetResponse = (Page_Message_);
 
 export type GetMessageApiV1MessagesMessageIdGetData = {
     messageId: string;
@@ -480,7 +515,7 @@ export type ListRecipientsApiV1WarningsRecipientsGetData = {
     offset?: (number | null);
 };
 
-export type ListRecipientsApiV1WarningsRecipientsGetResponse = (Array<AdapterInstance>);
+export type ListRecipientsApiV1WarningsRecipientsGetResponse = (Page_AdapterInstance_);
 
 export type DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData = {
     adapterInstanceId: string;

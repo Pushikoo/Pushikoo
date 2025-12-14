@@ -276,7 +276,7 @@ const loadAllInstances = async () => {
 
         const promises = adapters.value.map(a =>
             AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({ adapterName: a.name })
-                .then(res => res ? res.map(i => ({ ...i, adapter_name: a.name })) : [])
+                .then(res => res.items ? res.items.map((i: any) => ({ ...i, adapter_name: a.name })) : [])
                 .catch(() => []) // Individual adapter failures are OK, continue with others
         )
         const results = await Promise.all(promises)

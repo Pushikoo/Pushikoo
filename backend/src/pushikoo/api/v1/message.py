@@ -9,6 +9,7 @@ from pushikoo.model.message import (
     MessageOrder,
     MessageUpdate,
 )
+from pushikoo.model.pagination import Page
 from pushikoo.service.message import MessageService
 
 
@@ -30,7 +31,7 @@ def list_messages(
     limit: int | None = None,
     offset: int | None = None,
     order: MessageOrder = MessageOrder.TS_DESC,
-) -> list[Message]:
+) -> Page[Message]:
     filter_obj = MessageListFilter(
         message_identifier=message_identifier,
         getter_name=getter_name,

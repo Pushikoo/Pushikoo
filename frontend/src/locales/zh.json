@@ -27,6 +27,7 @@
         "apply": "应用",
         "required": "必填",
         "itemsPerPage": "每页项目数",
+        "paginationInfo": "显示 {from}-{to} 共 {total} 条",
         "copy": "复制",
         "copied": "已复制到剪贴板",
         "copyFailed": "复制失败"

@@ -1,3 +1,4 @@
+import logging
 import threading
 import uuid
 from enum import StrEnum
@@ -8,7 +9,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from loguru import logger
 from pushikoo_interface import Detail, Getter, Processer, Pusher, Struct, StructText
-from sqlmodel import select
+from sqlmodel import func, select
 
 from pushikoo.db import AdapterInstance as AdapterInstanceDB
 from pushikoo.db import Flow as FlowDB
@@ -20,13 +21,16 @@ from pushikoo.model.cron import Cron, CronCreate, CronListFilter
 from pushikoo.model.flow import (
     Flow,
     FlowCreate,
-    FlowInstance as FlowInstanceModel,
     FlowInstanceListFilter,
     FlowInstanceStatus,
     FlowListFilter,
     FlowUpdate,
 )
+from pushikoo.model.flow import (
+    FlowInstance as FlowInstanceModel,
+)
 from pushikoo.model.message import MessageCreate, MessageListFilter
+from pushikoo.model.pagination import Page
 from pushikoo.service.adapter import AdapterInstanceService
 from pushikoo.service.config import ConfigService
 from pushikoo.service.message import MessageService
@@ -90,22 +94,28 @@ class FlowService:
             return FlowService._to_model(session, flow_db)
 
     @staticmethod
-    def list_(filter: FlowListFilter) -> list[Flow]:
+    def list_(filter: FlowListFilter) -> Page[Flow]:
         with get_session() as session:
             # When filtering by getter_instance_id we must filter in Python,
             # because getter is encoded as the first node in the JSON list.
             if filter and filter.getter_instance_id is not None:
-                rows = session.exec(select(FlowDB).order_by(FlowDB.id)).all()
-                rows = [
+                all_rows = session.exec(select(FlowDB).order_by(FlowDB.id)).all()
+                filtered_rows = [
                     f
-                    for f in rows
+                    for f in all_rows
                     if f.nodes and f.nodes[0] == filter.getter_instance_id
                 ]
+                total = len(filtered_rows)
                 if filter.offset is not None:
-                    rows = rows[filter.offset :]
+                    filtered_rows = filtered_rows[filter.offset :]
                 if filter.limit is not None:
-                    rows = rows[: filter.limit]
+                    filtered_rows = filtered_rows[: filter.limit]
+                rows = filtered_rows
             else:
+                # Get total count
+                count_q = select(func.count()).select_from(FlowDB)
+                total = session.exec(count_q).one()
+
                 q = select(FlowDB).order_by(FlowDB.id)
                 if filter and filter.offset is not None:
                     q = q.offset(filter.offset)
@@ -113,7 +123,13 @@ class FlowService:
                     q = q.limit(filter.limit)
                 rows = session.exec(q).all()
 
-            return [FlowService._to_model(session, f) for f in rows]
+            items = [FlowService._to_model(session, f) for f in rows]
+            return Page(
+                items=items,
+                total=total,
+                limit=filter.limit if filter else None,
+                offset=filter.offset if filter else None,
+            )
 
     @staticmethod
     def get(flow_id: UUID) -> Flow:
@@ -251,7 +267,7 @@ class FlowInstanceService:
             return FlowInstanceService._to_model(instance_db)
 
     @staticmethod
-    def list_(filter: FlowInstanceListFilter) -> list[FlowInstanceModel]:
+    def list_(filter: FlowInstanceListFilter) -> Page[FlowInstanceModel]:
         with get_session() as session:
             q = select(FlowInstanceDB)
             if filter:
@@ -259,13 +275,27 @@ class FlowInstanceService:
                     q = q.where(FlowInstanceDB.flow_id == filter.flow_id)
                 if filter.status is not None:
                     q = q.where(FlowInstanceDB.status == filter.status.value)
+
+            # Get total count before pagination
+            count_q = select(func.count()).select_from(q.subquery())
+            total = session.exec(count_q).one()
+
+            # Apply pagination
+            if filter:
                 if filter.offset is not None:
                     q = q.offset(filter.offset)
                 if filter.limit is not None:
                     q = q.limit(filter.limit)
             q = q.order_by(FlowInstanceDB.id)
             rows = session.exec(q).all()
-            return [FlowInstanceService._to_model(row) for row in rows]
+            items = [FlowInstanceService._to_model(row) for row in rows]
+
+            return Page(
+                items=items,
+                total=total,
+                limit=filter.limit if filter else None,
+                offset=filter.offset if filter else None,
+            )
 
 
 class FlowInstanceRunner:
@@ -316,7 +346,7 @@ class FlowInstanceRunner:
                         message_identifier=message_id,
                         getter_name=self.getter_inst_obj.adapter_name,
                     )
-                ):
+                ).items:
                     newest_list.remove(message_id)
             if not newest_list:
                 logger.debug(
@@ -353,6 +383,10 @@ class FlowInstanceRunner:
                         f"multiple identifiers after {ATTEMPT_COUNT} attempts."
                     )
                     self._issue_warning(warning_text)
+
+                    logging.error(
+                        f"Failed to get message details for {newest_identifier_list} via getter: {getter_full_name}: {e}"
+                    )
                     raise
 
     def _get_msg_via_detail(self, msgidentfr: str) -> Struct:
@@ -713,7 +747,7 @@ class CronService:
         )
 
     @staticmethod
-    def list(filter: CronListFilter) -> list[Cron]:
+    def list(filter: CronListFilter) -> Page[Cron]:
         with get_session() as session:
             q = select(FlowCronDB)
             if filter:
@@ -721,22 +755,33 @@ class CronService:
                     q = q.where(FlowCronDB.flow_id == filter.flow_id)
                 if filter.cron is not None:
                     q = q.where(FlowCronDB.cron == filter.cron)
+
+            # Get total count before pagination
+            count_q = select(func.count()).select_from(q.subquery())
+            total = session.exec(count_q).one()
+
             q = q.order_by(FlowCronDB.id)
             if filter and filter.offset is not None:
                 q = q.offset(filter.offset)
             if filter and filter.limit is not None:
                 q = q.limit(filter.limit)
             rows = session.exec(q).all()
-            result: list[Cron] = []
+            items: list[Cron] = []
             for c in rows:
-                result.append(
+                items.append(
                     Cron(
                         id=c.id,
                         flow_id=c.flow_id,
                         cron=c.cron,
                     )
                 )
-            return result
+
+            return Page(
+                items=items,
+                total=total,
+                limit=filter.limit if filter else None,
+                offset=filter.offset if filter else None,
+            )
 
     @classmethod
     def delete(cls, cron_id: UUID) -> None:

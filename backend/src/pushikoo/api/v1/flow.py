@@ -11,6 +11,7 @@ from pushikoo.model.flow import (
     FlowListFilter,
     FlowUpdate,
 )
+from pushikoo.model.pagination import Page
 from pushikoo.service.refresh import (
     FlowInstanceRunner,
     FlowInstanceService,
@@ -31,7 +32,7 @@ def list_flows(
     getter_instance_id: UUID | None = None,
     limit: int | None = None,
     offset: int | None = None,
-) -> list[Flow]:
+) -> Page[Flow]:
     filter_obj = FlowListFilter(
         getter_instance_id=getter_instance_id,
         limit=limit,
@@ -46,7 +47,7 @@ def list_flow_instances(
     status: FlowInstanceStatus | None = None,
     limit: int | None = None,
     offset: int | None = None,
-) -> list[FlowInstance]:
+) -> Page[FlowInstance]:
     filter_obj = FlowInstanceListFilter(
         flow_id=flow_id,
         status=status,
