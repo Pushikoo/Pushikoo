@@ -52,9 +52,11 @@
 
             <template v-slot:item.actions="{ item }">
               <div class="d-flex flex-nowrap">
+                <v-btn icon="mdi-play" variant="text" size="small" color="success" @click="executeFlow(item)"
+                  :loading="executingFlowId === item.id" :title="$t('flows.execute')" />
                 <v-btn icon="mdi-pencil-outline" variant="text" size="small" color="primary" @click="editFlow(item)" />
                 <v-btn icon="mdi-history" variant="text" size="small" color="info" @click="openHistoryDialog(item)"
-                  title="Execution History" />
+                  :title="$t('flows.executionHistory')" />
                 <v-btn icon="mdi-delete-outline" variant="text" size="small" color="error"
                   @click="confirmDeleteFlow(item)" />
               </div>
@@ -249,6 +251,7 @@ const editedItem = ref<{ id?: string; nodes: string[] }>({ nodes: [] })
 const nodeToAdd = ref<{ id: string; displayName: string } | null>(null)
 const itemToDelete = ref<Flow | null>(null)
 const deleting = ref(false)
+const executingFlowId = ref<string | null>(null)
 
 const instanceMap = ref<Record<string, string>>({})
 const availableInstances = ref<{ id: string; displayName: string }[]>([])
@@ -361,6 +364,19 @@ const editFlow = (item: Flow) => {
   editedItem.value = { ...item, nodes: [...item.nodes] }
   nodeToAdd.value = null
   dialog.value = true
+}
+
+const executeFlow = async (item: Flow) => {
+  executingFlowId.value = item.id
+  try {
+    await FlowsService.executeFlowApiV1FlowsFlowIdExecutePost({ flowId: item.id })
+    showSnackbar(t('flows.executionStarted'), 'success')
+  } catch (e) {
+    console.error('Failed to execute flow', e)
+    showSnackbar(t('flows.executionFailed'), 'error')
+  } finally {
+    executingFlowId.value = null
+  }
 }
 
 const addNode = () => {

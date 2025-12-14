@@ -172,7 +172,10 @@
         "tableHeaderPipeline": "管道",
         "tableHeaderActions": "操作",
         "noFlowsText": "无流程",
-        "createFirstFlowText": "创建您的第一个流程以自动化数据处理"
+        "createFirstFlowText": "创建您的第一个流程以自动化数据处理",
+        "execute": "执行",
+        "executionStarted": "流程执行已启动",
+        "executionFailed": "启动流程执行失败"
     },
     "crons": {
         "title": "定时任务",

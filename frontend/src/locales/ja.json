@@ -172,7 +172,10 @@
         "tableHeaderPipeline": "パイプライン",
         "tableHeaderActions": "アクション",
         "noFlowsText": "フローがありません",
-        "createFirstFlowText": "データ処理を自動化する最初のフローを作成"
+        "createFirstFlowText": "データ処理を自動化する最初のフローを作成",
+        "execute": "実行",
+        "executionStarted": "フロー実行を開始しました",
+        "executionFailed": "フロー実行の開始に失敗しました"
     },
     "crons": {
         "title": "スケジュールタスク",

@@ -11,7 +11,11 @@ from pushikoo.model.flow import (
     FlowListFilter,
     FlowUpdate,
 )
-from pushikoo.service.refresh import FlowInstanceService, FlowService
+from pushikoo.service.refresh import (
+    FlowInstanceRunner,
+    FlowInstanceService,
+    FlowService,
+)
 
 
 router = APIRouter(prefix="/flows", tags=["flows"])
@@ -92,3 +96,19 @@ def delete_flow(flow_id: UUID) -> Response:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found"
         )
+
+
+@router.post("/{flow_id}/execute", status_code=status.HTTP_204_NO_CONTENT)
+def execute_flow(flow_id: UUID) -> Response:
+    """Manually trigger a flow execution"""
+    try:
+        FlowService.get(flow_id)  # Validate flow exists
+    except KeyError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found"
+        )
+
+    runner = FlowInstanceRunner(flow_id)
+    runner.do()
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

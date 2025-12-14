@@ -351,6 +351,12 @@ export type DeleteFlowApiV1FlowsFlowIdDeleteData = {
 
 export type DeleteFlowApiV1FlowsFlowIdDeleteResponse = (void);
 
+export type ExecuteFlowApiV1FlowsFlowIdExecutePostData = {
+    flowId: string;
+};
+
+export type ExecuteFlowApiV1FlowsFlowIdExecutePostResponse = (void);
+
 export type CreateMessageApiV1MessagesPostData = {
     requestBody: MessageCreate;
 };

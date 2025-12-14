@@ -172,7 +172,10 @@
         "tableHeaderPipeline": "Pipeline",
         "tableHeaderActions": "Actions",
         "noFlowsText": "No Flows",
-        "createFirstFlowText": "Create your first flow to automate data processing"
+        "createFirstFlowText": "Create your first flow to automate data processing",
+        "execute": "Execute",
+        "executionStarted": "Flow execution started",
+        "executionFailed": "Failed to start flow execution"
     },
     "crons": {
         "title": "Scheduled Tasks",
