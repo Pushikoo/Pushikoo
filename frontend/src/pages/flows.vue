@@ -314,6 +314,14 @@ onActivated(async () => {
 // Watch status filter changes
 watch(statusFilter, () => {
   if (historyDialog.value) {
+    historyPage.value = 1  // Reset to first page when filter changes
+    loadFlowInstances()
+  }
+})
+
+// Watch page changes
+watch(historyPage, () => {
+  if (historyDialog.value) {
     loadFlowInstances()
   }
 })
