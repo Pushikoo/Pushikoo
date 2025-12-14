@@ -5,18 +5,18 @@
             <v-col cols="12">
                 <div class="d-flex align-center justify-space-between flex-wrap ga-4">
                     <div>
-                        <h1 class="text-h4 font-weight-bold mb-1">Adapter Instances</h1>
+                        <h1 class="text-h4 font-weight-bold mb-1">{{ $t('instances.title') }}</h1>
                         <p class="text-body-2 text-medium-emphasis mb-0">
-                            Create and manage adapter instances
+                            {{ $t('instances.description') }}
                         </p>
                     </div>
                     <div class="d-flex ga-2">
                         <v-btn color="primary" variant="tonal" prepend-icon="mdi-refresh" @click="loadAllInstances"
                             :loading="loadingInstances">
-                            Refresh
+                            {{ $t('common.refresh') }}
                         </v-btn>
                         <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
-                            Create Instance
+                            {{ $t('instances.createInstance') }}
                         </v-btn>
                     </div>
                 </div>
@@ -28,10 +28,10 @@
             <v-col cols="12">
                 <v-card>
                     <v-card-text v-if="initialLoading" class="pa-0">
-                        <LoadingSpinner text="Loading instances..." />
+                        <LoadingSpinner :text="$t('messages.loadingMessages')" />
                     </v-card-text>
                     <v-data-table v-show="!initialLoading" :items="instances" :headers="instanceHeaders"
-                        :loading="loadingInstances" class="elevation-0">
+                        :loading="loadingInstances" :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
                         <template v-slot:item.adapter_name="{ item }">
                             <v-chip :color="getAdapterTypeColor(getAdapterType(item.adapter_name))" variant="tonal"
                                 size="small" label>
@@ -62,12 +62,12 @@
                         <template v-slot:no-data>
                             <div class="text-center py-8">
                                 <v-icon icon="mdi-server-off" size="64" color="medium-emphasis" class="mb-4"></v-icon>
-                                <div class="text-h6 text-medium-emphasis">No Instances</div>
+                                <div class="text-h6 text-medium-emphasis">{{ $t('instances.noInstances') }}</div>
                                 <div class="text-body-2 text-medium-emphasis mb-4">
-                                    Create your first adapter instance to get started
+                                    {{ $t('instances.noInstancesText') }}
                                 </div>
                                 <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
-                                    Create Instance
+                                    {{ $t('instances.createInstance') }}
                                 </v-btn>
                             </div>
                         </template>
@@ -81,7 +81,7 @@
             <v-card rounded="xl">
                 <v-card-title class="d-flex align-center pa-4">
                     <v-icon :icon="isEditing ? 'mdi-pencil' : 'mdi-plus-circle'" class="mr-2"></v-icon>
-                    {{ isEditing ? 'Edit Instance' : 'Create Instance' }}
+                    {{ isEditing ? $t('instances.editInstance') : $t('instances.createInstance') }}
                     <v-spacer></v-spacer>
                     <v-btn icon="mdi-close" variant="text" size="small" @click="closeDialog"></v-btn>
                 </v-card-title>
@@ -91,8 +91,8 @@
                         <v-row>
                             <v-col cols="12" md="6">
                                 <v-select v-if="!isEditing" v-model="selectedAdapterName" :items="adapters"
-                                    item-title="name" item-value="name" label="Adapter"
-                                    prepend-inner-icon="mdi-puzzle-outline" :rules="[v => !!v || 'Required']"
+                                    item-title="name" item-value="name" :label="$t('instances.adapterType')"
+                                    prepend-inner-icon="mdi-puzzle-outline" :rules="[v => !!v || $t('crons.required')]"
                                     @update:model-value="onAdapterSelect">
                                     <template v-slot:item="{ props, item }">
                                         <v-list-item v-bind="props"
@@ -116,14 +116,14 @@
                                         {{ item.raw.name }}
                                     </template>
                                 </v-select>
-                                <v-text-field v-else v-model="selectedAdapterName" label="Adapter"
+                                <v-text-field v-else v-model="selectedAdapterName" :label="$t('instances.adapterType')"
                                     prepend-inner-icon="mdi-puzzle-outline" readonly disabled></v-text-field>
                             </v-col>
                             <v-col cols="12" md="6">
-                                <v-text-field v-model="editedItem.identifier" label="Identifier"
-                                    prepend-inner-icon="mdi-identifier" :rules="[v => !!v || 'Required']"
+                                <v-text-field v-model="editedItem.identifier" :label="$t('instances.instanceName')"
+                                    prepend-inner-icon="mdi-identifier" :rules="[v => !!v || $t('crons.required')]"
                                     :readonly="isEditing" :disabled="isEditing"
-                                    hint="Unique identifier for this instance" persistent-hint></v-text-field>
+                                    :hint="$t('instances.instanceName')" persistent-hint></v-text-field>
                             </v-col>
                         </v-row>
 
@@ -131,32 +131,32 @@
 
                         <div class="d-flex align-center mb-4">
                             <v-icon icon="mdi-cog" class="mr-2"></v-icon>
-                            <span class="text-subtitle-1 font-weight-bold">Configuration</span>
+                            <span class="text-subtitle-1 font-weight-bold">{{ $t('system.configuration') }}</span>
                         </div>
 
-                        <LoadingSpinner v-if="loadingSchema" text="Loading schema..." size="40" class="my-4" />
+                        <LoadingSpinner v-if="loadingSchema" :text="$t('system.loadingSystemStatus')" size="40" class="my-4" />
 
                         <SchemaForm v-if="instanceSchema && !loadingSchema" v-model="configData"
                             :schema="instanceSchema" :root-schema="instanceSchema" />
 
                         <v-alert v-if="!instanceSchema && !loadingSchema && selectedAdapterName" type="info"
                             variant="tonal" density="compact">
-                            No configuration schema available for this adapter.
+                            {{ $t('adapters.noConfigurationSchema') }}
                         </v-alert>
 
                         <div v-if="!selectedAdapterName && !loadingSchema"
                             class="text-center text-medium-emphasis py-4">
-                            Select an adapter to view configuration options.
+                            {{ $t('instances.selectAdapterToViewOptions') }}
                         </div>
                     </v-form>
                 </v-card-text>
                 <v-divider></v-divider>
                 <v-card-actions class="pa-4">
                     <v-spacer></v-spacer>
-                    <v-btn variant="text" @click="closeDialog">Cancel</v-btn>
+                    <v-btn variant="text" @click="closeDialog">{{ $t('common.cancel') }}</v-btn>
                     <v-btn color="primary" @click="saveInstance" :loading="saving"
                         :disabled="!selectedAdapterName || !editedItem.identifier">
-                        {{ isEditing ? 'Save Changes' : 'Create Instance' }}
+                        {{ isEditing ? $t('common.save') : $t('instances.createInstance') }}
                     </v-btn>
                 </v-card-actions>
             </v-card>
@@ -167,16 +167,16 @@
             <v-card rounded="xl">
                 <v-card-title class="d-flex align-center pa-4">
                     <v-icon icon="mdi-alert-circle" color="error" class="mr-2"></v-icon>
-                    Delete Instance
+                    {{ $t('instances.deleteInstance') }}
                 </v-card-title>
                 <v-card-text>
-                    Are you sure you want to delete this instance? This action cannot be undone.
+                    {{ $t('instances.confirmDelete') }}
                 </v-card-text>
                 <v-card-actions class="pa-4">
                     <v-spacer></v-spacer>
-                    <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+                    <v-btn variant="text" @click="deleteDialog = false">{{ $t('common.cancel') }}</v-btn>
                     <v-btn color="error" variant="tonal" @click="confirmDelete" :loading="deleting">
-                        Delete
+                        {{ $t('common.delete') }}
                     </v-btn>
                 </v-card-actions>
             </v-card>
@@ -185,12 +185,14 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onActivated, inject } from 'vue'
+import { ref, onMounted, onActivated, inject, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AdaptersService, type AdapterMeta, type AdapterInstance, type AdapterType } from '@/client'
 import SchemaForm from '@/components/SchemaForm.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+const { t } = useI18n()
 
 // Adapter type helpers
 const getAdapterTypeColor = (type: AdapterType | undefined): string => {
@@ -218,12 +220,12 @@ const getAdapterType = (adapterName: string | undefined): AdapterType | undefine
 
 const adapters = ref<AdapterMeta[]>([])
 const instances = ref<(AdapterInstance & { adapter_name?: string })[]>([])
-const instanceHeaders = [
-    { title: 'Adapter', key: 'adapter_name', width: '200px' },
-    { title: 'Identifier', key: 'identifier' },
-    { title: 'ID', key: 'id', width: '300px' },
-    { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false, width: '120px' },
-]
+const instanceHeaders = computed(() => [
+    { title: t('instances.tableHeaderAdapter'), key: 'adapter_name', width: '200px' },
+    { title: t('instances.tableHeaderIdentifier'), key: 'identifier' },
+    { title: t('instances.tableHeaderId'), key: 'id', width: '300px' },
+    { title: t('common.actions'), key: 'actions', align: 'end' as const, sortable: false, width: '120px' },
+])
 
 const loadingInstances = ref(false)
 const initialLoading = ref(true)

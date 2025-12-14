@@ -5,17 +5,17 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">Scheduled Tasks</h1>
+            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('crons.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Manage cron jobs for automated flow execution
+              {{ $t('crons.description') }}
             </p>
           </div>
           <div class="d-flex ga-2">
             <v-btn color="primary" variant="tonal" prepend-icon="mdi-refresh" @click="refreshData" :loading="loading">
-              Refresh
+              {{ $t('common.refresh') }}
             </v-btn>
             <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
-              Create Cron
+              {{ $t('crons.createCron') }}
             </v-btn>
           </div>
         </div>
@@ -27,10 +27,10 @@
       <v-col cols="12">
         <v-card>
           <v-card-text v-if="initialLoading" class="pa-0">
-            <LoadingSpinner text="Loading cron jobs..." />
+            <LoadingSpinner :text="$t('crons.loadingCrons')" />
           </v-card-text>
           <v-data-table v-show="!initialLoading" :items="crons" :headers="headers" :loading="loading"
-            class="elevation-0">
+            :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
             <template v-slot:item.flow_id="{ item }">
               <div class="d-flex align-center">
                 <v-avatar color="primary" variant="tonal" size="32" class="mr-3">
@@ -59,12 +59,12 @@
             <template v-slot:no-data>
               <div class="text-center py-8">
                 <v-icon icon="mdi-clock-outline" size="64" color="medium-emphasis" class="mb-4"></v-icon>
-                <div class="text-h6 text-medium-emphasis">No Scheduled Tasks</div>
+                <div class="text-h6 text-medium-emphasis">{{ $t('crons.noScheduledTasks') }}</div>
                 <div class="text-body-2 text-medium-emphasis mb-4">
-                  Create a cron job to automate flow execution
+                  {{ $t('crons.createCronJobToAutomateFlowExecution') }}
                 </div>
                 <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
-                  Create Cron
+                  {{ $t('crons.createCron') }}
                 </v-btn>
               </div>
             </template>
@@ -78,31 +78,37 @@
       <v-card rounded="xl">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-plus-circle" class="mr-2"></v-icon>
-          Create Scheduled Task
+          {{ $t('crons.createScheduledTask') }}
           <v-spacer></v-spacer>
           <v-btn icon="mdi-close" variant="text" size="small" @click="closeDialog"></v-btn>
         </v-card-title>
         <v-divider></v-divider>
         <v-card-text class="pa-4">
           <v-form ref="form" @submit.prevent="saveItem">
-            <v-autocomplete v-model="newItem.flow_id" :items="availableFlows" item-title="displayName"
-              item-value="id" label="Flow" prepend-inner-icon="mdi-sitemap" :rules="[v => !!v || 'Required']"
-              class="mb-4">
+            <v-autocomplete v-model="newItem.flow_id" :items="availableFlows" item-title="displayName" item-value="id"
+              :label="$t('crons.flow')" prepend-inner-icon="mdi-sitemap" :rules="[v => !!v || $t('common.required')]" class="mb-4">
               <template v-slot:item="{ props, item }">
-                <v-list-item v-bind="props"></v-list-item>
+                <v-list-item v-bind="props" class="flow-dropdown-item">
+                  <template v-slot:title>
+                    <div class="flow-dropdown-title">{{ item.raw.displayName }}</div>
+                  </template>
+                </v-list-item>
+              </template>
+              <template v-slot:selection="{ item }">
+                <div class="flow-dropdown-selection">{{ item.raw.displayName }}</div>
               </template>
             </v-autocomplete>
 
-            <v-text-field v-model="newItem.cron" label="Cron Expression" placeholder="*/30 * * * *"
-              prepend-inner-icon="mdi-clock-outline" :rules="[v => !!v || 'Required']"
-              hint="Standard cron format: minute hour day month weekday" persistent-hint></v-text-field>
+            <v-text-field v-model="newItem.cron" :label="$t('crons.cronExpression')" placeholder="*/30 * * * *"
+              prepend-inner-icon="mdi-clock-outline" :rules="[v => !!v || $t('common.required')]"
+              :hint="$t('crons.standardCronFormatHint')" persistent-hint></v-text-field>
 
             <v-alert type="info" variant="tonal" density="compact" class="mt-4">
               <div class="text-caption">
-                <strong>Examples:</strong><br>
-                • <code>*/5 * * * *</code> - Every 5 minutes<br>
-                • <code>0 * * * *</code> - Every hour<br>
-                • <code>0 0 * * *</code> - Daily at midnight
+                <strong>{{ $t('crons.examples') }}</strong><br>
+                • <code>*/5 * * * *</code> - {{ $t('crons.everyFiveMinutes') }}<br>
+                • <code>0 * * * *</code> - {{ $t('crons.everyHour') }}<br>
+                • <code>0 0 * * *</code> - {{ $t('crons.dailyAtMidnight') }}
               </div>
             </v-alert>
           </v-form>
@@ -110,10 +116,9 @@
         <v-divider></v-divider>
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
-          <v-btn variant="text" @click="closeDialog">Cancel</v-btn>
-          <v-btn color="primary" @click="saveItem" :loading="saving"
-            :disabled="!newItem.flow_id || !newItem.cron">
-            Create
+          <v-btn variant="text" @click="closeDialog">{{ $t('common.cancel') }}</v-btn>
+          <v-btn color="primary" @click="saveItem" :loading="saving" :disabled="!newItem.flow_id || !newItem.cron">
+            {{ $t('common.create') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -124,16 +129,16 @@
       <v-card rounded="xl">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-alert-circle" color="error" class="mr-2"></v-icon>
-          Delete Scheduled Task
+          {{ $t('crons.deleteScheduledTask') }}
         </v-card-title>
         <v-card-text>
-          Are you sure you want to delete this cron job? This action cannot be undone.
+          {{ $t('crons.confirmDeleteMessage') }}
         </v-card-text>
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
-          <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+          <v-btn variant="text" @click="deleteDialog = false">{{ $t('common.cancel') }}</v-btn>
           <v-btn color="error" variant="tonal" @click="deleteItem" :loading="deleting">
-            Delete
+            {{ $t('common.delete') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -142,11 +147,13 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onActivated, inject } from 'vue'
+import { ref, onMounted, onActivated, inject, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { CronsService, FlowsService, AdaptersService, type Cron, type Flow } from '@/client'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+const { t } = useI18n()
 
 const crons = ref<Cron[]>([])
 const loading = ref(false)
@@ -161,12 +168,12 @@ const deleting = ref(false)
 const flowMap = ref<Record<string, string>>({})
 const availableFlows = ref<{ id: string; displayName: string }[]>([])
 
-const headers = [
-  { title: 'Flow', key: 'flow_id' },
-  { title: 'Schedule', key: 'cron', width: '200px' },
-  { title: 'ID', key: 'id', width: '250px' },
-  { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false, width: '80px' },
-]
+const headers = computed(() => [
+  { title: t('crons.tableHeaderFlow'), key: 'flow_id' },
+  { title: t('crons.tableHeaderSchedule'), key: 'cron', width: '200px' },
+  { title: t('crons.tableHeaderId'), key: 'id', width: '250px' },
+  { title: t('common.actions'), key: 'actions', align: 'end' as const, sortable: false, width: '80px' },
+])
 
 onMounted(async () => {
   await loadMetadata()
@@ -181,11 +188,11 @@ const loadMetadata = async () => {
   try {
     // Load all flows
     const flows: Flow[] = await FlowsService.listFlowsApiV1FlowsGet({})
-    
+
     // Load all adapter instances to display node names
     const adapters = (await AdaptersService.listAdaptersApiV1AdaptersGet()) || []
     const instanceNameMap: Record<string, string> = {}
-    
+
     for (const adapter of adapters) {
       const instances = await AdaptersService.listAdapterInstancesApiV1AdaptersAdapterNameInstancesGet({
         adapterName: adapter.name
@@ -194,24 +201,24 @@ const loadMetadata = async () => {
         instanceNameMap[inst.id] = `${adapter.name} / ${inst.identifier}`
       }
     }
-    
+
     // Build flow display name mapping
     const map: Record<string, string> = {}
     const list: { id: string; displayName: string }[] = []
-    
+
     for (const flow of flows) {
       const firstNodeId = flow.nodes[0]
-      const firstNodeName = firstNodeId 
+      const firstNodeName = firstNodeId
         ? (instanceNameMap[firstNodeId] || firstNodeId)
         : 'Empty Flow'
-      const displayName = flow.nodes.length > 1 
+      const displayName = flow.nodes.length > 1
         ? `${firstNodeName} → ... (${flow.nodes.length} nodes)`
         : firstNodeName
-      
+
       map[flow.id] = displayName
       list.push({ id: flow.id, displayName })
     }
-    
+
     flowMap.value = map
     availableFlows.value = list
   } catch (e) {
@@ -289,3 +296,24 @@ const deleteItem = async () => {
   }
 }
 </script>
+
+<style scoped>
+.flow-dropdown-title {
+  font-size: 0.85rem;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+.flow-dropdown-selection {
+  font-size: 0.85rem;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.flow-dropdown-item {
+  min-height: auto !important;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+</style>

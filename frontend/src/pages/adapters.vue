@@ -3,9 +3,9 @@
         <!-- Page Header -->
         <v-row class="mb-6">
             <v-col cols="12">
-                <h1 class="text-h4 font-weight-bold mb-1">Adapters</h1>
+                <h1 class="text-h4 font-weight-bold mb-1">{{ $t('adapters.title') }}</h1>
                 <p class="text-body-2 text-medium-emphasis mb-0">
-                    Manage adapters and Python package dependencies
+                    {{ $t('adapters.description') }}
                 </p>
             </v-col>
         </v-row>
@@ -13,8 +13,8 @@
         <!-- Tabs Card -->
         <v-card>
             <v-tabs v-model="tab" color="primary" align-tabs="start">
-                <v-tab value="adapters" prepend-icon="mdi-puzzle">Adapters</v-tab>
-                <v-tab value="pip" prepend-icon="mdi-package-variant">Pip Packages</v-tab>
+                <v-tab value="adapters" prepend-icon="mdi-puzzle">{{ $t('adapters.adaptersTab') }}</v-tab>
+                <v-tab value="pip" prepend-icon="mdi-package-variant">{{ $t('adapters.pipPackagesTab') }}</v-tab>
             </v-tabs>
 
             <v-divider></v-divider>
@@ -23,7 +23,7 @@
                 <!-- Adapters Tab -->
                 <v-window-item value="adapters">
                     <v-card-text>
-                        <LoadingSpinner v-if="loadingAdapters" text="Loading adapters..." />
+                        <LoadingSpinner v-if="loadingAdapters" :text="$t('adapters.loadingAdapters')" />
 
                         <v-list v-else-if="adapters.length > 0" lines="two" class="bg-transparent">
                             <v-list-item v-for="adapter in adapters" :key="adapter.name" rounded="lg" class="mb-2"
@@ -35,7 +35,7 @@
                                 </template>
                                 <v-list-item-title class="font-weight-bold">{{ adapter.name }}</v-list-item-title>
                                 <v-list-item-subtitle>{{ adapter.summary || adapter.description || 'No description'
-                                }}</v-list-item-subtitle>
+                                    }}</v-list-item-subtitle>
                                 <template v-slot:append>
                                     <v-chip size="small" :color="getAdapterTypeColor(adapter.type)" variant="tonal"
                                         class="mr-2">
@@ -45,14 +45,14 @@
                                         v{{ adapter.version }}
                                     </v-chip>
                                     <v-btn variant="tonal" color="primary" size="small" @click="openConfig(adapter)">
-                                        Configure
+                                        {{ $t('common.configure') }}
                                     </v-btn>
                                 </template>
                             </v-list-item>
                         </v-list>
 
-                        <v-empty-state v-else icon="mdi-puzzle-outline" title="No Adapters Found"
-                            text="No adapters are currently installed. Upload or install an adapter package to get started."></v-empty-state>
+                        <v-empty-state v-else icon="mdi-puzzle-outline" :title="$t('adapters.noAdapters')"
+                            :text="$t('adapters.noAdaptersText')"></v-empty-state>
                     </v-card-text>
                 </v-window-item>
 
@@ -65,7 +65,7 @@
                                 <v-card variant="flat" class="h-100 pip-section-card">
                                     <v-card-title class="d-flex align-center">
                                         <v-icon icon="mdi-link-variant" class="mr-2"></v-icon>
-                                        Extra Index URLs
+                                        {{ $t('adapters.extraIndexUrls') }}
                                     </v-card-title>
                                     <v-divider></v-divider>
                                     <v-card-text>
@@ -74,7 +74,7 @@
                                             <v-list-item v-for="url in extraIndexUrls" :key="url" rounded="lg"
                                                 class="mb-1" border>
                                                 <v-list-item-title class="text-body-2 text-truncate">{{ url
-                                                }}</v-list-item-title>
+                                                    }}</v-list-item-title>
                                                 <template v-slot:append>
                                                     <v-btn icon="mdi-delete-outline" variant="text" size="small"
                                                         color="error" @click="removeIndexUrl(url)"></v-btn>
@@ -82,16 +82,16 @@
                                             </v-list-item>
                                         </v-list>
                                         <div v-else class="text-center text-medium-emphasis py-4">
-                                            No extra index URLs configured
+                                            {{ $t('adapters.noExtraIndexUrlsConfigured') }}
                                         </div>
                                         <v-divider class="my-4"></v-divider>
                                         <div class="d-flex align-center ga-2">
                                             <v-text-field v-model="newIndexUrl"
-                                                placeholder="https://pypi.example.com/simple" hide-details
+                                                :placeholder="$t('adapters.placeholderPyPiUrl')" hide-details
                                                 density="compact"></v-text-field>
                                             <v-btn color="primary" @click="addIndexUrl" :loading="addingUrl"
-                                                :disabled="!newIndexUrl">
-                                                Add
+                                              :disabled="!newIndexUrl">
+                                                {{ $t('common.add') }}
                                             </v-btn>
                                         </div>
                                     </v-card-text>
@@ -103,68 +103,68 @@
                                 <v-card variant="flat" class="h-100 pip-section-card">
                                     <v-card-title class="d-flex align-center">
                                         <v-icon icon="mdi-package-variant-closed" class="mr-2"></v-icon>
-                                        Package Management
+                                        {{ $t('adapters.packageManagement') }}
                                     </v-card-title>
                                     <v-divider></v-divider>
                                     <v-card-text>
                                         <v-tabs v-model="pipActionTab" density="compact" color="primary" class="mb-4">
-                                            <v-tab value="install" size="small">Install</v-tab>
-                                            <v-tab value="upload" size="small">Upload</v-tab>
-                                            <v-tab value="uninstall" size="small">Uninstall</v-tab>
+                                            <v-tab value="install" size="small">{{ $t('adapters.install') }}</v-tab>
+                                            <v-tab value="upload" size="small">{{ $t('adapters.upload') }}</v-tab>
+                                            <v-tab value="uninstall" size="small">{{ $t('adapters.uninstall') }}</v-tab>
                                         </v-tabs>
 
                                         <v-window v-model="pipActionTab">
                                             <!-- Install -->
                                             <v-window-item value="install">
                                                 <v-form @submit.prevent="installPackage">
-                                                    <v-text-field v-model="installSpec" label="Package Specification"
-                                                        placeholder="package-name==1.0.0"
-                                                        prepend-inner-icon="mdi-package-variant"
-                                                        class="mb-3"></v-text-field>
+                                                    <v-text-field v-model="installSpec" :label="$t('adapters.packageSpecification')"
+                                                      :placeholder="$t('adapters.placeholderPackageName')"
+                                                      prepend-inner-icon="mdi-package-variant"
+                                                      class="mb-3"></v-text-field>
                                                     <div class="d-flex ga-4 mb-4">
-                                                        <v-checkbox v-model="force" label="Force" hide-details
-                                                            density="compact"></v-checkbox>
-                                                        <v-checkbox v-model="upgrade" label="Upgrade" hide-details
-                                                            density="compact"></v-checkbox>
+                                                        <v-checkbox v-model="force" :label="$t('adapters.force')" hide-details
+                                                          density="compact"></v-checkbox>
+                                                        <v-checkbox v-model="upgrade" :label="$t('adapters.upgrade')" hide-details
+                                                          density="compact"></v-checkbox>
                                                     </div>
                                                     <v-btn block color="success" type="submit" :loading="processing"
                                                         :disabled="!installSpec">
                                                         <v-icon icon="mdi-download" class="mr-2"></v-icon>
-                                                        Install Package
+                                                        {{ $t('adapters.installPackage') }}
                                                     </v-btn>
                                                 </v-form>
                                             </v-window-item>
 
                                             <!-- Upload -->
                                             <v-window-item value="upload">
-                                                <v-file-input v-model="uploadFile" label="Select .whl file"
-                                                    accept=".whl" prepend-icon="" prepend-inner-icon="mdi-file-upload"
-                                                    show-size class="mb-3"></v-file-input>
+                                                <v-file-input v-model="uploadFile" :label="$t('adapters.selectWhlFile')"
+                                                  accept=".whl" prepend-icon="" prepend-inner-icon="mdi-file-upload"
+                                                  show-size class="mb-3"></v-file-input>
                                                 <div class="d-flex ga-4 mb-4">
-                                                    <v-checkbox v-model="force" label="Force" hide-details
-                                                        density="compact"></v-checkbox>
-                                                    <v-checkbox v-model="upgrade" label="Upgrade" hide-details
-                                                        density="compact"></v-checkbox>
+                                                    <v-checkbox v-model="force" :label="$t('adapters.force')" hide-details
+                                                      density="compact"></v-checkbox>
+                                                    <v-checkbox v-model="upgrade" :label="$t('adapters.upgrade')" hide-details
+                                                      density="compact"></v-checkbox>
                                                 </div>
                                                 <v-btn block color="primary" @click="uploadPackage"
                                                     :loading="processing" :disabled="!uploadFile">
                                                     <v-icon icon="mdi-upload" class="mr-2"></v-icon>
-                                                    Upload & Install
+                                                    {{ $t('adapters.uploadAndInstall') }}
                                                 </v-btn>
                                             </v-window-item>
 
                                             <!-- Uninstall -->
                                             <v-window-item value="uninstall">
                                                 <v-form @submit.prevent="uninstallPackage">
-                                                    <v-text-field v-model="uninstallName" label="Package Name"
-                                                        prepend-inner-icon="mdi-package-variant-remove"
-                                                        class="mb-3"></v-text-field>
-                                                    <v-checkbox v-model="removeModules" label="Remove loaded modules"
-                                                        hide-details density="compact" class="mb-4"></v-checkbox>
+                                                    <v-text-field v-model="uninstallName" :label="$t('adapters.packageName')"
+                                                      prepend-inner-icon="mdi-package-variant-remove"
+                                                      class="mb-3"></v-text-field>
+                                                    <v-checkbox v-model="removeModules" :label="$t('adapters.removeLoadedModules')"
+                                                      hide-details density="compact" class="mb-4"></v-checkbox>
                                                     <v-btn block color="error" type="submit" :loading="processing"
                                                         :disabled="!uninstallName">
                                                         <v-icon icon="mdi-delete" class="mr-2"></v-icon>
-                                                        Uninstall Package
+                                                        {{ $t('adapters.uninstallPackage') }}
                                                     </v-btn>
                                                 </v-form>
                                             </v-window-item>
@@ -190,24 +190,24 @@
             <v-card rounded="xl">
                 <v-card-title class="d-flex align-center pa-4">
                     <v-icon icon="mdi-cog" class="mr-2"></v-icon>
-                    Configure {{ currentAdapter?.name }}
+                    {{ $t('adapters.configure') }} {{ currentAdapter?.name }}
                     <v-spacer></v-spacer>
                     <v-btn icon="mdi-close" variant="text" size="small" @click="configDialog = false"></v-btn>
                 </v-card-title>
                 <v-divider></v-divider>
                 <v-card-text style="max-height: 60vh;" class="pa-4">
-                    <LoadingSpinner v-if="loadingConfig" text="Loading configuration..." />
+                    <LoadingSpinner v-if="loadingConfig" :text="$t('system.loadingSystemStatus')" />
                     <v-empty-state v-else-if="!adapterSchema" icon="mdi-file-document-outline"
-                        title="No Schema Available"
-                        text="This adapter does not have a configuration schema."></v-empty-state>
+                        :title="$t('adapters.noSchemaAvailable')"
+                        :text="$t('adapters.noConfigurationSchema')"></v-empty-state>
                     <SchemaForm v-else v-model="adapterConfig" :schema="adapterSchema" :root-schema="adapterSchema" />
                 </v-card-text>
                 <v-divider></v-divider>
                 <v-card-actions class="pa-4">
                     <v-spacer></v-spacer>
-                    <v-btn variant="text" @click="configDialog = false">Cancel</v-btn>
+                    <v-btn variant="text" @click="configDialog = false">{{ $t('common.cancel') }}</v-btn>
                     <v-btn color="primary" @click="saveConfig" :loading="savingConfig" :disabled="!adapterSchema">
-                        Save Configuration
+                        {{ $t('common.save') }}
                     </v-btn>
                 </v-card-actions>
             </v-card>

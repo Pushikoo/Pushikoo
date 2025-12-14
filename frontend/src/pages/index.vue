@@ -5,9 +5,9 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">Dashboard</h1>
+            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('dashboard.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Welcome to Pushikoo Dashboard. Manage your adapters and message flows.
+              {{ $t('dashboard.welcome') }}
             </p>
           </div>
         </div>
@@ -23,12 +23,12 @@
               <v-icon icon="mdi-message-text-outline" size="32"></v-icon>
               <v-chip size="small" color="primary" variant="elevated">Live</v-chip>
             </div>
-            <div class="text-h4 font-weight-bold mb-1">Messages</div>
-            <div class="text-body-2 text-medium-emphasis">View and manage messages</div>
+            <div class="text-h4 font-weight-bold mb-1">{{ $t('nav.messages') }}</div>
+            <div class="text-body-2 text-medium-emphasis">{{ $t('dashboard.messagesProcessed') }}</div>
           </v-card-text>
           <v-card-actions>
             <v-btn variant="text" color="primary" to="/messages" append-icon="mdi-arrow-right">
-              View All
+              {{ $t('common.viewAll') }}
             </v-btn>
           </v-card-actions>
         </v-card>
@@ -41,12 +41,12 @@
               <v-icon icon="mdi-connection" size="32"></v-icon>
               <v-chip size="small" color="secondary" variant="elevated">Active</v-chip>
             </div>
-            <div class="text-h4 font-weight-bold mb-1">Adapters</div>
-            <div class="text-body-2 text-medium-emphasis">Configure adapters & packages</div>
+            <div class="text-h4 font-weight-bold mb-1">{{ $t('nav.adapters') }}</div>
+            <div class="text-body-2 text-medium-emphasis">{{ $t('dashboard.manageAdapters') }}</div>
           </v-card-text>
           <v-card-actions>
             <v-btn variant="text" color="secondary" to="/adapters" append-icon="mdi-arrow-right">
-              Manage
+              {{ $t('common.manage') }}
             </v-btn>
           </v-card-actions>
         </v-card>
@@ -58,12 +58,12 @@
             <div class="d-flex align-center justify-space-between mb-2">
               <v-icon icon="mdi-server-outline" size="32"></v-icon>
             </div>
-            <div class="text-h4 font-weight-bold mb-1">Instances</div>
-            <div class="text-body-2 text-medium-emphasis">Manage adapter instances</div>
+            <div class="text-h4 font-weight-bold mb-1">{{ $t('nav.instances') }}</div>
+            <div class="text-body-2 text-medium-emphasis">{{ $t('dashboard.activeInstances') }}</div>
           </v-card-text>
           <v-card-actions>
             <v-btn variant="text" color="info" to="/instances" append-icon="mdi-arrow-right">
-              Configure
+              {{ $t('common.configure') }}
             </v-btn>
           </v-card-actions>
         </v-card>
@@ -75,12 +75,12 @@
             <div class="d-flex align-center justify-space-between mb-2">
               <v-icon icon="mdi-sitemap-outline" size="32"></v-icon>
             </div>
-            <div class="text-h4 font-weight-bold mb-1">Flows</div>
-            <div class="text-body-2 text-medium-emphasis">Automate data pipelines</div>
+            <div class="text-h4 font-weight-bold mb-1">{{ $t('nav.flows') }}</div>
+            <div class="text-body-2 text-medium-emphasis">{{ $t('dashboard.messageFlows') }}</div>
           </v-card-text>
           <v-card-actions>
             <v-btn variant="text" color="warning" to="/flows" append-icon="mdi-arrow-right">
-              Setup
+              {{ $t('common.setup') }}
             </v-btn>
           </v-card-actions>
         </v-card>
@@ -90,7 +90,7 @@
     <!-- Navigation Cards Grid -->
     <v-row class="mb-6">
       <v-col cols="12">
-        <h2 class="text-h6 font-weight-bold mb-4">Quick Navigation</h2>
+        <h2 class="text-h6 font-weight-bold mb-4">{{ $t('dashboard.quickNavigation') }}</h2>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-for="item in navigationItems" :key="item.title">
         <v-card :to="item.to" hover class="h-100 transition-swing">
@@ -114,11 +114,11 @@
         <v-card>
           <v-card-title class="d-flex align-center">
             <v-icon icon="mdi-server" class="mr-2"></v-icon>
-            System Status
+            {{ $t('dashboard.systemStatus') }}
           </v-card-title>
           <v-divider></v-divider>
           <v-card-text v-if="loading">
-            <LoadingSpinner text="Loading system status..." size="40" />
+            <LoadingSpinner :text="$t('system.loadingSystemStatus')" size="40" />
           </v-card-text>
           <v-card-text v-else-if="error">
             <v-alert type="error" variant="tonal" density="compact">
@@ -134,9 +134,9 @@
                     <v-icon icon="mdi-refresh" size="20"></v-icon>
                   </v-avatar>
                 </template>
-                <v-list-item-title>Refresh on Start</v-list-item-title>
+                <v-list-item-title>{{ $t('dashboard.refreshOnStart') }}</v-list-item-title>
                 <v-list-item-subtitle>
-                  {{ systemConfig.policy?.refresh_when_start ? 'Enabled' : 'Disabled' }}
+                  {{ systemConfig.policy?.refresh_when_start ? $t('common.enabled') : $t('common.disabled') }}
                 </v-list-item-subtitle>
               </v-list-item>
               <v-list-item>
@@ -145,15 +145,16 @@
                     <v-icon icon="mdi-clock-time-four-outline" size="20"></v-icon>
                   </v-avatar>
                 </template>
-                <v-list-item-title>Article Max Age</v-list-item-title>
-                <v-list-item-subtitle>{{ systemConfig.policy?.article_max_ageday }} days</v-list-item-subtitle>
+                <v-list-item-title>{{ $t('dashboard.messageMaxAge') }}</v-list-item-title>
+                <v-list-item-subtitle>{{ systemConfig.policy?.article_max_ageday }} {{ $t('dashboard.days')
+                }}</v-list-item-subtitle>
               </v-list-item>
             </v-list>
           </v-card-text>
           <v-card-actions v-if="systemConfig">
             <v-spacer></v-spacer>
             <v-btn variant="text" color="primary" to="/system" append-icon="mdi-cog">
-              Configure
+              {{ $t('common.configure') }}
             </v-btn>
           </v-card-actions>
         </v-card>
@@ -163,22 +164,22 @@
         <v-card class="h-100">
           <v-card-title class="d-flex align-center">
             <v-icon icon="mdi-lightning-bolt" class="mr-2"></v-icon>
-            Quick Actions
+            {{ $t('dashboard.quickActions') }}
           </v-card-title>
           <v-divider></v-divider>
           <v-card-text>
             <v-list density="compact" class="bg-transparent">
               <v-list-item to="/instances" prepend-icon="mdi-plus-circle-outline">
-                <v-list-item-title>Create New Instance</v-list-item-title>
-                <v-list-item-subtitle>Add a new adapter instance</v-list-item-subtitle>
+                <v-list-item-title>{{ $t('dashboard.createNewInstance') }}</v-list-item-title>
+                <v-list-item-subtitle>{{ $t('dashboard.addNewAdapterInstance') }}</v-list-item-subtitle>
               </v-list-item>
               <v-list-item to="/flows" prepend-icon="mdi-sitemap-outline">
-                <v-list-item-title>Create New Flow</v-list-item-title>
-                <v-list-item-subtitle>Set up a new data pipeline</v-list-item-subtitle>
+                <v-list-item-title>{{ $t('dashboard.createNewFlow') }}</v-list-item-title>
+                <v-list-item-subtitle>{{ $t('dashboard.setupNewDataPipeline') }}</v-list-item-subtitle>
               </v-list-item>
               <v-list-item to="/crons" prepend-icon="mdi-clock-outline">
-                <v-list-item-title>Schedule Task</v-list-item-title>
-                <v-list-item-subtitle>Create a new cron job</v-list-item-subtitle>
+                <v-list-item-title>{{ $t('dashboard.scheduleTask') }}</v-list-item-title>
+                <v-list-item-subtitle>{{ $t('dashboard.createNewCronJob') }}</v-list-item-subtitle>
               </v-list-item>
             </v-list>
           </v-card-text>
@@ -189,24 +190,26 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onActivated } from 'vue'
+import { ref, onMounted, onActivated, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { SystemService, type SystemConfig } from '@/client'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import { useI18n } from 'vue-i18n'
 
 const router = useRouter()
 const auth = useAuthStore()
+const { t } = useI18n()
 
 const loading = ref(false)
 const error = ref<string | null>(null)
 const systemConfig = ref<SystemConfig | null>(null)
 
-const navigationItems = [
-  { title: 'Crons', subtitle: 'Schedule recurring tasks', icon: 'mdi-clock-outline', to: '/crons', color: 'tertiary' },
-  { title: 'Warnings', subtitle: 'Configure alert recipients', icon: 'mdi-alert-outline', to: '/warnings', color: 'error' },
-  { title: 'System', subtitle: 'Global system settings', icon: 'mdi-cog-outline', to: '/system', color: 'primary' },
-]
+const navigationItems = computed(() => [
+  { title: t('nav.crons'), subtitle: t('dashboard.quickNavCronsSubtitle'), icon: 'mdi-clock-outline', to: '/crons', color: 'tertiary' },
+  { title: t('nav.warnings'), subtitle: t('dashboard.quickNavWarningsSubtitle'), icon: 'mdi-alert-outline', to: '/warnings', color: 'error' },
+  { title: t('nav.system'), subtitle: t('dashboard.quickNavSystemSubtitle'), icon: 'mdi-cog-outline', to: ' /system', color: 'primary' },
+])
 
 onMounted(async () => {
   auth.initializeFromStorage()

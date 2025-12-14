@@ -5,14 +5,14 @@
             <v-col cols="12">
                 <div class="d-flex align-center justify-space-between flex-wrap ga-4">
                     <div>
-                        <h1 class="text-h4 font-weight-bold mb-1">System Configuration</h1>
+                        <h1 class="text-h4 font-weight-bold mb-1">{{ $t('system.title') }}</h1>
                         <p class="text-body-2 text-medium-emphasis mb-0">
-                            Configure global system settings and policies
+                            {{ $t('system.description') }}
                         </p>
                     </div>
                     <v-btn color="primary" size="large" prepend-icon="mdi-content-save" :loading="saving"
                         :disabled="!schema" @click="saveConfig">
-                        Save Configuration
+                        {{ $t('system.saveSettings') }}
                     </v-btn>
                 </div>
             </v-col>
@@ -24,7 +24,7 @@
                 <!-- Loading State -->
                 <v-card v-if="loading">
                     <v-card-text>
-                        <LoadingSpinner text="Loading system configuration..." />
+                        <LoadingSpinner :text="$t('system.loadingSystemStatus')" />
                     </v-card-text>
                 </v-card>
 
@@ -32,12 +32,12 @@
                 <v-card v-else-if="!schema">
                     <v-card-text class="text-center py-12">
                         <v-icon icon="mdi-alert-circle-outline" size="64" color="error" class="mb-4"></v-icon>
-                        <div class="text-h6 text-medium-emphasis mb-2">Failed to Load Configuration</div>
+                        <div class="text-h6 text-medium-emphasis mb-2">{{ $t('system.failedToLoadConfiguration') }}</div>
                         <div class="text-body-2 text-medium-emphasis mb-4">
-                            Could not load the configuration schema. Please try again.
+                            {{ $t('system.couldNotLoadSchema') }}
                         </div>
                         <v-btn color="primary" variant="tonal" prepend-icon="mdi-refresh" @click="loadConfig">
-                            Retry
+                            {{ $t('common.retry') }}
                         </v-btn>
                     </v-card-text>
                 </v-card>
@@ -55,7 +55,7 @@
         <v-snackbar v-model="snackbar.show" :color="snackbar.color" location="bottom right" rounded="lg">
             {{ snackbar.text }}
             <template v-slot:actions>
-                <v-btn variant="text" @click="snackbar.show = false">Close</v-btn>
+                <v-btn variant="text" @click="snackbar.show = false">{{ $t('common.close') }}</v-btn>
             </template>
         </v-snackbar>
     </v-container>
@@ -63,6 +63,7 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onActivated } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { SystemService } from '@/client'
 import SchemaForm from '@/components/SchemaForm.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
@@ -78,6 +79,7 @@ const snackbar = ref({
     color: 'success'
 })
 
+const { t } = useI18n()
 const showSnackbar = (text: string, color = 'success') => {
     snackbar.value.text = text
     snackbar.value.color = color
@@ -114,10 +116,10 @@ const saveConfig = async () => {
         await SystemService.setSystemConfigApiV1SystemConfigPut({
             requestBody: config.value
         })
-        showSnackbar('Configuration saved successfully', 'success')
+        showSnackbar(t('system.configurationSavedSuccessfully'), 'success')
     } catch (e) {
         console.error(e)
-        showSnackbar('Failed to save configuration', 'error')
+        showSnackbar(t('system.failedToSaveConfiguration'), 'error')
     } finally {
         saving.value = false
     }

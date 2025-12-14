@@ -5,17 +5,17 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">Flows</h1>
+            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('flows.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Create and manage data processing pipelines
+              {{ $t('flows.description') }}
             </p>
           </div>
           <div class="d-flex ga-2">
             <v-btn color="primary" variant="tonal" prepend-icon="mdi-refresh" @click="refreshData" :loading="loading">
-              Refresh
+              {{ $t('common.refresh') }}
             </v-btn>
             <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
-              Create Flow
+              {{ $t('flows.createFlow') }}
             </v-btn>
           </div>
         </div>
@@ -27,10 +27,10 @@
       <v-col cols="12">
         <v-card>
           <v-card-text v-if="initialLoading" class="pa-0">
-            <LoadingSpinner text="Loading flows..." />
+            <LoadingSpinner :text="$t('flows.loadingFlows')" />
           </v-card-text>
           <v-data-table v-show="!initialLoading" :items="flows" :headers="headers" :loading="loading"
-            class="elevation-0">
+            :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
             <template v-slot:item.id="{ item }">
               <code class="text-caption">{{ item.id }}</code>
             </template>
@@ -45,7 +45,7 @@
                     class="mx-1 text-medium-emphasis"></v-icon>
                 </template>
                 <span v-if="item.nodes.length === 0" class="text-medium-emphasis text-caption">
-                  No nodes
+                  {{ $t('flows.noNodes') }}
                 </span>
               </div>
             </template>
@@ -63,12 +63,12 @@
             <template v-slot:no-data>
               <div class="text-center py-8">
                 <v-icon icon="mdi-sitemap-outline" size="64" color="medium-emphasis" class="mb-4"></v-icon>
-                <div class="text-h6 text-medium-emphasis">No Flows</div>
+                <div class="text-h6 text-medium-emphasis">{{ $t('flows.noFlowsText') }}</div>
                 <div class="text-body-2 text-medium-emphasis mb-4">
-                  Create your first flow to automate data processing
+                  {{ $t('flows.createFirstFlowText') }}
                 </div>
                 <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
-                  Create Flow
+                  {{ $t('flows.createFlow') }}
                 </v-btn>
               </div>
             </template>
@@ -82,7 +82,7 @@
       <v-card rounded="xl">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon :icon="isEditing ? 'mdi-pencil' : 'mdi-plus-circle'" class="mr-2"></v-icon>
-          {{ isEditing ? 'Edit Flow' : 'Create Flow' }}
+          {{ isEditing ? $t('flows.editFlow') : $t('flows.createFlow') }}
           <v-spacer></v-spacer>
           <v-btn icon="mdi-close" variant="text" size="small" @click="closeDialog"></v-btn>
         </v-card-title>
@@ -90,10 +90,10 @@
         <v-card-text class="pa-4">
           <div class="d-flex align-center mb-4">
             <v-icon icon="mdi-sitemap" class="mr-2"></v-icon>
-            <span class="text-subtitle-1 font-weight-bold">Pipeline Nodes</span>
+            <span class="text-subtitle-1 font-weight-bold">{{ $t('flows.pipelineNodes') }}</span>
             <v-spacer></v-spacer>
             <v-chip size="small" color="info" variant="tonal">
-              {{ editedItem.nodes?.length || 0 }} nodes
+              {{ $t('flows.nodesCount', { count: editedItem.nodes?.length || 0 }) }}
             </v-chip>
           </div>
 
@@ -120,17 +120,17 @@
             </v-list>
             <div v-else class="text-center text-medium-emphasis py-6">
               <v-icon icon="mdi-package-variant" size="32" class="mb-2"></v-icon>
-              <div>No nodes added yet</div>
-              <div class="text-caption">Add adapter instances to build your pipeline</div>
+              <div>{{ $t('flows.noNodesAddedYet') }}</div>
+              <div class="text-caption">{{ $t('flows.addAdapterInstancesToBuildPipeline') }}</div>
             </div>
           </v-card>
 
           <v-autocomplete v-model="nodeToAdd" :items="availableInstances" item-title="displayName" item-value="id"
-            label="Add Node" prepend-inner-icon="mdi-plus" return-object placeholder="Select an adapter instance"
+            :label="$t('flows.addNodeLabel')" prepend-inner-icon="mdi-plus" return-object :placeholder="$t('flows.selectAdapterInstancePlaceholder')"
             hide-details clearable>
             <template v-slot:append>
               <v-btn color="primary" variant="tonal" @click="addNode" :disabled="!nodeToAdd">
-                Add
+                {{ $t('common.add') }}
               </v-btn>
             </template>
           </v-autocomplete>
@@ -138,9 +138,9 @@
         <v-divider></v-divider>
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
-          <v-btn variant="text" @click="closeDialog">Cancel</v-btn>
+          <v-btn variant="text" @click="closeDialog">{{ $t('common.cancel') }}</v-btn>
           <v-btn color="primary" @click="saveFlow" :loading="saving">
-            {{ isEditing ? 'Save Changes' : 'Create Flow' }}
+            {{ isEditing ? $t('common.save') : $t('flows.createFlow') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -151,7 +151,7 @@
       <v-card rounded="xl">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-history" class="mr-2"></v-icon>
-          Execution History
+          {{ $t('flows.executionHistory') }}
           <v-spacer></v-spacer>
           <v-btn icon="mdi-refresh" variant="text" size="small" @click="loadFlowInstances" :loading="loadingHistory"
             class="mr-1"></v-btn>
@@ -161,7 +161,7 @@
         <v-card-text class="pa-4">
           <!-- Status Filter -->
           <v-chip-group v-model="statusFilter" selected-class="text-primary" class="mb-4">
-            <v-chip value="" variant="tonal" size="small" filter>All</v-chip>
+            <v-chip value="" variant="tonal" size="small" filter>{{ $t('flows.filterAll') }}</v-chip>
             <v-chip v-for="status in allStatuses" :key="status" :value="status" :color="statusColors[status]"
               variant="tonal" size="small" filter>
               {{ status }}
@@ -171,7 +171,7 @@
           <!-- Instances List -->
           <div v-if="loadingHistory" class="text-center py-6">
             <v-progress-circular indeterminate color="primary" size="32"></v-progress-circular>
-            <div class="text-body-2 text-medium-emphasis mt-2">Loading history...</div>
+            <div class="text-body-2 text-medium-emphasis mt-2">{{ $t('flows.loadingHistory') }}</div>
           </div>
 
           <v-list v-else-if="flowInstances.length > 0" density="compact" class="bg-transparent">
@@ -195,7 +195,7 @@
 
           <div v-else class="text-center py-6">
             <v-icon icon="mdi-history" size="48" color="medium-emphasis" class="mb-2"></v-icon>
-            <div class="text-body-2 text-medium-emphasis">No execution records</div>
+            <div class="text-body-2 text-medium-emphasis">{{ $t('flows.noExecutionRecords') }}</div>
           </div>
         </v-card-text>
       </v-card>
@@ -206,21 +206,21 @@
       <v-card rounded="xl">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-alert-circle" color="error" class="mr-2"></v-icon>
-          Delete Flow
+          {{ $t('flows.deleteFlow') }}
         </v-card-title>
         <v-card-text>
-          Are you sure you want to delete this flow? This action cannot be undone.
+          {{ $t('flows.confirmDeleteMessage') }}
           <v-alert type="info" variant="tonal" density="compact" class="mt-3">
             <div class="text-caption">
-              Any scheduled tasks (crons) associated with this flow will also be deleted.
+              {{ $t('flows.associatedCronsWillBeDeleted') }}
             </div>
           </v-alert>
         </v-card-text>
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
-          <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+          <v-btn variant="text" @click="deleteDialog = false">{{ $t('common.cancel') }}</v-btn>
           <v-btn color="error" variant="tonal" @click="deleteFlow" :loading="deleting">
-            Delete
+            {{ $t('common.delete') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -229,12 +229,14 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onActivated, inject, watch } from 'vue'
+import { ref, onMounted, onActivated, inject, watch, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { FlowsService, AdaptersService, type Flow, type FlowInstance, type FlowInstanceStatus } from '@/client'
 import draggable from 'vuedraggable'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+const { t } = useI18n()
 
 const flows = ref<Flow[]>([])
 const loading = ref(false)
@@ -276,11 +278,11 @@ const statusIcons: Record<FlowInstanceStatus, string> = {
   cancelled: 'mdi-cancel'
 }
 
-const headers = [
-  { title: 'ID', key: 'id', width: '250px' },
-  { title: 'Pipeline', key: 'nodes' },
-  { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false, width: '150px' },
-]
+const headers = computed(() => [
+  { title: t('flows.tableHeaderId'), key: 'id', width: '250px' },
+  { title: t('flows.tableHeaderPipeline'), key: 'nodes' },
+  { title: t('common.actions'), key: 'actions', align: 'end' as const, sortable: false, width: '150px' },
+])
 
 onMounted(async () => {
   await Promise.all([loadMetadata(), loadFlows()])

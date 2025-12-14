@@ -15,7 +15,7 @@
         <div v-for="item in navItems" :key="item.to" class="nav-item"
           :class="{ 'nav-item--active': route.path === item.to }" @click="router.push(item.to)">
           <v-icon :icon="item.icon" size="20"></v-icon>
-          <span class="nav-item-text">{{ item.title }}</span>
+          <span class="nav-item-text">{{ $t(`nav.${item.key}`) }}</span>
         </div>
       </div>
 
@@ -23,16 +23,33 @@
       <template v-slot:append>
         <v-divider></v-divider>
         <div class="pa-2">
+          <!-- Language Switcher -->
+          <v-menu>
+            <template v-slot:activator="{ props }">
+              <div class="nav-item" v-bind="props">
+                <v-icon icon="mdi-translate" size="20"></v-icon>
+                <span class="nav-item-text">{{ $t('language.title') }}</span>
+                <v-chip size="x-small" color="secondary" variant="tonal" class="ml-auto">
+                  {{ currentLocaleName }}
+                </v-chip>
+              </div>
+            </template>
+            <v-list density="compact">
+              <v-list-item v-for="loc in locales" :key="loc.code" @click="changeLocale(loc.code)">
+                <v-list-item-title>{{ loc.name }}</v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-menu>
           <div class="nav-item" @click="toggleTheme">
             <v-icon icon="mdi-theme-light-dark" size="20"></v-icon>
-            <span class="nav-item-text">Theme</span>
+            <span class="nav-item-text">{{ $t('nav.theme') }}</span>
             <v-chip size="x-small" :color="isDark ? 'warning' : 'info'" variant="tonal" class="ml-auto">
-              {{ isDark ? 'Dark' : 'Light' }}
+              {{ isDark ? $t('nav.dark') : $t('nav.light') }}
             </v-chip>
           </div>
           <div class="nav-item nav-item--danger" @click="handleLogout">
             <v-icon icon="mdi-logout" size="20"></v-icon>
-            <span class="nav-item-text">Logout</span>
+            <span class="nav-item-text">{{ $t('nav.logout') }}</span>
           </div>
         </div>
       </template>
@@ -49,8 +66,6 @@
       </v-app-bar-title>
 
       <v-spacer></v-spacer>
-
-      <v-btn icon="mdi-bell-outline" variant="text" class="mr-2"></v-btn>
     </v-app-bar>
 
     <!-- Main Content with scroll -->
@@ -70,7 +85,7 @@
       {{ snackbar.text }}
       <template v-slot:actions>
         <v-btn variant="text" @click="snackbar.show = false">
-          Close
+          {{ $t('common.close') }}
         </v-btn>
       </template>
     </v-snackbar>
@@ -82,7 +97,9 @@ import { ref, computed, provide } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { useAuthStore } from '@/stores/auth'
+import { useI18n } from 'vue-i18n'
 
+const { t, locale } = useI18n()
 const drawer = ref(true)
 const router = useRouter()
 const route = useRoute()
@@ -91,21 +108,37 @@ const theme = useTheme()
 
 // Navigation items
 const navItems = [
-  { title: 'Dashboard', icon: 'mdi-view-dashboard-outline', to: '/' },
-  { title: 'Messages', icon: 'mdi-message-text-outline', to: '/messages' },
-  { title: 'Adapters', icon: 'mdi-connection', to: '/adapters' },
-  { title: 'Instances', icon: 'mdi-server-outline', to: '/instances' },
-  { title: 'Flows', icon: 'mdi-sitemap-outline', to: '/flows' },
-  { title: 'Crons', icon: 'mdi-clock-outline', to: '/crons' },
-  { title: 'Warnings', icon: 'mdi-alert-outline', to: '/warnings' },
-  { title: 'System', icon: 'mdi-cog-outline', to: '/system' },
+  { key: 'dashboard', icon: 'mdi-view-dashboard-outline', to: '/' },
+  { key: 'messages', icon: 'mdi-message-text-outline', to: '/messages' },
+  { key: 'adapters', icon: 'mdi-connection', to: '/adapters' },
+  { key: 'instances', icon: 'mdi-server-outline', to: '/instances' },
+  { key: 'flows', icon: 'mdi-sitemap-outline', to: '/flows' },
+  { key: 'crons', icon: 'mdi-clock-outline', to: '/crons' },
+  { key: 'warnings', icon: 'mdi-alert-outline', to: '/warnings' },
+  { key: 'system', icon: 'mdi-cog-outline', to: '/system' },
 ]
+
+// Locales
+const locales = [
+  { code: 'en', name: 'English' },
+  { code: 'zh', name: '中文' },
+  { code: 'ja', name: '日本語' },
+]
+
+const currentLocaleName = computed(() => {
+  return locales.find(l => l.code === locale.value)?.name || 'English'
+})
+
+const changeLocale = (code: string) => {
+  locale.value = code
+  localStorage.setItem('locale', code)
+}
 
 // Current page title
 const currentPageTitle = computed(() => {
   const path = route.path
   const item = navItems.find(n => n.to === path)
-  return item?.title || 'Pushikoo'
+  return item ? t(`nav.${item.key}`) : 'Pushikoo'
 })
 
 // Theme

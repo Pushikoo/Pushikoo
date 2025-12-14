@@ -5,13 +5,13 @@
             <v-col cols="12">
                 <div class="d-flex align-center justify-space-between flex-wrap ga-4">
                     <div>
-                        <h1 class="text-h4 font-weight-bold mb-1">Warning Recipients</h1>
+                        <h1 class="text-h4 font-weight-bold mb-1">{{ $t('warnings.title') }}</h1>
                         <p class="text-body-2 text-medium-emphasis mb-0">
-                            Configure which adapter instances receive warning notifications
+                            {{ $t('warnings.description') }}
                         </p>
                     </div>
                     <v-btn color="primary" prepend-icon="mdi-plus" @click="openAddDialog">
-                        Add Recipient
+                        {{ $t('warnings.addRecipient') }}
                     </v-btn>
                 </div>
             </v-col>
@@ -22,7 +22,7 @@
             <v-col cols="12">
                 <v-card>
                     <v-card-text v-if="loadingRecipients">
-                        <LoadingSpinner text="Loading recipients..." />
+                        <LoadingSpinner :text="$t('warnings.loadingRecipients')" />
                     </v-card-text>
 
                     <v-list v-else-if="recipients.length > 0" lines="two" class="bg-transparent">
@@ -49,12 +49,12 @@
 
                     <div v-else class="text-center py-12">
                         <v-icon icon="mdi-bell-off-outline" size="64" color="medium-emphasis" class="mb-4"></v-icon>
-                        <div class="text-h6 text-medium-emphasis">No Recipients Configured</div>
+                        <div class="text-h6 text-medium-emphasis">{{ $t('warnings.noRecipientsConfigured') }}</div>
                         <div class="text-body-2 text-medium-emphasis mb-4">
-                            Add adapter instances to receive warning notifications
+                          {{ $t('warnings.addAdapterInstancesToReceiveWarningNotifications') }}
                         </div>
                         <v-btn color="primary" prepend-icon="mdi-plus" @click="openAddDialog">
-                            Add Recipient
+                            {{ $t('warnings.addRecipient') }}
                         </v-btn>
                     </div>
                 </v-card>
@@ -66,16 +66,16 @@
             <v-card rounded="xl">
                 <v-card-title class="d-flex align-center pa-4">
                     <v-icon icon="mdi-bell-plus" class="mr-2"></v-icon>
-                    Add Recipient
+                    {{ $t('warnings.addRecipient') }}
                     <v-spacer></v-spacer>
                     <v-btn icon="mdi-close" variant="text" size="small" @click="dialog = false"></v-btn>
                 </v-card-title>
                 <v-divider></v-divider>
                 <v-card-text class="pa-4">
                     <v-select v-model="selectedInstanceId" :items="availableInstances" item-title="identifier"
-                        item-value="id" label="Select Adapter Instance" prepend-inner-icon="mdi-server"
+                        item-value="id" :label="$t('warnings.selectAdapterInstance')" prepend-inner-icon="mdi-server"
                         :loading="loadingInstances"
-                        :hint="availableInstances.length > 0 ? `${availableInstances.length} instances available` : 'No instances available'"
+                        :hint="availableInstances.length > 0 ? $t('warnings.instancesAvailable', { count: availableInstances.length }) : $t('warnings.noInstancesAvailable')"
                         persistent-hint>
                         <template v-slot:item="{ props, item }">
                             <v-list-item v-bind="props">
@@ -98,15 +98,15 @@
 
                     <v-alert v-if="availableInstances.length === 0 && !loadingInstances" type="info" variant="tonal"
                         density="compact" class="mt-4">
-                        All instances are already configured as recipients, or no instances exist.
+                        {{ $t('warnings.allInstancesAlreadyConfiguredOrNotExist') }}
                     </v-alert>
                 </v-card-text>
                 <v-divider></v-divider>
                 <v-card-actions class="pa-4">
                     <v-spacer></v-spacer>
-                    <v-btn variant="text" @click="dialog = false">Cancel</v-btn>
+                    <v-btn variant="text" @click="dialog = false">{{ $t('common.cancel') }}</v-btn>
                     <v-btn color="primary" @click="addRecipient" :disabled="!selectedInstanceId" :loading="adding">
-                        Add
+                        {{ $t('common.add') }}
                     </v-btn>
                 </v-card-actions>
             </v-card>
@@ -117,17 +117,16 @@
             <v-card rounded="xl">
                 <v-card-title class="d-flex align-center pa-4">
                     <v-icon icon="mdi-alert-circle" color="error" class="mr-2"></v-icon>
-                    Remove Recipient
+                    {{ $t('warnings.removeRecipient') }}
                 </v-card-title>
                 <v-card-text>
-                    Are you sure you want to remove <strong>{{ recipientToRemove?.identifier }}</strong> from warning
-                    recipients?
+                    {{ $t('warnings.confirmRemoveMessage', { identifier: recipientToRemove?.identifier }) }}
                 </v-card-text>
                 <v-card-actions class="pa-4">
                     <v-spacer></v-spacer>
-                    <v-btn variant="text" @click="removeDialog = false">Cancel</v-btn>
+                    <v-btn variant="text" @click="removeDialog = false">{{ $t('common.cancel') }}</v-btn>
                     <v-btn color="error" variant="tonal" @click="removeRecipient" :loading="removing">
-                        Remove
+                        {{ $t('common.remove') }}
                     </v-btn>
                 </v-card-actions>
             </v-card>

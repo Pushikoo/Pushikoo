@@ -10,15 +10,15 @@ meta:
         <!-- Header -->
         <div class="text-center mb-6">
           <v-icon icon="mdi-account-circle" size="64" class="mb-1 icon-light-blue" />
-          <h1 class="text-h5 font-weight-medium">Continue to Pushikoo</h1>
+          <h1 class="text-h5 font-weight-medium">{{ $t('login.title') }}</h1>
           <p class="text-body-2 text-medium-emphasis mt-1"></p>
         </div>
 
         <!-- Form -->
         <v-form @submit.prevent="handleSubmit">
-          <v-text-field v-model="token" label="Access Token" variant="outlined" :type="showToken ? 'text' : 'password'"
-            :append-inner-icon="showToken ? 'mdi-eye-off' : 'mdi-eye'" @click:append-inner="showToken = !showToken"
-            autocomplete="off" hide-details="auto" class="mb-4" />
+          <v-text-field v-model="token" :label="$t('login.accessToken')" variant="outlined"
+            :type="showToken ? 'text' : 'password'" :append-inner-icon="showToken ? 'mdi-eye-off' : 'mdi-eye'"
+            @click:append-inner="showToken = !showToken" autocomplete="off" hide-details="auto" class="mb-4" />
 
           <v-alert v-if="errorMessage" type="error" variant="tonal" density="compact" closable class="mb-4"
             @click:close="errorMessage = null">
@@ -27,19 +27,19 @@ meta:
 
           <v-btn block color="primary" size="large" type="submit" :loading="loading" :disabled="!token" class="mb-4">
             <v-icon icon="mdi-key" class="mr-2" />
-            SIGN IN WITH TOKEN
+            {{ $t('login.signInToken') }}
           </v-btn>
 
 
           <div class="d-flex align-center my-4">
             <v-spacer />
-            <span class="text-caption text-medium-emphasis mx-4">or</span>
+            <span class="text-caption text-medium-emphasis mx-4">{{ $t('login.or') }}</span>
             <v-spacer />
           </div>
 
           <v-btn block variant="tonal" size="large" @click="handleSsoLogin">
             <v-icon icon="mdi-shield-account" class="mr-2" />
-            SIGN IN WITH SSO
+            {{ $t('login.signInSso') }}
           </v-btn>
         </v-form>
       </v-card>
@@ -49,7 +49,9 @@ meta:
 
 <script lang="ts" setup>
 import { useAuthStore } from '@/stores/auth'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
@@ -84,7 +86,7 @@ const handleTokenLogin = async (rawToken?: string) => {
     await router.replace('/')
   } catch (err) {
     auth.logout()
-    errorMessage.value = 'Invalid token. Please try again.'
+    errorMessage.value = t('login.invalidToken')
   } finally {
     loading.value = false
   }

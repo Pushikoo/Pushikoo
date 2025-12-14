@@ -5,13 +5,13 @@
       <v-col cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap ga-4">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-1">Messages</h1>
+            <h1 class="text-h4 font-weight-bold mb-1">{{ $t('messages.title') }}</h1>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Browse and manage messages from your sources
+              {{ $t('messages.description') }}
             </p>
           </div>
           <v-btn color="primary" prepend-icon="mdi-refresh" @click="refreshData" :loading="loading">
-            Refresh
+            {{ $t('common.refresh') }}
           </v-btn>
         </div>
       </v-col>
@@ -24,16 +24,16 @@
           <v-card-text>
             <v-row align="center">
               <v-col cols="12" md="5">
-                <v-text-field v-model="search" prepend-inner-icon="mdi-magnify" label="Search by Identifier"
+                <v-text-field v-model="search" prepend-inner-icon="mdi-magnify" :label="$t('messages.searchByIdentifier')"
                   hide-details clearable @click:clear="refreshData" />
               </v-col>
               <v-col cols="12" md="5">
-                <v-text-field v-model="getterFilter" prepend-inner-icon="mdi-filter-variant" label="Filter by Getter"
+                <v-text-field v-model="getterFilter" prepend-inner-icon="mdi-filter-variant" :label="$t('messages.filterByGetter')"
                   hide-details clearable />
               </v-col>
               <v-col cols="12" md="2">
                 <v-btn block color="primary" variant="tonal" @click="refreshData">
-                  Apply
+                  {{ $t('common.apply') }}
                 </v-btn>
               </v-col>
             </v-row>
@@ -47,11 +47,11 @@
       <v-col cols="12">
         <v-card>
           <v-card-text v-if="initialLoading" class="pa-0">
-            <LoadingSpinner text="Loading messages..." />
+            <LoadingSpinner :text="$t('messages.loadingMessages')" />
           </v-card-text>
           <v-data-table-server v-show="!initialLoading" v-model:items-per-page="itemsPerPage" :headers="headers"
             :items="items" :items-length="totalItems" :loading="loading" :search="search" @update:options="loadItems"
-            class="elevation-0">
+            :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
             <template v-slot:item.ts="{ item }">
               <div class="d-flex align-center">
                 <v-icon icon="mdi-clock-outline" size="small" class="mr-2 text-medium-emphasis"></v-icon>
@@ -79,8 +79,8 @@
             <template v-slot:no-data>
               <div class="text-center py-8">
                 <v-icon icon="mdi-message-text-outline" size="64" color="medium-emphasis" class="mb-4"></v-icon>
-                <div class="text-h6 text-medium-emphasis">No messages found</div>
-                <div class="text-body-2 text-medium-emphasis">Try adjusting your filters</div>
+                <div class="text-h6 text-medium-emphasis">{{ $t('messages.noMessagesFound') }}</div>
+                <div class="text-body-2 text-medium-emphasis">{{ $t('messages.tryAdjustingFilters') }}</div>
               </div>
             </template>
           </v-data-table-server>
@@ -93,7 +93,7 @@
       <v-card rounded="xl">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-message-text" class="mr-2"></v-icon>
-          Message Details
+          {{ $t('messages.messageDetails') }}
           <v-spacer></v-spacer>
           <v-btn icon="mdi-close" variant="text" size="small" @click="close"></v-btn>
         </v-card-title>
@@ -101,26 +101,26 @@
         <v-card-text v-if="editedItem" class="pa-4">
           <v-row>
             <v-col cols="12" md="6">
-              <div class="text-caption text-medium-emphasis mb-1">ID</div>
+              <div class="text-caption text-medium-emphasis mb-1">{{ $t('messages.messageId') }}</div>
               <div class="text-body-1 font-weight-medium">{{ editedItem.id }}</div>
             </v-col>
             <v-col cols="12" md="6">
-              <div class="text-caption text-medium-emphasis mb-1">Getter</div>
+              <div class="text-caption text-medium-emphasis mb-1">{{ $t('messages.source') }}</div>
               <v-chip size="small" color="secondary" variant="tonal" label>
                 {{ editedItem.getter_name }}
               </v-chip>
             </v-col>
             <v-col cols="12" md="6">
-              <div class="text-caption text-medium-emphasis mb-1">Identifier</div>
+              <div class="text-caption text-medium-emphasis mb-1">{{ $t('instances.identifier') }}</div>
               <div class="text-body-1">{{ editedItem.message_identifier }}</div>
             </v-col>
             <v-col cols="12" md="6">
-              <div class="text-caption text-medium-emphasis mb-1">Time</div>
+              <div class="text-caption text-medium-emphasis mb-1">{{ $t('messages.timestamp') }}</div>
               <div class="text-body-1">{{ formatDate(editedItem.ts) }}</div>
             </v-col>
           </v-row>
           <v-divider class="my-4"></v-divider>
-          <div class="text-subtitle-2 font-weight-bold mb-2">Content</div>
+          <div class="text-subtitle-2 font-weight-bold mb-2">{{ $t('messages.content') }}</div>
           <v-sheet color="surface-light" rounded="lg" class="pa-4 overflow-auto" style="max-height: 400px;">
             <pre class="text-body-2" style="white-space: pre-wrap; word-break: break-word;">{{
               JSON.stringify(editedItem.content, null, 2) }}</pre>
@@ -129,7 +129,7 @@
         <v-divider></v-divider>
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
-          <v-btn variant="tonal" @click="close">Close</v-btn>
+          <v-btn variant="tonal" @click="close">{{ $t('common.close') }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -139,16 +139,16 @@
       <v-card rounded="xl">
         <v-card-title class="d-flex align-center pa-4">
           <v-icon icon="mdi-alert-circle" color="error" class="mr-2"></v-icon>
-          Confirm Delete
+          {{ $t('messages.confirmDeleteTitle') }}
         </v-card-title>
         <v-card-text>
-          Are you sure you want to delete this message? This action cannot be undone.
+          {{ $t('messages.confirmDelete') }}
         </v-card-text>
         <v-card-actions class="pa-4">
           <v-spacer></v-spacer>
-          <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+          <v-btn variant="text" @click="deleteDialog = false">{{ $t('common.cancel') }}</v-btn>
           <v-btn color="error" variant="tonal" @click="confirmDelete" :loading="deleting">
-            Delete
+            {{ $t('common.delete') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -157,19 +157,21 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onActivated, inject } from 'vue'
+import { ref, onActivated, inject, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { MessagesService, type Message } from '@/client'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
+const { t } = useI18n()
 
-const headers = [
-  { title: 'Date', key: 'ts', width: '180px' },
-  { title: 'Getter', key: 'getter_name', width: '150px' },
-  { title: 'Identifier', key: 'message_identifier', width: '200px' },
-  { title: 'Content', key: 'content', sortable: false },
-  { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const, width: '120px' },
-]
+const headers = computed(() => [
+  { title: t('messages.tableHeaderDate'), key: 'ts', width: '180px' },
+  { title: t('messages.tableHeaderGetter'), key: 'getter_name', width: '150px' },
+  { title: t('messages.tableHeaderIdentifier'), key: 'message_identifier', width: '200px' },
+  { title: t('messages.tableHeaderContent'), key: 'content', sortable: false },
+  { title: t('messages.tableHeaderActions'), key: 'actions', sortable: false, align: 'end' as const, width: '120px' },
+])
 
 const items = ref<Message[]>([])
 const loading = ref(false)
