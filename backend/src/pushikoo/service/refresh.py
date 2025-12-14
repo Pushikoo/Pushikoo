@@ -30,7 +30,7 @@ from pushikoo.model.flow import (
     FlowInstance as FlowInstanceModel,
 )
 from pushikoo.model.message import MessageCreate, MessageListFilter
-from pushikoo.model.pagination import Page
+from pushikoo.model.pagination import Page, apply_page_limit
 from pushikoo.service.adapter import AdapterInstanceService
 from pushikoo.service.config import ConfigService
 from pushikoo.service.message import MessageService
@@ -120,7 +120,7 @@ class FlowService:
                 if filter and filter.offset is not None:
                     q = q.offset(filter.offset)
                 if filter and filter.limit is not None:
-                    q = q.limit(filter.limit)
+                    q = q.limit(apply_page_limit(filter.limit))
                 rows = session.exec(q).all()
 
             items = [FlowService._to_model(session, f) for f in rows]
@@ -285,7 +285,7 @@ class FlowInstanceService:
                 if filter.offset is not None:
                     q = q.offset(filter.offset)
                 if filter.limit is not None:
-                    q = q.limit(filter.limit)
+                    q = q.limit(apply_page_limit(filter.limit))
             q = q.order_by(FlowInstanceDB.id)
             rows = session.exec(q).all()
             items = [FlowInstanceService._to_model(row) for row in rows]
@@ -764,7 +764,7 @@ class CronService:
             if filter and filter.offset is not None:
                 q = q.offset(filter.offset)
             if filter and filter.limit is not None:
-                q = q.limit(filter.limit)
+                q = q.limit(apply_page_limit(filter.limit))
             rows = session.exec(q).all()
             items: list[Cron] = []
             for c in rows:

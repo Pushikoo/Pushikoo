@@ -32,7 +32,7 @@
                     </v-card-text>
                     <v-data-table v-show="!initialLoading" :items="instances" :headers="instanceHeaders"
                         :loading="loadingInstances" :items-per-page-text="$t('common.itemsPerPage')"
-                        class="elevation-0">
+                        :items-per-page-options="[10, 25, 50, 100]" class="elevation-0">
                         <template v-slot:item.adapter_name="{ item }">
                             <v-chip :color="getAdapterTypeColor(getAdapterType(item.adapter_name))" variant="tonal"
                                 size="small" label>

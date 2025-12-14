@@ -14,7 +14,7 @@ from pushikoo.model.message import (
     MessageOrder,
     MessageUpdate,
 )
-from pushikoo.model.pagination import Page
+from pushikoo.model.pagination import Page, apply_page_limit
 
 
 class MessageService:
@@ -81,7 +81,7 @@ class MessageService:
                 if filter.offset is not None:
                     q = q.offset(filter.offset)
                 if filter.limit is not None:
-                    q = q.limit(filter.limit)
+                    q = q.limit(apply_page_limit(filter.limit))
 
             rows = session.exec(q).all()
             items = [

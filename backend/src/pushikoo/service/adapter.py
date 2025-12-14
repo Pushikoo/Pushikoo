@@ -32,7 +32,7 @@ from pushikoo.model.config import SystemConfig
 from pushikoo.service.config import ConfigService
 from pushikoo.util.setting import DATA_DIR
 from sqlmodel import func
-from pushikoo.model.pagination import Page
+from pushikoo.model.pagination import Page, apply_page_limit
 
 ADAPTER_ENTRY_GROUP = "pushikoo.adapter"
 
@@ -223,7 +223,7 @@ class AdapterInstanceService:
             if filter and filter.offset is not None:
                 q = q.offset(filter.offset)
             if filter and filter.limit is not None:
-                q = q.limit(filter.limit)
+                q = q.limit(apply_page_limit(filter.limit))
             rows = session.exec(q).all()
             items = [
                 AdapterInstance(

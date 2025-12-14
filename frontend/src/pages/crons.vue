@@ -30,7 +30,8 @@
             <LoadingSpinner :text="$t('crons.loadingCrons')" />
           </v-card-text>
           <v-data-table v-show="!initialLoading" :items="crons" :headers="headers" :loading="loading"
-            :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
+            :items-per-page-text="$t('common.itemsPerPage')" :items-per-page-options="[10, 25, 50, 100]"
+            class="elevation-0">
             <template v-slot:item.flow_id="{ item }">
               <div class="d-flex align-center">
                 <v-avatar color="primary" variant="tonal" size="32" class="mr-3">

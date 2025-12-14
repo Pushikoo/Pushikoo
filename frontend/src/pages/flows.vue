@@ -30,7 +30,8 @@
             <LoadingSpinner :text="$t('flows.loadingFlows')" />
           </v-card-text>
           <v-data-table v-show="!initialLoading" :items="flows" :headers="headers" :loading="loading"
-            :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
+            :items-per-page-text="$t('common.itemsPerPage')" :items-per-page-options="[10, 25, 50, 100]"
+            class="elevation-0">
             <template v-slot:item.id="{ item }">
               <code class="text-caption">{{ item.id }}</code>
             </template>

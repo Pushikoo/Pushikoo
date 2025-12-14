@@ -8,7 +8,7 @@ from pushikoo.db import AdapterInstance as AdapterInstanceDB
 from pushikoo.db import WarningRecipient as WarningRecipientDB
 from pushikoo.db import get_session
 from pushikoo.model.adapter import AdapterInstance
-from pushikoo.model.pagination import Page
+from pushikoo.model.pagination import Page, apply_page_limit
 from pushikoo.service.adapter import AdapterInstanceService
 
 
@@ -97,7 +97,7 @@ class WarningService:
             if offset is not None:
                 q = q.offset(offset)
             if limit is not None:
-                q = q.limit(limit)
+                q = q.limit(apply_page_limit(limit))
             recipients = session.exec(q).all()
             items = [
                 AdapterInstance(

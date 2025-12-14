@@ -51,7 +51,8 @@
           </v-card-text>
           <v-data-table-server v-show="!initialLoading" v-model:items-per-page="itemsPerPage" :headers="headers"
             :items="items" :items-length="totalItems" :loading="loading" :search="search" @update:options="loadItems"
-            :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
+            :items-per-page-text="$t('common.itemsPerPage')" :items-per-page-options="[10, 25, 50, 100]"
+            class="elevation-0">
             <template v-slot:item.ts="{ item }">
               <div class="d-flex align-center">
                 <v-icon icon="mdi-clock-outline" size="small" class="mr-2 text-medium-emphasis"></v-icon>
@@ -215,11 +216,32 @@ const loadItems = async ({ page, itemsPerPage, sortBy }: any) => {
   loading.value = true
   try {
     const offset = (page - 1) * itemsPerPage
+
+    // Map Vuetify sortBy to backend order parameter
+    let order = 'ts_desc'  // Default order (lowercase!)
+    if (sortBy && sortBy.length > 0) {
+      const sort = sortBy[0]
+      const key = sort.key
+      const direction = sort.order === 'asc' ? 'asc' : 'desc'
+
+      // Map column keys to backend order values (lowercase with underscores)
+      const orderMap: Record<string, string> = {
+        'ts': `ts_${direction}`,
+        'message_identifier': `identifier_${direction}`,
+        'getter_name': `getter_name_${direction}`
+      }
+
+      if (orderMap[key]) {
+        order = orderMap[key]
+      }
+    }
+
     const response = await MessagesService.listMessagesApiV1MessagesGet({
       limit: itemsPerPage,
       offset: offset,
       getterName: getterFilter.value || undefined,
-      messageIdentifier: search.value || undefined
+      messageIdentifier: search.value || undefined,
+      order: order as any
     } as any)
 
     // Response is now a Page object with items and total
