@@ -21,7 +21,9 @@ import "unfonts.css";
 
 const app = createApp(App);
 
-OpenAPI.BASE = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:11589";
+OpenAPI.BASE = import.meta.env.DEV
+  ? "http://127.0.0.1:11589"
+  : window.location.origin;
 
 registerPlugins(app);
 
