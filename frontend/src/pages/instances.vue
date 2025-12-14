@@ -26,12 +26,13 @@
         <!-- Instances Table -->
         <v-row>
             <v-col cols="12">
-                <v-card>
+                <v-card class="card-outlined">
                     <v-card-text v-if="initialLoading" class="pa-0">
                         <LoadingSpinner :text="$t('messages.loadingMessages')" />
                     </v-card-text>
                     <v-data-table v-show="!initialLoading" :items="instances" :headers="instanceHeaders"
-                        :loading="loadingInstances" :items-per-page-text="$t('common.itemsPerPage')" class="elevation-0">
+                        :loading="loadingInstances" :items-per-page-text="$t('common.itemsPerPage')"
+                        class="elevation-0">
                         <template v-slot:item.adapter_name="{ item }">
                             <v-chip :color="getAdapterTypeColor(getAdapterType(item.adapter_name))" variant="tonal"
                                 size="small" label>
@@ -122,8 +123,8 @@
                             <v-col cols="12" md="6">
                                 <v-text-field v-model="editedItem.identifier" :label="$t('instances.instanceName')"
                                     prepend-inner-icon="mdi-identifier" :rules="[v => !!v || $t('crons.required')]"
-                                    :readonly="isEditing" :disabled="isEditing"
-                                    :hint="$t('instances.instanceName')" persistent-hint></v-text-field>
+                                    :readonly="isEditing" :disabled="isEditing" :hint="$t('instances.instanceName')"
+                                    persistent-hint></v-text-field>
                             </v-col>
                         </v-row>
 
@@ -134,7 +135,8 @@
                             <span class="text-subtitle-1 font-weight-bold">{{ $t('system.configuration') }}</span>
                         </div>
 
-                        <LoadingSpinner v-if="loadingSchema" :text="$t('system.loadingSystemStatus')" size="40" class="my-4" />
+                        <LoadingSpinner v-if="loadingSchema" :text="$t('system.loadingSystemStatus')" size="40"
+                            class="my-4" />
 
                         <SchemaForm v-if="instanceSchema && !loadingSchema" v-model="configData"
                             :schema="instanceSchema" :root-schema="instanceSchema" />
@@ -393,3 +395,9 @@ const confirmDelete = async () => {
     }
 }
 </script>
+
+<style scoped>
+.card-outlined {
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+</style>

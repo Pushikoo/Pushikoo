@@ -25,7 +25,7 @@
     <!-- Crons Table -->
     <v-row>
       <v-col cols="12">
-        <v-card>
+        <v-card class="card-outlined">
           <v-card-text v-if="initialLoading" class="pa-0">
             <LoadingSpinner :text="$t('crons.loadingCrons')" />
           </v-card-text>
@@ -86,7 +86,8 @@
         <v-card-text class="pa-4">
           <v-form ref="form" @submit.prevent="saveItem">
             <v-autocomplete v-model="newItem.flow_id" :items="availableFlows" item-title="displayName" item-value="id"
-              :label="$t('crons.flow')" prepend-inner-icon="mdi-sitemap" :rules="[v => !!v || $t('common.required')]" class="mb-4">
+              :label="$t('crons.flow')" prepend-inner-icon="mdi-sitemap" :rules="[v => !!v || $t('common.required')]"
+              class="mb-4">
               <template v-slot:item="{ props, item }">
                 <v-list-item v-bind="props" class="flow-dropdown-item">
                   <template v-slot:title>
@@ -298,6 +299,10 @@ const deleteItem = async () => {
 </script>
 
 <style scoped>
+.card-outlined {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
 .flow-dropdown-title {
   font-size: 0.85rem;
   white-space: normal;

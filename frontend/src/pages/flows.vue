@@ -25,7 +25,7 @@
     <!-- Flows Table -->
     <v-row>
       <v-col cols="12">
-        <v-card>
+        <v-card class="card-outlined">
           <v-card-text v-if="initialLoading" class="pa-0">
             <LoadingSpinner :text="$t('flows.loadingFlows')" />
           </v-card-text>
@@ -126,8 +126,8 @@
           </v-card>
 
           <v-autocomplete v-model="nodeToAdd" :items="availableInstances" item-title="displayName" item-value="id"
-            :label="$t('flows.addNodeLabel')" prepend-inner-icon="mdi-plus" return-object :placeholder="$t('flows.selectAdapterInstancePlaceholder')"
-            hide-details clearable>
+            :label="$t('flows.addNodeLabel')" prepend-inner-icon="mdi-plus" return-object
+            :placeholder="$t('flows.selectAdapterInstancePlaceholder')" hide-details clearable>
             <template v-slot:append>
               <v-btn color="primary" variant="tonal" @click="addNode" :disabled="!nodeToAdd">
                 {{ $t('common.add') }}
@@ -450,6 +450,10 @@ const loadFlowInstances = async () => {
 </script>
 
 <style scoped>
+.card-outlined {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
 .cursor-move {
   cursor: move;
 }

@@ -22,17 +22,18 @@
         <v-row>
             <v-col cols="12">
                 <!-- Loading State -->
-                <v-card v-if="loading">
+                <v-card v-if="loading" class="card-outlined">
                     <v-card-text>
                         <LoadingSpinner :text="$t('system.loadingSystemStatus')" />
                     </v-card-text>
                 </v-card>
 
                 <!-- Error State -->
-                <v-card v-else-if="!schema">
+                <v-card v-else-if="!schema" class="card-outlined">
                     <v-card-text class="text-center py-12">
                         <v-icon icon="mdi-alert-circle-outline" size="64" color="error" class="mb-4"></v-icon>
-                        <div class="text-h6 text-medium-emphasis mb-2">{{ $t('system.failedToLoadConfiguration') }}</div>
+                        <div class="text-h6 text-medium-emphasis mb-2">{{ $t('system.failedToLoadConfiguration') }}
+                        </div>
                         <div class="text-body-2 text-medium-emphasis mb-4">
                             {{ $t('system.couldNotLoadSchema') }}
                         </div>
@@ -43,8 +44,8 @@
                 </v-card>
 
                 <!-- Config Form -->
-                <v-card v-else>
-                    <v-card-text class="bg-background">
+                <v-card v-else class="card-outlined">
+                    <v-card-text>
                         <SchemaForm v-model="config" :schema="schema" :root-schema="schema" />
                     </v-card-text>
                 </v-card>
@@ -125,3 +126,10 @@ const saveConfig = async () => {
     }
 }
 </script>
+
+<style scoped>
+.card-outlined {
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    background-color: white;
+}
+</style>

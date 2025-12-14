@@ -20,16 +20,16 @@
     <!-- Filters Card -->
     <v-row class="mb-4">
       <v-col cols="12">
-        <v-card>
+        <v-card class="card-outlined">
           <v-card-text>
             <v-row align="center">
               <v-col cols="12" md="5">
-                <v-text-field v-model="search" prepend-inner-icon="mdi-magnify" :label="$t('messages.searchByIdentifier')"
-                  hide-details clearable @click:clear="refreshData" />
+                <v-text-field v-model="search" prepend-inner-icon="mdi-magnify"
+                  :label="$t('messages.searchByIdentifier')" hide-details clearable @click:clear="refreshData" />
               </v-col>
               <v-col cols="12" md="5">
-                <v-text-field v-model="getterFilter" prepend-inner-icon="mdi-filter-variant" :label="$t('messages.filterByGetter')"
-                  hide-details clearable />
+                <v-text-field v-model="getterFilter" prepend-inner-icon="mdi-filter-variant"
+                  :label="$t('messages.filterByGetter')" hide-details clearable />
               </v-col>
               <v-col cols="12" md="2">
                 <v-btn block color="primary" variant="tonal" @click="refreshData">
@@ -45,7 +45,7 @@
     <!-- Data Table -->
     <v-row>
       <v-col cols="12">
-        <v-card>
+        <v-card class="card-outlined">
           <v-card-text v-if="initialLoading" class="pa-0">
             <LoadingSpinner :text="$t('messages.loadingMessages')" />
           </v-card-text>
@@ -267,3 +267,9 @@ const confirmDelete = async () => {
   }
 }
 </script>
+
+<style scoped>
+.card-outlined {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+</style>

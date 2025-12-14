@@ -20,7 +20,7 @@
         <!-- Recipients List -->
         <v-row>
             <v-col cols="12">
-                <v-card>
+                <v-card class="card-outlined">
                     <v-card-text v-if="loadingRecipients">
                         <LoadingSpinner :text="$t('warnings.loadingRecipients')" />
                     </v-card-text>
@@ -51,7 +51,7 @@
                         <v-icon icon="mdi-bell-off-outline" size="64" color="medium-emphasis" class="mb-4"></v-icon>
                         <div class="text-h6 text-medium-emphasis">{{ $t('warnings.noRecipientsConfigured') }}</div>
                         <div class="text-body-2 text-medium-emphasis mb-4">
-                          {{ $t('warnings.addAdapterInstancesToReceiveWarningNotifications') }}
+                            {{ $t('warnings.addAdapterInstancesToReceiveWarningNotifications') }}
                         </div>
                         <v-btn color="primary" prepend-icon="mdi-plus" @click="openAddDialog">
                             {{ $t('warnings.addRecipient') }}
@@ -230,3 +230,9 @@ const removeRecipient = async () => {
     }
 }
 </script>
+
+<style scoped>
+.card-outlined {
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+</style>

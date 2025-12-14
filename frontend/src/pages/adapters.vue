@@ -11,7 +11,7 @@
         </v-row>
 
         <!-- Tabs Card -->
-        <v-card>
+        <v-card class="card-outlined">
             <v-tabs v-model="tab" color="primary" align-tabs="start">
                 <v-tab value="adapters" prepend-icon="mdi-puzzle">{{ $t('adapters.adaptersTab') }}</v-tab>
                 <v-tab value="pip" prepend-icon="mdi-package-variant">{{ $t('adapters.pipPackagesTab') }}</v-tab>
@@ -90,7 +90,7 @@
                                                 :placeholder="$t('adapters.placeholderPyPiUrl')" hide-details
                                                 density="compact"></v-text-field>
                                             <v-btn color="primary" @click="addIndexUrl" :loading="addingUrl"
-                                              :disabled="!newIndexUrl">
+                                                :disabled="!newIndexUrl">
                                                 {{ $t('common.add') }}
                                             </v-btn>
                                         </div>
@@ -117,15 +117,16 @@
                                             <!-- Install -->
                                             <v-window-item value="install">
                                                 <v-form @submit.prevent="installPackage">
-                                                    <v-text-field v-model="installSpec" :label="$t('adapters.packageSpecification')"
-                                                      :placeholder="$t('adapters.placeholderPackageName')"
-                                                      prepend-inner-icon="mdi-package-variant"
-                                                      class="mb-3"></v-text-field>
+                                                    <v-text-field v-model="installSpec"
+                                                        :label="$t('adapters.packageSpecification')"
+                                                        :placeholder="$t('adapters.placeholderPackageName')"
+                                                        prepend-inner-icon="mdi-package-variant"
+                                                        class="mb-3"></v-text-field>
                                                     <div class="d-flex ga-4 mb-4">
-                                                        <v-checkbox v-model="force" :label="$t('adapters.force')" hide-details
-                                                          density="compact"></v-checkbox>
-                                                        <v-checkbox v-model="upgrade" :label="$t('adapters.upgrade')" hide-details
-                                                          density="compact"></v-checkbox>
+                                                        <v-checkbox v-model="force" :label="$t('adapters.force')"
+                                                            hide-details density="compact"></v-checkbox>
+                                                        <v-checkbox v-model="upgrade" :label="$t('adapters.upgrade')"
+                                                            hide-details density="compact"></v-checkbox>
                                                     </div>
                                                     <v-btn block color="success" type="submit" :loading="processing"
                                                         :disabled="!installSpec">
@@ -138,13 +139,13 @@
                                             <!-- Upload -->
                                             <v-window-item value="upload">
                                                 <v-file-input v-model="uploadFile" :label="$t('adapters.selectWhlFile')"
-                                                  accept=".whl" prepend-icon="" prepend-inner-icon="mdi-file-upload"
-                                                  show-size class="mb-3"></v-file-input>
+                                                    accept=".whl" prepend-icon="" prepend-inner-icon="mdi-file-upload"
+                                                    show-size class="mb-3"></v-file-input>
                                                 <div class="d-flex ga-4 mb-4">
-                                                    <v-checkbox v-model="force" :label="$t('adapters.force')" hide-details
-                                                      density="compact"></v-checkbox>
-                                                    <v-checkbox v-model="upgrade" :label="$t('adapters.upgrade')" hide-details
-                                                      density="compact"></v-checkbox>
+                                                    <v-checkbox v-model="force" :label="$t('adapters.force')"
+                                                        hide-details density="compact"></v-checkbox>
+                                                    <v-checkbox v-model="upgrade" :label="$t('adapters.upgrade')"
+                                                        hide-details density="compact"></v-checkbox>
                                                 </div>
                                                 <v-btn block color="primary" @click="uploadPackage"
                                                     :loading="processing" :disabled="!uploadFile">
@@ -156,11 +157,13 @@
                                             <!-- Uninstall -->
                                             <v-window-item value="uninstall">
                                                 <v-form @submit.prevent="uninstallPackage">
-                                                    <v-text-field v-model="uninstallName" :label="$t('adapters.packageName')"
-                                                      prepend-inner-icon="mdi-package-variant-remove"
-                                                      class="mb-3"></v-text-field>
-                                                    <v-checkbox v-model="removeModules" :label="$t('adapters.removeLoadedModules')"
-                                                      hide-details density="compact" class="mb-4"></v-checkbox>
+                                                    <v-text-field v-model="uninstallName"
+                                                        :label="$t('adapters.packageName')"
+                                                        prepend-inner-icon="mdi-package-variant-remove"
+                                                        class="mb-3"></v-text-field>
+                                                    <v-checkbox v-model="removeModules"
+                                                        :label="$t('adapters.removeLoadedModules')" hide-details
+                                                        density="compact" class="mb-4"></v-checkbox>
                                                     <v-btn block color="error" type="submit" :loading="processing"
                                                         :disabled="!uninstallName">
                                                         <v-icon icon="mdi-delete" class="mr-2"></v-icon>
@@ -457,6 +460,10 @@ const uninstallPackage = async () => {
 </script>
 
 <style scoped>
+.card-outlined {
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
 .pip-section-card {
     border: 1px solid rgba(0, 0, 0, 0.15) !important;
     border-radius: 6px !important;

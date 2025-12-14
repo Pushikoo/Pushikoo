@@ -93,7 +93,7 @@
         <h2 class="text-h6 font-weight-bold mb-4">{{ $t('dashboard.quickNavigation') }}</h2>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-for="item in navigationItems" :key="item.title">
-        <v-card :to="item.to" hover class="h-100 transition-swing">
+        <v-card :to="item.to" hover class="h-100 transition-swing card-outlined">
           <v-card-text class="d-flex align-center">
             <v-avatar :color="item.color" variant="tonal" size="48" class="mr-4">
               <v-icon :icon="item.icon" size="24"></v-icon>
@@ -111,7 +111,7 @@
     <!-- System Status Card -->
     <v-row>
       <v-col cols="12" md="6">
-        <v-card>
+        <v-card class="card-outlined">
           <v-card-title class="d-flex align-center">
             <v-icon icon="mdi-server" class="mr-2"></v-icon>
             {{ $t('dashboard.systemStatus') }}
@@ -161,7 +161,7 @@
       </v-col>
 
       <v-col cols="12" md="6">
-        <v-card class="h-100">
+        <v-card class="h-100 card-outlined">
           <v-card-title class="d-flex align-center">
             <v-icon icon="mdi-lightning-bolt" class="mr-2"></v-icon>
             {{ $t('dashboard.quickActions') }}
@@ -253,3 +253,9 @@ onActivated(async () => {
   }
 })
 </script>
+
+<style scoped>
+.card-outlined {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+</style>
