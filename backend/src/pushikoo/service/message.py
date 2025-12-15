@@ -196,34 +196,62 @@ class MessageService:
             url_n
             """
 
-            detail_line = "\n"
-            time_ = datetime.fromtimestamp(detail.ts).strftime("%H:%M")
-
-            detail_line_first_line_component = [
-                c for c in [detail.author_name, time_, *detail.detail] if c
-            ]
-            detail_line += " · ".join(detail_line_first_line_component)
-            if detail.url:
-                detail_line += "\n" + "\n".join(detail.url)
-
             result = Struct()
-            title = detail.title
+
+            # ---------- Time ----------
+            time_str = datetime.fromtimestamp(detail.ts).strftime("%H:%M")
+
+            # ---------- Title ----------
+            if detail.title:
+                result.append(StructText(text=f"{detail.title}\n\n"))
+
+            # ---------- Content ----------
             content = detail.content
             if isinstance(content, Struct):
-                if title:
-                    result.append(StructText(text=f"{title}\n\n"))
                 result.extend(content)
             elif isinstance(content, str):
-                if title:
-                    title = title + "\n\n"
-                if not content.endswith("\n"):
-                    content += "\n"
-                result.append(StructText(text=f"{title}{content}"))
+                text = content.rstrip("\n") + "\n"
+                result.append(StructText(text=text))
+            else:
+                raise TypeError(f"Unsupported content type: {type(content)}")
 
+            # ---------- Images ----------
             for img in detail.image:
-                if isinstance(img, str):
+                if isinstance(img, StructImage):
+                    result.append(img)
+                elif isinstance(img, str):
                     result.append(StructImage(source=img))
-                else:
+                elif isinstance(img, dict):
                     result.append(StructImage(**img))
-            result.append(StructText(text=detail_line))
+                else:
+                    raise TypeError(f"Unsupported image type: {type(img)}")
+
+            # ---------- Meta line ----------
+            meta_parts: list[str] = []
+
+            if detail.author_name:
+                meta_parts.append(detail.author_name)
+
+            meta_parts.append(time_str)
+
+            if isinstance(detail.detail, dict):
+                meta_parts.extend(str(v) for v in detail.detail.values() if v)
+
+            meta_text = " · ".join(meta_parts)
+
+            meta_block = "\n" + meta_text if meta_text else ""
+
+            # ---------- URLs ----------
+            urls: list[str] = []
+            if isinstance(detail.url, str):
+                urls = [detail.url]
+            elif isinstance(detail.url, list):
+                urls = [u for u in detail.url if u]
+
+            if urls:
+                meta_block += "\n" + "\n".join(urls)
+
+            if meta_block:
+                result.append(StructText(text=meta_block))
+
             return result
