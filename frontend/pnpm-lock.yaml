@@ -23,6 +23,9 @@ dependencies:
   vue:
     specifier: ^3.5.21
     version: 3.5.24(typescript@5.9.3)
+  vue-easy-lightbox:
+    specifier: ^1.19.0
+    version: 1.19.0(vue@3.5.24)
   vue-i18n:
     specifier: ^11.2.2
     version: 11.2.2(vue@3.5.24)
@@ -3683,6 +3686,15 @@ packages:
   /vscode-uri@3.1.0:
     resolution: {integrity: sha512-/BpdSx+yCQGnCvecbyXdxHDkuk55/G3xwnC0GqY4gmQ3j+A+g8kzzgB4Nk/SINjqn6+waqw3EgbVF2QKExkRxQ==}
     dev: true
+
+  /vue-easy-lightbox@1.19.0(vue@3.5.24):
+    resolution: {integrity: sha512-YxLXgjEn91UF3DuK1y8u3Pyx2sJ7a/MnBpkyrBSQkvU1glzEJASyAZ7N+5yDpmxBQDVMwCsL2VmxWGIiFrWCgA==}
+    engines: {node: '>=14.18.3'}
+    peerDependencies:
+      vue: ^3.0.0
+    dependencies:
+      vue: 3.5.24(typescript@5.9.3)
+    dev: false
 
   /vue-eslint-parser@10.2.0(eslint@9.39.1):
     resolution: {integrity: sha512-CydUvFOQKD928UzZhTp4pr2vWz1L+H99t7Pkln2QSPdvmURT0MoC4wUccfCnuEaihNsu9aYYyk+bep8rlfkUXw==}
