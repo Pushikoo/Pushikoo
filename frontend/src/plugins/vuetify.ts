@@ -5,7 +5,7 @@
  */
 
 // Styles
-import "@mdi/font/css/materialdesignicons.css";
+// MDI icons are now loaded from CDN in index.html
 import "vuetify/styles";
 
 // Composables

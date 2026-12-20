@@ -18,6 +18,7 @@ import { OpenAPI } from "@/client";
 
 // Styles
 import "unfonts.css";
+import "@/styles/global.scss";
 
 const app = createApp(App);
 

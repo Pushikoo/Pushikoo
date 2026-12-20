@@ -1,0 +1,32 @@
+/**
+ * Global CSS styles and font overrides
+ */
+
+// Global font family override for all elements
+:root {
+  --font-family-base: "Roboto", "Noto Sans SC", "Noto Sans JP", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+// Apply custom font stack globally
+html,
+body,
+.v-application {
+  font-family: "Roboto", "Noto Sans SC", "Noto Sans JP", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif !important;
+}
+
+// Ensure all Vuetify components use the custom font
+.v-application .v-btn,
+.v-application .v-card,
+.v-application .v-list,
+.v-application .v-menu,
+.v-application .v-dialog,
+.v-application .v-text-field,
+.v-application .v-select,
+.v-application .v-data-table,
+.v-application .v-chip,
+.v-application .v-alert,
+.v-application .v-snackbar {
+  font-family: inherit !important;
+}
