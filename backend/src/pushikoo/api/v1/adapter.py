@@ -48,6 +48,9 @@ def set_adapter_config(adapter_name: str, config: dict[str, Any]) -> dict:
 @router.get("/{adapter_name}/config/schema")
 def get_adapter_config_schema(adapter_name: str) -> dict:
     try:
+        from pushikoo.api.test import ComplexFormModel
+
+        return ComplexFormModel.model_json_schema()
         return AdapterService.get_config_jsonschema(adapter_name)
     except KeyError:
         raise HTTPException(
