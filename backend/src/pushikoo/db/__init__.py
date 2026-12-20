@@ -91,8 +91,8 @@ class WarningRecipient(SQLModel, table=True):
     adapter_instance: AdapterInstance = Relationship()
 
 
-class PipExtraIndexUrl(SQLModel, table=True):
-    __table_args__ = (UniqueConstraint("url", name="uix_pip_extra_index_url"),)
+class PipIndex(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("url", name="uix_pip_index"),)
 
     url: str = Field(primary_key=True)
 
@@ -125,5 +125,5 @@ __all__ = [
     # warning
     "WarningRecipient",
     # pip
-    "PipExtraIndexUrl",
+    "PipIndex",
 ]

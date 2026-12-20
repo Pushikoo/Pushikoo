@@ -76,31 +76,31 @@
                                 <v-card variant="flat" class="h-100 pip-section-card">
                                     <v-card-title class="d-flex align-center">
                                         <v-icon icon="mdi-link-variant" class="mr-2"></v-icon>
-                                        {{ $t('adapters.extraIndexUrls') }}
+                                        {{ $t('adapters.indexes') }}
                                     </v-card-title>
                                     <v-divider></v-divider>
                                     <v-card-text>
-                                        <v-list v-if="extraIndexUrls.length > 0" density="compact"
+                                        <v-list v-if="indexes.length > 0" density="compact"
                                             class="bg-transparent">
-                                            <v-list-item v-for="url in extraIndexUrls" :key="url" rounded="lg"
+                                            <v-list-item v-for="url in indexes" :key="url" rounded="lg"
                                                 class="mb-1" border>
                                                 <v-list-item-title class="text-body-2 text-truncate">{{ url
                                                     }}</v-list-item-title>
                                                 <template v-slot:append>
                                                     <v-btn icon="mdi-delete-outline" variant="text" size="small"
-                                                        color="error" @click="removeIndexUrl(url)"></v-btn>
+                                                        color="error" @click="removeIndex(url)"></v-btn>
                                                 </template>
                                             </v-list-item>
                                         </v-list>
                                         <div v-else class="text-center text-medium-emphasis py-4">
-                                            {{ $t('adapters.noExtraIndexUrlsConfigured') }}
+                                            {{ $t('adapters.noIndexesConfigured') }}
                                         </div>
                                         <v-divider class="my-4"></v-divider>
                                         <div class="d-flex align-center ga-2">
                                             <v-text-field v-model="newIndexUrl"
                                                 :placeholder="$t('adapters.placeholderPyPiUrl')" hide-details
                                                 density="compact"></v-text-field>
-                                            <v-btn color="primary" @click="addIndexUrl" :loading="addingUrl"
+                                            <v-btn color="primary" @click="addIndex" :loading="addingUrl"
                                                 :disabled="!newIndexUrl">
                                                 {{ $t('common.add') }}
                                             </v-btn>
@@ -133,6 +133,29 @@
                                                         :placeholder="$t('adapters.placeholderPackageName')"
                                                         prepend-inner-icon="mdi-package-variant"
                                                         class="mb-3"></v-text-field>
+                                                    
+                                                    <!-- Index URL Selection -->
+                                                    <v-select v-model="selectedIndexUrl"
+                                                        :label="$t('adapters.indexUrl')"
+                                                        :items="indexUrlOptions"
+                                                        item-title="title"
+                                                        item-value="value"
+                                                        density="compact"
+                                                        class="mb-3"
+                                                        clearable
+                                                        hide-details></v-select>
+                                                    
+                                                    <!-- Extra Index URLs Selection -->
+                                                    <v-select v-model="selectedExtraIndexUrls"
+                                                        :label="$t('adapters.extraIndexUrls')"
+                                                        :items="indexes"
+                                                        density="compact"
+                                                        class="mb-3"
+                                                        multiple
+                                                        chips
+                                                        closable-chips
+                                                        hide-details></v-select>
+                                                    
                                                     <div class="d-flex ga-4 mb-4">
                                                         <v-checkbox v-model="force" :label="$t('adapters.force')"
                                                             hide-details density="compact"></v-checkbox>
@@ -152,6 +175,29 @@
                                                 <v-file-input v-model="uploadFile" :label="$t('adapters.selectWhlFile')"
                                                     accept=".whl" prepend-icon="" prepend-inner-icon="mdi-file-upload"
                                                     show-size class="mb-3"></v-file-input>
+                                                
+                                                <!-- Index URL Selection for Upload -->
+                                                <v-select v-model="selectedIndexUrl"
+                                                    :label="$t('adapters.indexUrl')"
+                                                    :items="indexUrlOptions"
+                                                    item-title="title"
+                                                    item-value="value"
+                                                    density="compact"
+                                                    class="mb-3"
+                                                    clearable
+                                                    hide-details></v-select>
+                                                
+                                                <!-- Extra Index URLs Selection for Upload -->
+                                                <v-select v-model="selectedExtraIndexUrls"
+                                                    :label="$t('adapters.extraIndexUrls')"
+                                                    :items="indexes"
+                                                    density="compact"
+                                                    class="mb-3"
+                                                    multiple
+                                                    chips
+                                                    closable-chips
+                                                    hide-details></v-select>
+                                                
                                                 <div class="d-flex ga-4 mb-4">
                                                     <v-checkbox v-model="force" :label="$t('adapters.force')"
                                                         hide-details density="compact"></v-checkbox>
@@ -232,11 +278,13 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onActivated, inject } from 'vue'
+import { ref, computed, onMounted, onActivated, inject } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AdaptersService, PipService, type AdapterMeta, type AdapterType } from '@/client'
 import SchemaForm from '@/components/SchemaForm.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 
+const { t } = useI18n()
 const showSnackbar = inject<(text: string, color?: string) => void>('showSnackbar', () => { })
 
 // Adapter type helpers
@@ -271,9 +319,21 @@ const loadingConfig = ref(false)
 const savingConfig = ref(false)
 
 // Pip State
-const extraIndexUrls = ref<string[]>([])
+const indexes = ref<string[]>([])
 const newIndexUrl = ref('')
 const addingUrl = ref(false)
+
+// Index selection for install/upload
+const selectedIndexUrl = ref<string | null>(null)
+const selectedExtraIndexUrls = ref<string[]>([])
+
+// Computed options for index URL selection (includes default PyPI option)
+const indexUrlOptions = computed(() => {
+    return [
+        { title: t('adapters.defaultPyPI'), value: null },
+        ...indexes.value.map(url => ({ title: url, value: url }))
+    ]
+})
 
 const pipActionTab = ref('install')
 const installSpec = ref('')
@@ -299,7 +359,7 @@ onMounted(async () => {
         loadingAdapters.value = false
     }
 
-    loadPipUrls()
+    loadIndexes()
 })
 
 onActivated(async () => {
@@ -312,7 +372,7 @@ onActivated(async () => {
     } finally {
         loadingAdapters.value = false
     }
-    loadPipUrls()
+    loadIndexes()
 })
 
 const openConfig = async (adapter: AdapterMeta) => {
@@ -355,19 +415,19 @@ const saveConfig = async () => {
     }
 }
 
-const loadPipUrls = async () => {
+const loadIndexes = async () => {
     try {
-        extraIndexUrls.value = await PipService.listExtraIndexUrlsApiV1PipExtraIndexUrlsGet({}) || []
+        indexes.value = await PipService.listIndexesApiV1PipIndexesGet({}) || []
     } catch (e) { console.error(e) }
 }
 
-const addIndexUrl = async () => {
+const addIndex = async () => {
     if (!newIndexUrl.value) return
     addingUrl.value = true
     try {
-        await PipService.addExtraIndexUrlApiV1PipExtraIndexUrlsUrlPost({ url: newIndexUrl.value })
+        await PipService.addIndexApiV1PipIndexesUrlPost({ url: newIndexUrl.value })
         newIndexUrl.value = ''
-        await loadPipUrls()
+        await loadIndexes()
     } catch (e) {
         console.error(e)
     } finally {
@@ -375,11 +435,11 @@ const addIndexUrl = async () => {
     }
 }
 
-const removeIndexUrl = async (url: string) => {
+const removeIndex = async (url: string) => {
     if (!confirm('Remove URL?')) return
     try {
-        await PipService.deleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDelete({ url })
-        await loadPipUrls()
+        await PipService.deleteIndexApiV1PipIndexesUrlDelete({ url })
+        await loadIndexes()
     } catch (e) { console.error(e) }
 }
 
@@ -391,7 +451,9 @@ const installPackage = async () => {
         const result = await PipService.installPackageApiV1PipPkgsSpecPost({
             spec: installSpec.value,
             force: force.value,
-            upgrade: upgrade.value
+            upgrade: upgrade.value,
+            indexUrl: selectedIndexUrl.value ?? undefined,
+            extraIndexUrls: selectedExtraIndexUrls.value.length > 0 ? selectedExtraIndexUrls.value : undefined
         })
         pipMessage.value = result.output || `Successfully installed ${result.target}`
         pipMessageType.value = 'success'
@@ -434,7 +496,9 @@ const uploadPackage = async () => {
         const result = await PipService.installPackageByWhlApiV1PipPkgsWhlPost({
             formData: { file: file },
             force: force.value,
-            upgrade: upgrade.value
+            upgrade: upgrade.value,
+            indexUrl: selectedIndexUrl.value ?? undefined,
+            extraIndexUrls: selectedExtraIndexUrls.value.length > 0 ? selectedExtraIndexUrls.value : undefined
         })
         pipMessage.value = result.output || `Successfully installed ${result.target}`
         pipMessageType.value = 'success'

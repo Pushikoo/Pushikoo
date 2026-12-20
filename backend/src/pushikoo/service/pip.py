@@ -9,7 +9,7 @@ from typing import Iterable
 from loguru import logger
 from sqlmodel import select
 
-from pushikoo.db import PipExtraIndexUrl as PipExtraIndexUrlDB
+from pushikoo.db import PipIndex as PipIndexDB
 from pushikoo.db import get_session
 
 
@@ -114,41 +114,29 @@ class PIPService:
             logger.info(f"No loaded modules found for distribution '{dist_name}'.")
 
     @staticmethod
-    def _get_extra_index_args() -> list[str]:
-        """Get extra index URL arguments for pip commands."""
-        extra_urls = PIPService.list_extra_index_urls()
-        if not extra_urls:
-            return []
-
-        args = []
-        for url in extra_urls:
-            args.extend(["--extra-index-url", url])
-        return args
-
-    @staticmethod
-    def add_extra_index_url(url: str) -> str:
-        """Add a new extra index URL."""
+    def add_index(url: str) -> str:
+        """Add a new index URL."""
         with get_session() as session:
             # Check if URL already exists
             existing = session.exec(
-                select(PipExtraIndexUrlDB).where(PipExtraIndexUrlDB.url == url)
+                select(PipIndexDB).where(PipIndexDB.url == url)
             ).first()
             if existing:
-                raise ValueError(f"Extra index URL '{url}' already exists")
+                raise ValueError(f"Index URL '{url}' already exists")
 
-            db_obj = PipExtraIndexUrlDB(url=url)
+            db_obj = PipIndexDB(url=url)
             session.add(db_obj)
             session.commit()
-            logger.info(f"Added extra index URL: {url}")
+            logger.info(f"Added index URL: {url}")
             return url
 
     @staticmethod
-    def list_extra_index_urls(
+    def list_indexes(
         *, limit: int | None = None, offset: int | None = None
     ) -> list[str]:
-        """List all extra index URLs."""
+        """List all index URLs."""
         with get_session() as session:
-            q = select(PipExtraIndexUrlDB).order_by(PipExtraIndexUrlDB.url)
+            q = select(PipIndexDB).order_by(PipIndexDB.url)
             if offset is not None:
                 q = q.offset(offset)
             if limit is not None:
@@ -157,16 +145,16 @@ class PIPService:
             return [row.url for row in rows]
 
     @staticmethod
-    def delete_extra_index_url(url: str) -> bool:
-        """Delete an extra index URL by URL string."""
+    def delete_index(url: str) -> bool:
+        """Delete an index URL by URL string."""
         with get_session() as session:
             db_obj = session.exec(
-                select(PipExtraIndexUrlDB).where(PipExtraIndexUrlDB.url == url)
+                select(PipIndexDB).where(PipIndexDB.url == url)
             ).first()
             if db_obj:
                 session.delete(db_obj)
                 session.commit()
-                logger.info(f"Deleted extra index URL: {url}")
+                logger.info(f"Deleted index URL: {url}")
                 return True
             return False
 
@@ -176,6 +164,8 @@ class PIPService:
         *,
         force: bool = False,
         upgrade: bool = False,
+        index_url: str | None = None,
+        extra_index_urls: list[str] | None = None,
         extra_args: Iterable[str] | None = None,
     ) -> dict[str, object]:
         """
@@ -185,6 +175,8 @@ class PIPService:
             spec: Package specification or path to install
             force: Force reinstall even if already installed
             upgrade: Upgrade package if already installed
+            index_url: Primary index URL (--index-url), None means use default PyPI
+            extra_index_urls: List of extra index URLs (--extra-index-url)
             extra_args: Additional arguments to pass to pip
         """
         PIPService._ensure_pip()
@@ -196,8 +188,15 @@ class PIPService:
             cmd.append("--force-reinstall")
         if upgrade:
             cmd.append("--upgrade")
+        
+        # Add index URL if specified (not None)
+        if index_url is not None:
+            cmd.extend(["--index-url", index_url])
+        
         # Add extra index URLs
-        cmd.extend(PIPService._get_extra_index_args())
+        if extra_index_urls:
+            for url in extra_index_urls:
+                cmd.extend(["--extra-index-url", url])
 
         if extra_args:
             cmd.extend(list(extra_args))

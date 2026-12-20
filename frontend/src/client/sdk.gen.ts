@@ -3,7 +3,7 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { ListAdaptersApiV1AdaptersGetResponse, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse, CreateCronApiV1CronsPostData, CreateCronApiV1CronsPostResponse, ListCronsApiV1CronsGetData, ListCronsApiV1CronsGetResponse, DeleteCronApiV1CronsCronIdDeleteData, DeleteCronApiV1CronsCronIdDeleteResponse, CreateFlowApiV1FlowsPostData, CreateFlowApiV1FlowsPostResponse, ListFlowsApiV1FlowsGetData, ListFlowsApiV1FlowsGetResponse, ListFlowInstancesApiV1FlowsInstancesGetData, ListFlowInstancesApiV1FlowsInstancesGetResponse, GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData, GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse, GetFlowApiV1FlowsFlowIdGetData, GetFlowApiV1FlowsFlowIdGetResponse, UpdateFlowApiV1FlowsFlowIdPutData, UpdateFlowApiV1FlowsFlowIdPutResponse, DeleteFlowApiV1FlowsFlowIdDeleteData, DeleteFlowApiV1FlowsFlowIdDeleteResponse, ExecuteFlowApiV1FlowsFlowIdExecutePostData, ExecuteFlowApiV1FlowsFlowIdExecutePostResponse, CreateMessageApiV1MessagesPostData, CreateMessageApiV1MessagesPostResponse, ListMessagesApiV1MessagesGetData, ListMessagesApiV1MessagesGetResponse, GetMessageApiV1MessagesMessageIdGetData, GetMessageApiV1MessagesMessageIdGetResponse, DeleteMessageApiV1MessagesMessageIdDeleteData, DeleteMessageApiV1MessagesMessageIdDeleteResponse, UpdateMessageApiV1MessagesMessageIdPatchData, UpdateMessageApiV1MessagesMessageIdPatchResponse, SsoLoginApiV1OauthLoginGetResponse, SsoCallbackApiV1OauthCallbackGetResponse, InstallPackageByWhlApiV1PipPkgsWhlPostData, InstallPackageByWhlApiV1PipPkgsWhlPostResponse, InstallPackageApiV1PipPkgsSpecPostData, InstallPackageApiV1PipPkgsSpecPostResponse, UninstallPackageApiV1PipPkgsPackageNameDeleteData, UninstallPackageApiV1PipPkgsPackageNameDeleteResponse, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData, ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData, GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData, AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData, DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse, ServeIndexGetResponse, ServeSpaFullPathGetData, ServeSpaFullPathGetResponse, GetSystemConfigApiV1SystemConfigGetResponse, SetSystemConfigApiV1SystemConfigPutData, SetSystemConfigApiV1SystemConfigPutResponse, GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse, AddRecipientApiV1WarningsRecipientsPostData, AddRecipientApiV1WarningsRecipientsPostResponse, ListRecipientsApiV1WarningsRecipientsGetData, ListRecipientsApiV1WarningsRecipientsGetResponse, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse } from './types.gen';
+import type { ListAdaptersApiV1AdaptersGetResponse, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetData, GetAdapterConfigApiV1AdaptersAdapterNameConfigGetResponse, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutData, SetAdapterConfigApiV1AdaptersAdapterNameConfigPutResponse, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetData, GetAdapterConfigSchemaApiV1AdaptersAdapterNameConfigSchemaGetResponse, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetData, GetAdapterInstanceConfigSchemaApiV1AdaptersAdapterNameInstanceConfigSchemaGetResponse, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetData, ListAdapterInstancesApiV1AdaptersAdapterNameInstancesGetResponse, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostData, CreateAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierPostResponse, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteData, DeleteAdapterInstanceApiV1AdaptersAdapterNameInstancesIdentifierDeleteResponse, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetData, GetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigGetResponse, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutData, SetAdapterInstanceConfigApiV1AdaptersAdapterNameInstancesIdentifierConfigPutResponse, CreateCronApiV1CronsPostData, CreateCronApiV1CronsPostResponse, ListCronsApiV1CronsGetData, ListCronsApiV1CronsGetResponse, DeleteCronApiV1CronsCronIdDeleteData, DeleteCronApiV1CronsCronIdDeleteResponse, CreateFlowApiV1FlowsPostData, CreateFlowApiV1FlowsPostResponse, ListFlowsApiV1FlowsGetData, ListFlowsApiV1FlowsGetResponse, ListFlowInstancesApiV1FlowsInstancesGetData, ListFlowInstancesApiV1FlowsInstancesGetResponse, GetFlowInstanceApiV1FlowsInstancesInstanceIdGetData, GetFlowInstanceApiV1FlowsInstancesInstanceIdGetResponse, GetFlowApiV1FlowsFlowIdGetData, GetFlowApiV1FlowsFlowIdGetResponse, UpdateFlowApiV1FlowsFlowIdPutData, UpdateFlowApiV1FlowsFlowIdPutResponse, DeleteFlowApiV1FlowsFlowIdDeleteData, DeleteFlowApiV1FlowsFlowIdDeleteResponse, ExecuteFlowApiV1FlowsFlowIdExecutePostData, ExecuteFlowApiV1FlowsFlowIdExecutePostResponse, CreateMessageApiV1MessagesPostData, CreateMessageApiV1MessagesPostResponse, ListMessagesApiV1MessagesGetData, ListMessagesApiV1MessagesGetResponse, GetMessageApiV1MessagesMessageIdGetData, GetMessageApiV1MessagesMessageIdGetResponse, DeleteMessageApiV1MessagesMessageIdDeleteData, DeleteMessageApiV1MessagesMessageIdDeleteResponse, UpdateMessageApiV1MessagesMessageIdPatchData, UpdateMessageApiV1MessagesMessageIdPatchResponse, SsoLoginApiV1OauthLoginGetResponse, SsoCallbackApiV1OauthCallbackGetResponse, InstallPackageByWhlApiV1PipPkgsWhlPostData, InstallPackageByWhlApiV1PipPkgsWhlPostResponse, InstallPackageApiV1PipPkgsSpecPostData, InstallPackageApiV1PipPkgsSpecPostResponse, UninstallPackageApiV1PipPkgsPackageNameDeleteData, UninstallPackageApiV1PipPkgsPackageNameDeleteResponse, ListIndexesApiV1PipIndexesGetData, ListIndexesApiV1PipIndexesGetResponse, GetIndexApiV1PipIndexesUrlGetData, GetIndexApiV1PipIndexesUrlGetResponse, AddIndexApiV1PipIndexesUrlPostData, AddIndexApiV1PipIndexesUrlPostResponse, DeleteIndexApiV1PipIndexesUrlDeleteData, DeleteIndexApiV1PipIndexesUrlDeleteResponse, ServeIndexGetResponse, ServeSpaFullPathGetData, ServeSpaFullPathGetResponse, GetSystemConfigApiV1SystemConfigGetResponse, SetSystemConfigApiV1SystemConfigPutData, SetSystemConfigApiV1SystemConfigPutResponse, GetSystemConfigSchemaApiV1SystemConfigSchemaGetResponse, AddRecipientApiV1WarningsRecipientsPostData, AddRecipientApiV1WarningsRecipientsPostResponse, ListRecipientsApiV1WarningsRecipientsGetData, ListRecipientsApiV1WarningsRecipientsGetResponse, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteData, DeleteRecipientApiV1WarningsRecipientsAdapterInstanceIdDeleteResponse } from './types.gen';
 
 export class AdaptersService {
     /**
@@ -614,6 +614,8 @@ export class PipService {
      * @param data.formData
      * @param data.force
      * @param data.upgrade
+     * @param data.indexUrl
+     * @param data.extraIndexUrls
      * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
@@ -623,7 +625,9 @@ export class PipService {
             url: '/api/v1/pip/pkgs/whl',
             query: {
                 force: data.force,
-                upgrade: data.upgrade
+                upgrade: data.upgrade,
+                index_url: data.indexUrl,
+                extra_index_urls: data.extraIndexUrls
             },
             formData: data.formData,
             mediaType: 'multipart/form-data',
@@ -639,6 +643,8 @@ export class PipService {
      * @param data.spec
      * @param data.force
      * @param data.upgrade
+     * @param data.indexUrl
+     * @param data.extraIndexUrls
      * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
@@ -651,7 +657,9 @@ export class PipService {
             },
             query: {
                 force: data.force,
-                upgrade: data.upgrade
+                upgrade: data.upgrade,
+                index_url: data.indexUrl,
+                extra_index_urls: data.extraIndexUrls
             },
             errors: {
                 422: 'Validation Error'
@@ -684,17 +692,17 @@ export class PipService {
     }
     
     /**
-     * List Extra Index Urls
+     * List Indexes
      * @param data The data for the request.
      * @param data.limit
      * @param data.offset
      * @returns string Successful Response
      * @throws ApiError
      */
-    public static listExtraIndexUrlsApiV1PipExtraIndexUrlsGet(data: ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData = {}): CancelablePromise<ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse> {
+    public static listIndexesApiV1PipIndexesGet(data: ListIndexesApiV1PipIndexesGetData = {}): CancelablePromise<ListIndexesApiV1PipIndexesGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/pip/extra-index-urls',
+            url: '/api/v1/pip/indexes',
             query: {
                 limit: data.limit,
                 offset: data.offset
@@ -706,16 +714,16 @@ export class PipService {
     }
     
     /**
-     * Get Extra Index Url
+     * Get Index
      * @param data The data for the request.
      * @param data.url
      * @returns string Successful Response
      * @throws ApiError
      */
-    public static getExtraIndexUrlApiV1PipExtraIndexUrlsUrlGet(data: GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData): CancelablePromise<GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse> {
+    public static getIndexApiV1PipIndexesUrlGet(data: GetIndexApiV1PipIndexesUrlGetData): CancelablePromise<GetIndexApiV1PipIndexesUrlGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/pip/extra-index-urls/{url}',
+            url: '/api/v1/pip/indexes/{url}',
             path: {
                 url: data.url
             },
@@ -726,16 +734,16 @@ export class PipService {
     }
     
     /**
-     * Add Extra Index Url
+     * Add Index
      * @param data The data for the request.
      * @param data.url
      * @returns string Successful Response
      * @throws ApiError
      */
-    public static addExtraIndexUrlApiV1PipExtraIndexUrlsUrlPost(data: AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData): CancelablePromise<AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse> {
+    public static addIndexApiV1PipIndexesUrlPost(data: AddIndexApiV1PipIndexesUrlPostData): CancelablePromise<AddIndexApiV1PipIndexesUrlPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/pip/extra-index-urls/{url}',
+            url: '/api/v1/pip/indexes/{url}',
             path: {
                 url: data.url
             },
@@ -746,16 +754,16 @@ export class PipService {
     }
     
     /**
-     * Delete Extra Index Url
+     * Delete Index
      * @param data The data for the request.
      * @param data.url
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDelete(data: DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData): CancelablePromise<DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse> {
+    public static deleteIndexApiV1PipIndexesUrlDelete(data: DeleteIndexApiV1PipIndexesUrlDeleteData): CancelablePromise<DeleteIndexApiV1PipIndexesUrlDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/pip/extra-index-urls/{url}',
+            url: '/api/v1/pip/indexes/{url}',
             path: {
                 url: data.url
             },
@@ -852,6 +860,8 @@ export class V1Service {
      * @param data.formData
      * @param data.force
      * @param data.upgrade
+     * @param data.indexUrl
+     * @param data.extraIndexUrls
      * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
@@ -861,7 +871,9 @@ export class V1Service {
             url: '/api/v1/pip/pkgs/whl',
             query: {
                 force: data.force,
-                upgrade: data.upgrade
+                upgrade: data.upgrade,
+                index_url: data.indexUrl,
+                extra_index_urls: data.extraIndexUrls
             },
             formData: data.formData,
             mediaType: 'multipart/form-data',
@@ -877,6 +889,8 @@ export class V1Service {
      * @param data.spec
      * @param data.force
      * @param data.upgrade
+     * @param data.indexUrl
+     * @param data.extraIndexUrls
      * @returns PipCommandResult Successful Response
      * @throws ApiError
      */
@@ -889,7 +903,9 @@ export class V1Service {
             },
             query: {
                 force: data.force,
-                upgrade: data.upgrade
+                upgrade: data.upgrade,
+                index_url: data.indexUrl,
+                extra_index_urls: data.extraIndexUrls
             },
             errors: {
                 422: 'Validation Error'
@@ -922,17 +938,17 @@ export class V1Service {
     }
     
     /**
-     * List Extra Index Urls
+     * List Indexes
      * @param data The data for the request.
      * @param data.limit
      * @param data.offset
      * @returns string Successful Response
      * @throws ApiError
      */
-    public static listExtraIndexUrlsApiV1PipExtraIndexUrlsGet(data: ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData = {}): CancelablePromise<ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse> {
+    public static listIndexesApiV1PipIndexesGet(data: ListIndexesApiV1PipIndexesGetData = {}): CancelablePromise<ListIndexesApiV1PipIndexesGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/pip/extra-index-urls',
+            url: '/api/v1/pip/indexes',
             query: {
                 limit: data.limit,
                 offset: data.offset
@@ -944,16 +960,16 @@ export class V1Service {
     }
     
     /**
-     * Get Extra Index Url
+     * Get Index
      * @param data The data for the request.
      * @param data.url
      * @returns string Successful Response
      * @throws ApiError
      */
-    public static getExtraIndexUrlApiV1PipExtraIndexUrlsUrlGet(data: GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData): CancelablePromise<GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse> {
+    public static getIndexApiV1PipIndexesUrlGet(data: GetIndexApiV1PipIndexesUrlGetData): CancelablePromise<GetIndexApiV1PipIndexesUrlGetResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/v1/pip/extra-index-urls/{url}',
+            url: '/api/v1/pip/indexes/{url}',
             path: {
                 url: data.url
             },
@@ -964,16 +980,16 @@ export class V1Service {
     }
     
     /**
-     * Add Extra Index Url
+     * Add Index
      * @param data The data for the request.
      * @param data.url
      * @returns string Successful Response
      * @throws ApiError
      */
-    public static addExtraIndexUrlApiV1PipExtraIndexUrlsUrlPost(data: AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData): CancelablePromise<AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse> {
+    public static addIndexApiV1PipIndexesUrlPost(data: AddIndexApiV1PipIndexesUrlPostData): CancelablePromise<AddIndexApiV1PipIndexesUrlPostResponse> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/v1/pip/extra-index-urls/{url}',
+            url: '/api/v1/pip/indexes/{url}',
             path: {
                 url: data.url
             },
@@ -984,16 +1000,16 @@ export class V1Service {
     }
     
     /**
-     * Delete Extra Index Url
+     * Delete Index
      * @param data The data for the request.
      * @param data.url
      * @returns void Successful Response
      * @throws ApiError
      */
-    public static deleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDelete(data: DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData): CancelablePromise<DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse> {
+    public static deleteIndexApiV1PipIndexesUrlDelete(data: DeleteIndexApiV1PipIndexesUrlDeleteData): CancelablePromise<DeleteIndexApiV1PipIndexesUrlDeleteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
-            url: '/api/v1/pip/extra-index-urls/{url}',
+            url: '/api/v1/pip/indexes/{url}',
             path: {
                 url: data.url
             },

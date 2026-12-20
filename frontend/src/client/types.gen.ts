@@ -435,15 +435,19 @@ export type SsoLoginApiV1OauthLoginGetResponse = (unknown);
 export type SsoCallbackApiV1OauthCallbackGetResponse = (unknown);
 
 export type InstallPackageByWhlApiV1PipPkgsWhlPostData = {
+    extraIndexUrls?: (Array<(string)> | null);
     force?: boolean;
     formData: Body_install_package_by_whl_api_v1_pip_pkgs_whl_post;
+    indexUrl?: (string | null);
     upgrade?: boolean;
 };
 
 export type InstallPackageByWhlApiV1PipPkgsWhlPostResponse = (PipCommandResult);
 
 export type InstallPackageApiV1PipPkgsSpecPostData = {
+    extraIndexUrls?: (Array<(string)> | null);
     force?: boolean;
+    indexUrl?: (string | null);
     spec: string;
     upgrade?: boolean;
 };
@@ -457,30 +461,30 @@ export type UninstallPackageApiV1PipPkgsPackageNameDeleteData = {
 
 export type UninstallPackageApiV1PipPkgsPackageNameDeleteResponse = (PipCommandResult);
 
-export type ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetData = {
+export type ListIndexesApiV1PipIndexesGetData = {
     limit?: (number | null);
     offset?: (number | null);
 };
 
-export type ListExtraIndexUrlsApiV1PipExtraIndexUrlsGetResponse = (Array<(string)>);
+export type ListIndexesApiV1PipIndexesGetResponse = (Array<(string)>);
 
-export type GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetData = {
+export type GetIndexApiV1PipIndexesUrlGetData = {
     url: string;
 };
 
-export type GetExtraIndexUrlApiV1PipExtraIndexUrlsUrlGetResponse = (string);
+export type GetIndexApiV1PipIndexesUrlGetResponse = (string);
 
-export type AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostData = {
+export type AddIndexApiV1PipIndexesUrlPostData = {
     url: string;
 };
 
-export type AddExtraIndexUrlApiV1PipExtraIndexUrlsUrlPostResponse = (string);
+export type AddIndexApiV1PipIndexesUrlPostResponse = (string);
 
-export type DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteData = {
+export type DeleteIndexApiV1PipIndexesUrlDeleteData = {
     url: string;
 };
 
-export type DeleteExtraIndexUrlApiV1PipExtraIndexUrlsUrlDeleteResponse = (void);
+export type DeleteIndexApiV1PipIndexesUrlDeleteResponse = (void);
 
 export type ServeIndexGetResponse = (unknown);
 
