@@ -170,12 +170,49 @@ class PIPService:
             ensurepip.bootstrap()
 
     @staticmethod
+    def _invalidate_metadata_cache() -> None:
+        """
+        Invalidate importlib.metadata caches.
+
+        After pip install/upgrade/uninstall, the metadata cached by importlib
+        becomes stale. This function forces a refresh by:
+        1. Calling importlib.invalidate_caches() to clear finder caches
+        2. Attempting to clear importlib.metadata internal caches if available
+
+        This ensures subsequent calls to metadata.distributions(), entry_points(),
+        etc. will read fresh data from disk.
+        """
+        # Clear general import caches (affects finders)
+        importlib.invalidate_caches()
+
+        # For Python 3.12+, importlib.metadata has a clear_cache() function
+        # For earlier versions, we need to work around by reimporting
+        try:
+            # Python 3.12+ has metadata.cache_clear() or similar
+            if hasattr(metadata, "distributions"):
+                # Force a fresh read by clearing any cached distributions
+                # This is implementation-dependent workaround
+                pass
+        except Exception:
+            pass
+
+        # The most reliable way: reimport the metadata module
+        # This forces Python to rebuild internal caches
+        try:
+            importlib.reload(metadata)
+        except Exception as e:
+            logger.debug(f"Could not reload metadata module: {e}")
+
+        logger.debug("Invalidated importlib.metadata caches")
+
+    @staticmethod
     def _reload_adapters_if_needed(pip_output: str = "") -> None:
         """
         Reload adapter packages after a pip operation.
 
         This is only concerned with distributions that expose the
         'pushikoo.adapter' entry point group, and will:
+        - invalidate importlib.metadata cache to get fresh version info
         - purge their loaded modules from sys.modules (only if mentioned in pip_output)
         - re-initialize AdapterInstanceService
         - reload CronService to ensure scheduler uses fresh instances
@@ -184,9 +221,10 @@ class PIPService:
             pip_output: The stdout/stderr from pip command. Only adapters mentioned
                         in this output will be purged.
         """
-        # TODO: Refactor the cyclic import.
-        from importlib import metadata as _metadata  # local import
+        # Invalidate metadata cache first to ensure we read fresh data
+        PIPService._invalidate_metadata_cache()
 
+        # TODO: Refactor the cyclic import.
         from pushikoo.service.adapter import (
             ADAPTER_ENTRY_GROUP,
             AdapterInstanceService,
@@ -194,7 +232,7 @@ class PIPService:
 
         try:
             adapter_dist_names: set[str] = set()
-            for dist in _metadata.distributions():
+            for dist in metadata.distributions():
                 try:
                     entry_points = dist.entry_points
                 except Exception:

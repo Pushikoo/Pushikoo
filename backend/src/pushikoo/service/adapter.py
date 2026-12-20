@@ -1,4 +1,5 @@
-from importlib.metadata import EntryPoint, entry_points
+from importlib import metadata
+from importlib.metadata import EntryPoint
 from pathlib import Path
 from typing import Any, Iterable
 from uuid import UUID
@@ -50,7 +51,7 @@ class AdapterService:
     @staticmethod
     def _discover() -> list[EntryPoint]:
         """Discover all adapter entry points."""
-        return list(entry_points().select(group=ADAPTER_ENTRY_GROUP))
+        return list(metadata.entry_points().select(group=ADAPTER_ENTRY_GROUP))
 
     @staticmethod
     def list_all_adapter() -> list[tuple[type, InterfaceAdapterMeta]]:
