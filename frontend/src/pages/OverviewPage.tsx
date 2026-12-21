@@ -92,6 +92,10 @@ export function OverviewPage() {
   const incompatibleCount = plugins.filter(
     (p) => p.status === "incompatible",
   ).length;
+  const unregisteredCount = plugins.filter((p) => !p.registered).length;
+  const unknownCount = plugins.filter(
+    (p) => p.registered && p.status === "unknown",
+  ).length;
   const duplicatePlugins = plugins.filter((p) => p.duplicate_instance);
   const needsFix = instances.filter((i) => i.needs_config_fix);
   const uncertainItems = items.filter((i) => i.status === "uncertain");
@@ -103,7 +107,28 @@ export function OverviewPage() {
   );
   const enabledCrons = crons.filter((c) => c.enabled).length;
 
-  const hasPluginIssues = offlineCount > 0 || incompatibleCount > 0;
+  const pluginIssueParts: string[] = [];
+  if (offlineCount > 0) {
+    pluginIssueParts.push(
+      t("overview.issueOffline", { count: offlineCount }),
+    );
+  }
+  if (incompatibleCount > 0) {
+    pluginIssueParts.push(
+      t("overview.issueIncompatible", { count: incompatibleCount }),
+    );
+  }
+  if (unregisteredCount > 0) {
+    pluginIssueParts.push(
+      t("overview.issueUnregistered", { count: unregisteredCount }),
+    );
+  }
+  if (unknownCount > 0) {
+    pluginIssueParts.push(
+      t("overview.issueUnknown", { count: unknownCount }),
+    );
+  }
+  const hasPluginIssues = pluginIssueParts.length > 0;
   const hasAttention = uncertainItems.length + failedItems.length > 0;
 
   return (
@@ -126,20 +151,15 @@ export function OverviewPage() {
               {" "}/ {plugins.length}
             </span>
           </div>
-          <span
-            className={
-              hasPluginIssues
-                ? "text-xs text-destructive"
-                : "text-xs text-muted-foreground"
-            }
-          >
-            {hasPluginIssues
-              ? t("overview.pluginsIssues", {
-                  offline: offlineCount,
-                  incompatible: incompatibleCount,
-                })
-              : t("overview.allOnline")}
-          </span>
+          {hasPluginIssues ? (
+            <span className="text-xs text-warning-subtle-foreground tabular-nums">
+              {pluginIssueParts.join(" · ")}
+            </span>
+          ) : plugins.length > 0 ? (
+            <span className="text-xs text-muted-foreground">
+              {t("overview.allOnline")}
+            </span>
+          ) : null}
         </Link>
 
         <Link
@@ -175,14 +195,14 @@ export function OverviewPage() {
           >
             {uncertainItems.length + failedItems.length}
           </div>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {hasAttention
-              ? t("overview.attentionDetail", {
-                  uncertain: uncertainItems.length,
-                  failed: failedItems.length,
-                })
-              : t("overview.nonePending")}
-          </span>
+          {hasAttention && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {t("overview.attentionDetail", {
+                uncertain: uncertainItems.length,
+                failed: failedItems.length,
+              })}
+            </span>
+          )}
         </Link>
 
         <Link
@@ -196,17 +216,11 @@ export function OverviewPage() {
           <div className="text-2xl font-semibold tracking-tight tabular-nums">
             {alerts.length}
           </div>
-          <span
-            className={
-              failedDeliveries > 0
-                ? "text-xs text-destructive tabular-nums"
-                : "text-xs text-muted-foreground tabular-nums"
-            }
-          >
-            {failedDeliveries > 0
-              ? t("overview.deliveryFailed", { count: failedDeliveries })
-              : t("overview.noFailedDeliveries")}
-          </span>
+          {failedDeliveries > 0 && (
+            <span className="text-xs text-destructive tabular-nums">
+              {t("overview.deliveryFailed", { count: failedDeliveries })}
+            </span>
+          )}
         </Link>
       </section>
 

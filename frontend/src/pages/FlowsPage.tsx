@@ -179,18 +179,13 @@ export function FlowsPage() {
               {(flowsQuery.data ?? []).map((flow) => (
                 <TableRow key={flow.id}>
                   <TableCell className="pl-4">
-                    <div className="flex min-w-40 flex-col gap-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-medium">{flow.name}</span>
-                        {flow.image_mode === "strict" && (
-                          <Badge variant="warning">
-                            {t("flows.imageModeStrict")}
-                          </Badge>
-                        )}
-                      </div>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {flow.id}
-                      </span>
+                    <div className="flex min-w-36 flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-medium">{flow.name}</span>
+                      {flow.image_mode === "strict" && (
+                        <Badge variant="warning">
+                          {t("flows.imageModeStrict")}
+                        </Badge>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="whitespace-normal">

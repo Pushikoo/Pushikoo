@@ -5,6 +5,7 @@ import {
   Activity,
   AlertTriangle,
   Ban,
+  Copy,
   Eye,
   MoreHorizontal,
   RotateCcw,
@@ -325,7 +326,7 @@ export function ExecutionsPage() {
         <TabsContent value="runs">
           <Card className="gap-0 py-0">
             {runsQuery.isLoading ? (
-              <TableSkeleton rows={6} cols={7} />
+              <TableSkeleton rows={6} cols={5} />
             ) : runsQuery.isError ? (
               <ErrorState
                 error={runsQuery.error}
@@ -340,10 +341,8 @@ export function ExecutionsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="pl-4">{t("executions.colRun")}</TableHead>
-                    <TableHead>{t("executions.colFlow")}</TableHead>
+                    <TableHead className="pl-4">{t("executions.colFlow")}</TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
-                    <TableHead>{t("executions.colCounts")}</TableHead>
                     <TableHead className="text-right">
                       {t("executions.colDuration")}
                     </TableHead>
@@ -354,78 +353,77 @@ export function ExecutionsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(runsQuery.data ?? []).map((run) => (
-                    <TableRow key={run.id}>
-                      <TableCell className="pl-4 font-mono text-xs text-muted-foreground">
-                        {run.id}
-                      </TableCell>
-                      <TableCell className="text-sm font-medium">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span>{run.flow_name}</span>
-                          {run.kind !== "scheduled" && (
-                            <Badge variant="muted">
-                              {t(`executions.runKind.${run.kind}`)}
-                            </Badge>
-                          )}
-                          {run.is_baseline && (
-                            <Badge variant="outline">
-                              {t("executions.nodeStatus.baseline")}
-                            </Badge>
-                          )}
-                          {run.push_dry_run && (
-                            <Badge variant="info">
-                              {t("executions.dryRunBadge")}
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <RunStatusBadge status={run.status} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1 tabular-nums">
-                          {(
-                            Object.entries(run.item_counts) as [
-                              FlowItemStatus,
-                              number,
-                            ][]
-                          )
-                            .filter(([, count]) => count > 0)
-                            .map(([st, count]) => (
+                  {(runsQuery.data ?? []).map((run) => {
+                    const countEntries = (
+                      Object.entries(run.item_counts) as [
+                        FlowItemStatus,
+                        number,
+                      ][]
+                    ).filter(([, count]) => count > 0);
+                    return (
+                      <TableRow key={run.id}>
+                        <TableCell className="pl-4 text-sm font-medium">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedRun(run)}
+                              className="cursor-pointer text-left hover:text-primary hover:underline"
+                            >
+                              {run.flow_name}
+                            </button>
+                            {run.kind !== "scheduled" && (
+                              <Badge variant="muted">
+                                {t(`executions.runKind.${run.kind}`)}
+                              </Badge>
+                            )}
+                            {run.is_baseline && (
+                              <Badge variant="outline">
+                                {t("executions.nodeStatus.baseline")}
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                            <RunStatusBadge status={run.status} />
+                            {countEntries.map(([st, count]) => (
                               <Badge key={st} variant="outline">
                                 {t(`executions.itemStatus.${st}`)} {count}
                               </Badge>
                             ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
-                        {formatDurationMs(run.duration_ms)}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                        {formatDateTime(
-                          run.started_at,
-                          i18n.language === "en" ? "en-US" : "zh-CN",
-                        )}
-                      </TableCell>
-                      <TableCell className="pr-4 text-right">
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={t("common.view")}
-                                onClick={() => setSelectedRun(run)}
-                              />
-                            }
-                          >
-                            <Eye />
-                          </TooltipTrigger>
-                          <TooltipContent>{t("executions.runDetailTitle")}</TooltipContent>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                          {formatDurationMs(run.duration_ms)}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                          {formatDateTime(
+                            run.started_at,
+                            i18n.language === "en" ? "en-US" : "zh-CN",
+                          )}
+                        </TableCell>
+                        <TableCell className="pr-4 text-right">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("common.view")}
+                                  onClick={() => setSelectedRun(run)}
+                                />
+                              }
+                            >
+                              <Eye />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t("executions.runDetailTitle")}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -485,14 +483,7 @@ export function ExecutionsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-wrap items-center gap-1">
-                          <ItemStatusBadge status={item.status} />
-                          {item.push_dry_run && (
-                            <Badge variant="info">
-                              {t("executions.dryRunBadge")}
-                            </Badge>
-                          )}
-                        </div>
+                        <ItemStatusBadge status={item.status} />
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {item.deliveries.length === 0 ? (
@@ -689,31 +680,49 @@ function RunDetailSheet({
   const { t, i18n } = useTranslation();
   const itemsQuery = useFlowItemsQuery(run ? { run_id: run.id } : undefined);
 
+  const copyRunId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      toast.add({ title: t("common.copied"), type: "success" });
+    } catch {
+      toast.add({ title: id, type: "info" });
+    }
+  };
+
   return (
     <Sheet open={Boolean(run)} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="w-full sm:max-w-xl">
         <SheetHeader>
           <SheetTitle className="flex flex-wrap items-center gap-2">
             <span>{t("executions.runDetailTitle")}</span>
-            {run && (
-              <code className="font-mono text-xs font-normal text-muted-foreground">
-                {run.id}
-              </code>
-            )}
             {run && <RunStatusBadge status={run.status} />}
           </SheetTitle>
           {run && (
-            <SheetDescription className="tabular-nums">
-              {run.flow_name}
-              {"  "}
-              {formatDateTime(
-                run.started_at,
-                i18n.language === "en" ? "en-US" : "zh-CN",
-              )}
-              {"  "}
-              {t("executions.durationLabel", {
-                duration: formatDurationMs(run.duration_ms),
-              })}
+            <SheetDescription className="flex flex-col gap-1 tabular-nums">
+              <span>
+                {run.flow_name}
+                {"  "}
+                {formatDateTime(
+                  run.started_at,
+                  i18n.language === "en" ? "en-US" : "zh-CN",
+                )}
+                {"  "}
+                {t("executions.durationLabel", {
+                  duration: formatDurationMs(run.duration_ms),
+                })}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] break-all">
+                <span>{run.id}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("common.copy")}
+                  onClick={() => void copyRunId(run.id)}
+                >
+                  <Copy />
+                </Button>
+              </span>
             </SheetDescription>
           )}
         </SheetHeader>
