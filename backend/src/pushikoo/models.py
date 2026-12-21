@@ -68,18 +68,18 @@ class ConfigFields:
 class Plugin(ConfigFields, Base):
     __tablename__ = "plugins"
     name: Mapped[str] = mapped_column(primary_key=True)
-    version: Mapped[str]
+    version: Mapped[str | None]
     role: Mapped[Role] = mapped_column(choice(Role, "role"))
-    protocol: Mapped[int]
-    manifest: Mapped[dict] = mapped_column(JSONB)
-    url: Mapped[str]
-    nonce: Mapped[str]
+    protocol: Mapped[int | None]
+    manifest: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    url: Mapped[str | None]
+    nonce: Mapped[str | None]
     status: Mapped[PluginStatus] = mapped_column(
         choice(PluginStatus, "status"), server_default="unknown"
     )
     session_token_hash: Mapped[str | None]
     host_boot_id: Mapped[str | None]
-    registered_at: Mapped[Created]
+    registered_at: Mapped[datetime | None]
     last_heartbeat_at: Mapped[datetime | None]
     duplicate_instance: Mapped[bool] = mapped_column(server_default=sa.false())
     in_flight_calls: Mapped[list[dict]] = mapped_column(

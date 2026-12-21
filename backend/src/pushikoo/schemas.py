@@ -43,23 +43,26 @@ class InFlightCall(APIModel):
 
 class PluginInfo(APIModel):
     name: str
-    version: str
-    protocol: int
+    registered: bool
+    version: str | None
+    protocol: int | None
     host_protocol: int
     role: Literal["getter", "processer", "pusher"]
     status: Literal["online", "offline", "unknown", "incompatible"]
-    url: str
-    nonce: str
+    url: str | None
+    nonce: str | None
     has_ui: bool
     ui_url: str | None
-    default_timeout_seconds: float
+    default_timeout_seconds: float | None
     last_heartbeat_at: datetime | None
     in_flight_calls: list[dict[str, Any]] = Field(default_factory=list)
     duplicate_instance: bool
     instance_count: int
-    config_schema: dict[str, Any]
-    instance_config_schema: dict[str, Any]
-    registered_at: datetime
+    config_schema: dict[str, Any] | None
+    instance_config_schema: dict[str, Any] | None
+    registered_at: datetime | None
+    needs_config_fix: bool
+    config_errors: list[str]
 
 
 class PluginConfigInput(BaseModel):
@@ -67,6 +70,7 @@ class PluginConfigInput(BaseModel):
 
 
 class InstanceOut(APIModel):
+    registered: bool
     id: UUID
     plugin_name: str
     plugin_role: Literal["getter", "processer", "pusher"]
@@ -77,6 +81,11 @@ class InstanceOut(APIModel):
     ui_url: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class SavedInstance(APIModel):
+    instance: InstanceOut
+    config: SecretAwareConfig
 
 
 class InstanceCreate(BaseModel):

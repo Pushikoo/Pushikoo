@@ -1157,6 +1157,10 @@
             "title": "Plugin Role",
             "type": "string"
           },
+          "registered": {
+            "title": "Registered",
+            "type": "boolean"
+          },
           "ui_url": {
             "anyOf": [
               {
@@ -1175,6 +1179,7 @@
           }
         },
         "required": [
+          "registered",
           "id",
           "plugin_name",
           "plugin_role",
@@ -1555,14 +1560,35 @@
       },
       "PluginInfo": {
         "properties": {
+          "config_errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Config Errors",
+            "type": "array"
+          },
           "config_schema": {
-            "additionalProperties": true,
-            "title": "Config Schema",
-            "type": "object"
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Schema"
           },
           "default_timeout_seconds": {
-            "title": "Default Timeout Seconds",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Timeout Seconds"
           },
           "duplicate_instance": {
             "title": "Duplicate Instance",
@@ -1585,9 +1611,16 @@
             "type": "array"
           },
           "instance_config_schema": {
-            "additionalProperties": true,
-            "title": "Instance Config Schema",
-            "type": "object"
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Config Schema"
           },
           "instance_count": {
             "title": "Instance Count",
@@ -1609,18 +1642,47 @@
             "title": "Name",
             "type": "string"
           },
+          "needs_config_fix": {
+            "title": "Needs Config Fix",
+            "type": "boolean"
+          },
           "nonce": {
-            "title": "Nonce",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nonce"
           },
           "protocol": {
-            "title": "Protocol",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protocol"
+          },
+          "registered": {
+            "title": "Registered",
+            "type": "boolean"
           },
           "registered_at": {
-            "format": "date-time",
-            "title": "Registered At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered At"
           },
           "role": {
             "enum": [
@@ -1653,16 +1715,31 @@
             "title": "Ui Url"
           },
           "url": {
-            "title": "Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           },
           "version": {
-            "title": "Version",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
           "name",
+          "registered",
           "version",
           "protocol",
           "host_protocol",
@@ -1678,7 +1755,9 @@
           "instance_count",
           "config_schema",
           "instance_config_schema",
-          "registered_at"
+          "registered_at",
+          "needs_config_fix",
+          "config_errors"
         ],
         "title": "PluginInfo",
         "type": "object"
@@ -1791,6 +1870,22 @@
           "run_id"
         ],
         "title": "RunIdOut",
+        "type": "object"
+      },
+      "SavedInstance": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/SecretAwareConfig"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/InstanceOut"
+          }
+        },
+        "required": [
+          "instance",
+          "config"
+        ],
+        "title": "SavedInstance",
         "type": "object"
       },
       "SecretAwareConfig": {
@@ -3759,6 +3854,16 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3814,6 +3919,16 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3865,6 +3980,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
           },
           "422": {
             "content": {
@@ -3924,6 +4049,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
           },
           "422": {
             "content": {
@@ -3986,13 +4121,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Save Instance Config Api V1 Instances  Instance Id  Config Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SavedInstance"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
           },
           "422": {
             "content": {
@@ -4242,6 +4385,16 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
+          },
           "501": {
             "content": {
               "application/json": {
@@ -4282,6 +4435,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
           },
           "422": {
             "content": {
@@ -4340,6 +4503,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
           },
           "422": {
             "content": {
@@ -4407,6 +4580,16 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4467,6 +4650,16 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4526,6 +4719,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Plugin not registered, or resource in use"
           },
           "422": {
             "content": {

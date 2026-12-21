@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from itsdangerous import URLSafeTimedSerializer
+from sqlalchemy.exc import IntegrityError
 from starlette.middleware.sessions import SessionMiddleware
 
 from .database import database
@@ -47,6 +48,7 @@ async def lifespan(app):
     engine, sessions = database(settings)
     app.state.engine, app.state.sessions = engine, sessions
     app.state.boot_id = str(uuid4())
+    app.state.tokens = {}
     # A deliberate command is available for migration; app startup never silently changes schema.
     yield
     await engine.dispose()
@@ -100,7 +102,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def http_errors(request: Request, exc: HTTPException):
+        if isinstance(exc.detail, ErrorOut):
+            return JSONResponse(exc.detail.model_dump(mode="json"), status_code=exc.status_code)
         return JSONResponse(
+            headers=exc.headers,
             status_code=exc.status_code,
             content=ErrorOut(
                 code=f"http_{exc.status_code}", message=str(exc.detail), retryable=False
@@ -114,6 +119,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content=ErrorOut(
                 code="invalid_request", message="Request validation failed", retryable=False
             ).model_dump(),
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def conflict(request, exc):
+        return JSONResponse(
+            {"code": "conflict", "message": "Duplicate or referenced resource", "retryable": False},
+            status_code=409,
         )
 
     @app.exception_handler(Exception)
