@@ -1,0 +1,107 @@
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import type {
+  AlertDeliveryStatus,
+  FlowItemStatus,
+  FlowRunStatus,
+  NodeExecutionStatus,
+  PluginRole,
+  PluginStatus,
+} from "@/api/types";
+import { useTranslation } from "react-i18next";
+
+export function PluginStatusBadge({ status }: { status: PluginStatus }) {
+  const { t } = useTranslation();
+  const variant =
+    status === "online"
+      ? "success"
+      : status === "offline"
+        ? "destructive"
+        : status === "incompatible"
+          ? "warning"
+          : "muted";
+  const dotColor =
+    status === "online"
+      ? "bg-success"
+      : status === "offline"
+        ? "bg-destructive"
+        : status === "incompatible"
+          ? "bg-warning"
+          : "bg-muted-foreground";
+
+  return (
+    <Badge variant={variant}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />
+      {t(`plugins.status.${status}`)}
+    </Badge>
+  );
+}
+
+export function RoleBadge({ role }: { role: PluginRole }) {
+  const { t } = useTranslation();
+  const variant =
+    role === "getter" ? "info" : role === "processer" ? "secondary" : "default";
+  return <Badge variant={variant}>{t(`roles.${role}`)}</Badge>;
+}
+
+export function RunStatusBadge({ status }: { status: FlowRunStatus }) {
+  const { t } = useTranslation();
+  const variant =
+    status === "completed"
+      ? "success"
+      : status === "running"
+        ? "info"
+        : status === "failed"
+          ? "destructive"
+          : status === "uncertain"
+            ? "warning"
+            : "muted";
+  return <Badge variant={variant}>{t(`executions.runStatus.${status}`)}</Badge>;
+}
+
+export function ItemStatusBadge({ status }: { status: FlowItemStatus }) {
+  const { t } = useTranslation();
+  const variant =
+    status === "done"
+      ? "success"
+      : status === "pending"
+        ? "info"
+        : status === "failed"
+          ? "destructive"
+          : status === "uncertain"
+            ? "warning"
+            : status === "dropped" || status === "dismissed"
+              ? "muted"
+              : "default";
+  return <Badge variant={variant}>{t(`executions.itemStatus.${status}`)}</Badge>;
+}
+
+export function NodeStatusBadge({ status }: { status: NodeExecutionStatus }) {
+  const { t } = useTranslation();
+  const variant =
+    status === "success"
+      ? "success"
+      : status === "running"
+        ? "info"
+        : status === "failed"
+          ? "destructive"
+          : status === "uncertain"
+            ? "warning"
+            : status === "baseline"
+              ? "default"
+              : "muted";
+  return <Badge variant={variant}>{t(`executions.nodeStatus.${status}`)}</Badge>;
+}
+
+export function DeliveryStatusBadge({ status }: { status: AlertDeliveryStatus }) {
+  const { t } = useTranslation();
+  const variant =
+    status === "sent"
+      ? "success"
+      : status === "pending"
+        ? "warning"
+        : "destructive";
+  return (
+    <Badge variant={variant}>{t(`alerts.deliveryStatus.${status}`)}</Badge>
+  );
+}

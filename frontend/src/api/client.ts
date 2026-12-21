@@ -1,0 +1,130 @@
+import type {
+  AlertRecipient,
+  AlertRecord,
+  AuthSession,
+  CreateInstanceInput,
+  CronSchedule,
+  FileRecord,
+  Flow,
+  FlowItem,
+  FlowRun,
+  ManualSendInput,
+  Message,
+  PluginInfo,
+  PluginInstance,
+  SaveCronInput,
+  SaveFlowInput,
+  SecretAwareConfig,
+  SystemSettings,
+} from "./types";
+import { createMockApiClient, resolveMockFileUrl } from "./mock/mockClient";
+
+/**
+ * Centralized API client contract.
+ * In Phase 1, this is implemented by an in-memory mock adapter.
+ * In Phase 2, swap with an implementation backed by the OpenAPI-generated client
+ * without changing any page components.
+ */
+export interface PushikooApiClient {
+  // Auth
+  getSession(): Promise<AuthSession | null>;
+  loginWithToken(token: string): Promise<AuthSession>;
+  loginWithOidc(): Promise<AuthSession>;
+  logout(): Promise<void>;
+
+  // Plugins
+  listPlugins(): Promise<PluginInfo[]>;
+  getPluginConfig(pluginName: string): Promise<SecretAwareConfig>;
+  savePluginConfig(
+    pluginName: string,
+    payload: Record<string, unknown>,
+  ): Promise<SecretAwareConfig>;
+  deletePlugin(pluginName: string): Promise<void>;
+
+  // Instances
+  listInstances(): Promise<PluginInstance[]>;
+  createInstance(input: CreateInstanceInput): Promise<PluginInstance>;
+  deleteInstance(instanceId: string): Promise<void>;
+  getInstanceConfig(instanceId: string): Promise<SecretAwareConfig>;
+  saveInstanceConfig(
+    instanceId: string,
+    payload: Record<string, unknown>,
+  ): Promise<{ instance: PluginInstance; config: SecretAwareConfig }>;
+
+  // Flows
+  listFlows(): Promise<Flow[]>;
+  createFlow(input: SaveFlowInput): Promise<Flow>;
+  updateFlow(flowId: string, input: SaveFlowInput): Promise<Flow>;
+  deleteFlow(flowId: string): Promise<void>;
+  executeFlow(flowId: string, includeNodes?: string[]): Promise<FlowRun>;
+
+  // Crons
+  listCrons(): Promise<CronSchedule[]>;
+  createCron(input: SaveCronInput): Promise<CronSchedule>;
+  updateCron(cronId: string, patch: Partial<SaveCronInput>): Promise<CronSchedule>;
+  deleteCron(cronId: string): Promise<void>;
+
+  // Executions & FlowItems
+  listFlowRuns(params?: { flow_id?: string; status?: string }): Promise<FlowRun[]>;
+  listFlowItems(params?: {
+    flow_id?: string;
+    run_id?: string;
+    status?: string;
+  }): Promise<FlowItem[]>;
+  retryFlowItem(itemId: string): Promise<FlowRun>;
+  dismissFlowItem(itemId: string): Promise<FlowItem>;
+  resendUncertainItem(itemId: string): Promise<FlowItem>;
+  manualSend(input: ManualSendInput): Promise<{ run_id: string }>;
+
+  // Messages
+  listMessages(params?: {
+    search?: string;
+    getter_instance_id?: string;
+  }): Promise<Message[]>;
+  getMessage(messageId: string): Promise<Message>;
+
+  // Files
+  listFiles(params?: { status?: string; search?: string }): Promise<FileRecord[]>;
+  getFile(fileId: string): Promise<FileRecord>;
+
+  // Alerts
+  listAlerts(): Promise<AlertRecord[]>;
+  retryAlertDelivery(alertId: string, deliveryId: string): Promise<AlertRecord>;
+  listAlertRecipients(): Promise<AlertRecipient[]>;
+  addAlertRecipient(instanceId: string): Promise<AlertRecipient>;
+  removeAlertRecipient(instanceId: string): Promise<void>;
+
+  // System
+  getSystemSettings(): Promise<SystemSettings>;
+  saveSystemSettings(
+    patch: Omit<SystemSettings, "capabilities">,
+  ): Promise<SystemSettings>;
+  pruneExecutions(): Promise<{ pruned_count: number }>;
+}
+
+const API_MODE = import.meta.env.VITE_API_MODE || "mock";
+
+let clientInstance: PushikooApiClient | null = null;
+
+export function isMockMode(): boolean {
+  return API_MODE !== "http";
+}
+
+export function getApiClient(): PushikooApiClient {
+  if (!clientInstance) {
+    // Phase 2 will plug in createHttpApiClient(import.meta.env.VITE_API_BASE_URL)
+    clientInstance = createMockApiClient();
+  }
+  return clientInstance;
+}
+
+/**
+ * Resolves a `pushikoo://files/<id>` identifier to a browser-loadable URL.
+ */
+export function resolveFileUrl(fileId: string): string | null {
+  if (isMockMode()) {
+    return resolveMockFileUrl(fileId);
+  }
+  const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+  return `${base}/api/v1/files/${encodeURIComponent(fileId)}/content`;
+}

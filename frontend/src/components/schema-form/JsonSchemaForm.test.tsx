@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import "@/i18n";
+import type { JsonSchema } from "@/api/types";
+import { JsonSchemaForm } from "./JsonSchemaForm";
+import {
+  mergeWriteOnlyFields,
+  redactWriteOnlyFields,
+} from "@/api/mock/secretUtils";
+
+const schema: JsonSchema = {
+  type: "object",
+  properties: {
+    bots: {
+      type: "object",
+      title: "Bots",
+      additionalProperties: {
+        type: "object",
+        required: ["url"],
+        properties: {
+          url: { type: "string", title: "API Base URL" },
+          token: { type: "string", title: "Access Token", writeOnly: true },
+        },
+      },
+    },
+  },
+};
+
+function Harness({
+  initial,
+  setSecretPaths,
+  onCapture,
+}: {
+  initial: Record<string, unknown>;
+  setSecretPaths: string[];
+  onCapture: (val: unknown) => void;
+}) {
+  const [val, setVal] = useState<unknown>(initial);
+  return (
+    <JsonSchemaForm
+      schema={schema}
+      value={val}
+      onChange={(next) => {
+        setVal(next);
+        onCapture(next);
+      }}
+      setSecretPaths={setSecretPaths}
+    />
+  );
+}
+
+describe("JsonSchemaForm writeOnly states", () => {
+  it("shows '已设置' and supports Keep / Clear / Overwrite transitions", async () => {
+    const user = userEvent.setup();
+    let latest: unknown = {
+      bots: { amiya: { url: "http://napcat:3000" } },
+    };
+
+    render(
+      <Harness
+        initial={latest as Record<string, unknown>}
+        setSecretPaths={["bots.amiya.token"]}
+        onCapture={(v) => {
+          latest = v;
+        }}
+      />,
+    );
+
+    // Displays Set badge
+    expect(screen.getByText("已设置")).toBeInTheDocument();
+
+    // Switch to Clear -> payload sets null
+    await user.click(screen.getByRole("button", { name: "清空" }));
+    expect(
+      (latest as { bots: { amiya: { token: unknown } } }).bots.amiya.token,
+    ).toBeNull();
+
+    // Switch to Overwrite -> type new value
+    await user.click(screen.getByRole("button", { name: "覆盖" }));
+    const input = screen.getByPlaceholderText("输入新的密钥值以覆盖…");
+    await user.type(input, "new-secret-123");
+    expect(
+      (latest as { bots: { amiya: { token: unknown } } }).bots.amiya.token,
+    ).toBe("new-secret-123");
+
+    // Switch back to Keep -> key omitted (undefined)
+    await user.click(screen.getByRole("button", { name: "保留" }));
+    expect(
+      "token" in (latest as { bots: { amiya: Record<string, unknown> } }).bots.amiya,
+    ).toBe(false);
+  });
+
+  it("redacts, preserves, clears, overwrites, and removes dictionary secrets", () => {
+    const stored = {
+      bots: {
+        amiya: { url: "http://napcat:3000", token: "old-a" },
+        backup: { url: "http://backup:3000", token: "old-b" },
+      },
+    };
+
+    const redacted = redactWriteOnlyFields(stored, schema);
+    expect(redacted.setSecretPaths).toEqual([
+      "bots.amiya.token",
+      "bots.backup.token",
+    ]);
+    expect(
+      (redacted.data as { bots: { amiya: Record<string, unknown> } }).bots.amiya,
+    ).toEqual({ url: "http://napcat:3000" });
+
+    // Keep amiya (omitted), clear backup? No, delete backup entry completely
+    const kept = mergeWriteOnlyFields(
+      stored,
+      { bots: { amiya: { url: "http://napcat:3000" } } },
+      schema,
+    ) as typeof stored;
+    expect(kept.bots.amiya.token).toBe("old-a");
+    expect("backup" in kept.bots).toBe(false);
+
+    // Clear with explicit null
+    const cleared = mergeWriteOnlyFields(
+      stored,
+      { bots: { amiya: { url: "http://napcat:3000", token: null } } },
+      schema,
+    ) as typeof stored;
+    expect(cleared.bots.amiya.token).toBe("");
+
+    // Overwrite with string value
+    const overwritten = mergeWriteOnlyFields(
+      stored,
+      { bots: { amiya: { url: "http://napcat:3000", token: "fresh-token" } } },
+      schema,
+    ) as typeof stored;
+    expect(overwritten.bots.amiya.token).toBe("fresh-token");
+  });
+});
