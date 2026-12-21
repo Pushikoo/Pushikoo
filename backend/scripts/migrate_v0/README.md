@@ -16,7 +16,7 @@
 ## 边界
 
 - 只为旧库出现的包建行（实例、配置键及历史消息中可识别的 getter 包名）。角色取自 `legacy.py` 的 15 包清单；实例或配置遇到未知包时拒绝猜测。插件行不伪造注册信息。两级配置原样转为 JSONB，缺失时用空对象，不预写密钥路径。
-- 保留被流程节点或告警接收设置引用的实例，保留实例、流程和 cron UUID。要求流程是 getter → 可选 processer → pusher 的直链，各段允许多个实例。每个 `(流程, getter 实例)` 写一条 `baseline_at = NULL`，不导入历史、文件、已读记录或 pip 索引。
+- 保留被流程节点或告警接收设置引用的实例，保留实例、流程和 cron UUID。按原顺序保留节点，要求首节点为 getter 且至少有一个 pusher，允许穿插和重复投递。每个 `(流程, getter 实例)` 写一条 `baseline_at = NULL`，不导入历史、文件、已读记录或 pip 索引。
 - 从 `config.system` 原始 JSON 读 `network.proxies` 和 `policy`，兼容早期 `article_max_ageday`、`refresh_when_start`、`attempt.getter_timeline`。新 fetch 只有一个重试数，优先使用 `attempt.getter_detail`，缺失时使用 `getter_details`。保留流程超时和告警重试时限；缺失策略按新库默认。`skip_first` 和 `perf_merged_details` 不再适用。
 - 新库仅允许 Alembic 创建的默认系统设置行。`--force` 可预览覆盖，`--force --apply` 会替换 **全部** 插件、实例、流程、节点、getter 状态、cron、告警接收设置以及同名微博登录态文件；只更新映射的系统设置字段。若会级联删除 `source_records` 或改写 `flow_runs.flow_id`，即使强制也拒绝。不要在开始执行流程后用它重置历史。
 - PostgreSQL 的检查和写入在一个事务中；状态文件在同一文件系统暂存，提交前原子替换，提交失败时恢复。文件系统和 PostgreSQL 无法跨系统原子提交，断电、强制终止或提交结果未知时须核对数据库和卷后再重跑。

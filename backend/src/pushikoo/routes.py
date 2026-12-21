@@ -21,6 +21,7 @@ from .models import (
     Cron,
     Flow,
     FlowItem,
+    FlowNode,
     FlowRun,
     Instance,
     Message,
@@ -119,11 +120,22 @@ async def save_cron(request, db, row):
 
 
 @v1.get("/flows", response_model=list[FlowOut])
-async def list_flows(db: AsyncSession = Depends(session)):
-    return [
-        await flows.flow_out(db, f)
-        for f in await db.scalars(select(Flow).order_by(Flow.created_at))
-    ]
+async def list_flows(getter_instance_id: UUID | None = None, db: AsyncSession = Depends(session)):
+    query = select(Flow).order_by(Flow.created_at)
+    if getter_instance_id is not None:
+        query = query.where(
+            exists(
+                select(FlowNode.flow_id)
+                .join(Instance)
+                .join(Plugin)
+                .where(
+                    FlowNode.flow_id == Flow.id,
+                    FlowNode.instance_id == getter_instance_id,
+                    Plugin.role == "getter",
+                )
+            )
+        )
+    return [await flows.flow_out(db, f) for f in await db.scalars(query)]
 
 
 @v1.post("/flows", response_model=FlowOut, status_code=201)

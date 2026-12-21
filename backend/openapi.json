@@ -4189,6 +4189,25 @@
     "/api/v1/flows": {
       "get": {
         "operationId": "list_flows_api_v1_flows_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "getter_instance_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Getter Instance Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

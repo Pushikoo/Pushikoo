@@ -65,7 +65,7 @@ alerts 1 ───────────────────────�
 | `instances` | UUID PK, unique `(plugin_name, identifier)`, instance config, redacted-secret paths and config-repair state. Plugin deletion cascades; flow node references restrict deleting an actively configured instance. |
 | `system_settings` | Singleton PK `1`: proxies, `public_base_url`, IANA timezone (`Asia/Shanghai` default), article age limit, getter retry policy, startup policy, flow timeout, warning retention/retry policy and **`push_dry_run`**. |
 | `flows` | Stable UUID and editable name/image failure mode; ordered membership is in `flow_nodes`. |
-| `flow_nodes` | `(flow_id, node_index)` PK; stable instance UUID at each direct-chain position. One or more getters may lead into processers and independent pusher targets. |
+| `flow_nodes` | `(flow_id, node_index)` PK; stable instance UUID at each direct-chain position. The first node must be a getter and at least one pusher is required. Each getter introduces items at its own position, processers affect only subsequent nodes, and each pusher occurrence delivers its own snapshot. A drop stops only that item; prior deliveries remain recorded. |
 | `crons` | Original expression text (not normalized), enabled flag, flow and last execution; DB check accepts 5–7 fields. Validated with APScheduler CronTrigger and the configured IANA timezone. |
 | `getter_states` | `(flow_id, getter_instance_id)` PK and independent baseline timestamp, including one newly added getter in an existing flow. |
 | `source_records` | `(flow_id, getter_instance_id, source_id)` PK, read/reason/failure/error bookkeeping. The composite FK enforces that getter state is the dedupe scope. |

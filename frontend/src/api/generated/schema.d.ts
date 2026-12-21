@@ -3060,7 +3060,9 @@ export interface operations {
     };
     list_flows_api_v1_flows_get: {
         parameters: {
-            query?: never;
+            query?: {
+                getter_instance_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;

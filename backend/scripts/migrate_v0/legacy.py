@@ -199,20 +199,14 @@ def build_plan(db: sqlite3.Connection) -> Plan:
             raise MigrationError("Expected a list of flow nodes")
         nodes = [UUID(node) for node in data]
         roles = [role(node) for node in nodes]
-        order = ("getter", "processer", "pusher")
-        if (
-            not roles
-            or roles[0] != "getter"
-            or roles[-1] != "pusher"
-            or roles != sorted(roles, key=order.index)
-        ):
-            raise MigrationError("Expected getter(s), optional processer(s), then pusher(s)")
+        if not roles or roles[0] != "getter" or "pusher" not in roles:
+            raise MigrationError("Start with a getter and include at least one pusher")
         rows[m.Flow].append(dict(id=flow, name=name))
         flow_ids.add(flow)
         used.update(nodes)
         for index, node in enumerate(nodes):
             rows[m.FlowNode].append(dict(flow_id=flow, node_index=index, instance_id=node))
-        for getter in set(nodes[: roles.count("getter")]):
+        for getter in dict.fromkeys(node for node in nodes if role(node) == "getter"):
             rows[m.GetterState].append(
                 dict(flow_id=flow, getter_instance_id=getter, baseline_at=None)
             )

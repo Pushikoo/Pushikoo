@@ -138,6 +138,17 @@ def exercise(client):
     finish(repeat)
     assert not items(repeat)
     print("PASS host restart, re-registration, resume and deduplication", flush=True)
+    # Same instance on both sides of a processer: one receipt per position, not per UUID.
+    getter, processer, pusher = nodes
+    api("flows/" + flow, "PUT", {"nodes": [getter, pusher, processer, pusher]})
+    key = start("interleaved")
+    finish(key)
+    deliveries = items(key)[0]["deliveries"]
+    assert [d["node_index"] for d in deliveries] == [1, 3]
+    pair = [r for r in records() if r["source_id"] == "interleaved"]
+    assert [r["call_id"] for r in pair] == [d["call_id"] for d in deliveries]
+    assert "A mock post" in pair[0]["markdown"] and "B mock post" in pair[1]["markdown"]
+    print("PASS interleaved processer and repeated pusher snapshots", flush=True)
     compose("stop", "getter")
     wait(lambda: any(p["role"] == "getter" and p["status"] == "offline" for p in api("plugins")))
     assert any(a["kind"] == "plugin_offline" for a in api("alerts"))

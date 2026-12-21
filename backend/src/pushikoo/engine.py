@@ -42,14 +42,25 @@ def elapsed(start):
 
 
 def snapshot(
-    db, run, index, item, status, start, call_id=None, *, reason=None, error=None, attempt=1
+    db,
+    run,
+    index,
+    item,
+    status,
+    start,
+    call_id=None,
+    *,
+    reason=None,
+    error=None,
+    attempt=1,
+    payload=None,
 ):
     db.add(
         NodeSnapshot(
             **identity(run.nodes[index], index),
             item_id=item.id,
             status=status,
-            payload=item.payload,
+            payload=item.payload if payload is None else payload,
             duration_ms=elapsed(start),
             call_id=call_id,
             reason=reason,
@@ -258,7 +269,9 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
                 attempts=0,
             )
             db.add(d)
-        d.payload = current.payload
+        # A replay has already pinned the message as it was at this position.
+        if d.payload is None:
+            d.payload = current.payload
         d.started_at = start
         if dry:
             current.push_dry_run = True
@@ -270,7 +283,7 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
             d.attempts = 0
             d.last_error = None
             d.retryable = False
-            snapshot(db, run, index, current, "dry_run", start, attempt=attempt)
+            snapshot(db, run, index, current, "dry_run", start, attempt=attempt, payload=d.payload)
             return None
         if preflight_error:
             current.cursor = index + 1
@@ -279,7 +292,15 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
             d.finished_at = now()
             d.retryable = False
             snapshot(
-                db, run, index, current, "failed", start, error=d.last_error, attempt=d.attempts + 1
+                db,
+                run,
+                index,
+                current,
+                "failed",
+                start,
+                error=d.last_error,
+                attempt=d.attempts + 1,
+                payload=d.payload,
             )
             await alerts.report(db, preflight_error, node)
             return False
@@ -292,6 +313,16 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
 async def push(state, run, index, item):
     node = run.nodes[index]
     iid = UUID(node["instance_id"])
+    payload = item.payload
+    if run.kind == "retry":
+        async with state.sessions() as db:
+            pinned = await db.scalar(
+                select(PushDelivery.payload).where(
+                    PushDelivery.item_id == item.id, PushDelivery.node_index == index
+                )
+            )
+        if pinned is not None:
+            payload = pinned
     async with state.locks[iid]:
         while True:
             start = now()
@@ -299,7 +330,7 @@ async def push(state, run, index, item):
             failure = None
             try:
                 prepared = await rpc.prepare(
-                    state, iid, "/pusher/push", message=item.payload, call_id=key
+                    state, iid, "/pusher/push", message=payload, call_id=key
                 )
             except (Fault, ValueError) as exc:
                 failure = exc if isinstance(exc, Fault) else Fault("Invalid files")
@@ -333,6 +364,7 @@ async def push(state, run, index, item):
                         key,
                         error=str(failure),
                         attempt=d.attempts,
+                        payload=d.payload,
                     )
                     if not retry:
                         await alerts.report(
@@ -343,7 +375,17 @@ async def push(state, run, index, item):
                         )
                 else:
                     d.status = "sent"
-                    snapshot(db, run, index, current, "ok", start, key, attempt=d.attempts)
+                    snapshot(
+                        db,
+                        run,
+                        index,
+                        current,
+                        "ok",
+                        start,
+                        key,
+                        attempt=d.attempts,
+                        payload=d.payload,
+                    )
                 if not retry:
                     current.cursor = index + 1
             if not retry:
@@ -360,7 +402,7 @@ async def downstream(state, run, index, policy):
                 .where(
                     FlowItem.run_id == run.id,
                     FlowItem.status == "pending",
-                    FlowItem.cursor <= index,
+                    FlowItem.cursor == index,
                 )
                 .order_by(FlowItem.created_at, FlowItem.id)
             )
@@ -381,19 +423,30 @@ async def downstream(state, run, index, policy):
 
 async def finish(db, run, abort=None):
     for item in await db.scalars(
-        select(FlowItem).where(FlowItem.run_id == run.id, FlowItem.status == "pending")
+        select(FlowItem).where(
+            FlowItem.run_id == run.id, FlowItem.status.in_(["pending", "failed", "dropped"])
+        )
     ):
         deliveries = list(
-            await db.scalars(select(PushDelivery).where(PushDelivery.item_id == item.id))
+            await db.scalars(
+                select(PushDelivery)
+                .where(PushDelivery.item_id == item.id)
+                .order_by(PushDelivery.node_index)
+            )
         )
         problem = next((d for d in deliveries if d.status == "uncertain"), None) or next(
             (d for d in deliveries if d.status == "failed"), None
         )
         if problem:
+            # A later drop/failure cannot erase a previous delivery requiring attention.
+            # Keep a failed processor's cursor so retry can also resume its suffix.
+            if item.status != "failed" and not abort:
+                item.cursor = problem.node_index
             item.status = problem.status
-            item.cursor = problem.node_index
             item.last_error = problem.last_error
             item.retryable = problem.retryable
+        elif item.status != "pending":
+            continue
         elif abort:
             item.status = "failed"
             item.last_error = abort
@@ -414,9 +467,29 @@ async def finish(db, run, abort=None):
     run.finished_at = now()
 
 
+async def advance(db, run_id, index):
+    # Existing items simply pass through getters (including a failed or baseline
+    # getter). New items are already at index + 1. Retry plans retain skipped slots.
+    await db.execute(
+        update(FlowItem)
+        .where(FlowItem.run_id == run_id, FlowItem.status == "pending", FlowItem.cursor == index)
+        .values(cursor=index + 1)
+    )
+    await db.execute(update(FlowRun).where(FlowRun.id == run_id).values(cursor=index + 1))
+
+
+def skipped(run, node):
+    # Retry plans written before positional retries may still contain a getter.
+    return node.get("skip", False) or (run.kind == "retry" and node["role"] == "getter")
+
+
 async def run_nodes(state, run, policy):
     for index in range(run.cursor, len(run.nodes)):
         node = run.nodes[index]
+        if skipped(run, node):
+            async with state.sessions.begin() as db:
+                await advance(db, run.id, index)
+            continue
         start = now()
         async with state.sessions.begin() as db:
             prev = await db.scalar(
@@ -453,7 +526,7 @@ async def run_nodes(state, run, policy):
             record.items_out = produced
             record.retryable = bool(error and error.retryable)
             record.error_message = str(error) if error else None
-            await db.execute(update(FlowRun).where(FlowRun.id == run.id).values(cursor=index + 1))
+            await advance(db, run.id, index)
     async with state.sessions.begin() as db:
         await finish(db, await db.get(FlowRun, run.id))
 
@@ -486,6 +559,7 @@ async def interrupted(db, run, reason):
             d.call_id,
             error=reason,
             attempt=max(1, d.attempts),
+            payload=d.payload,
         )
         await alerts.issue(db, "push_uncertain", reason, iid=d.instance_id)
     await db.execute(
@@ -505,6 +579,17 @@ async def execute(state, key, *, recover=False):
                 return
             if recover:
                 await interrupted(db, run, "Interrupted by host restart")
+                # Older runs did not explicitly advance existing items past getters.
+                # Catch those up, never rewind an item that already completed this node.
+                await db.execute(
+                    update(FlowItem)
+                    .where(
+                        FlowItem.run_id == key,
+                        FlowItem.status == "pending",
+                        FlowItem.cursor < run.cursor,
+                    )
+                    .values(cursor=run.cursor)
+                )
             policy = await db.get(SystemSettings, 1)
             first_pending = (
                 await db.scalar(
@@ -516,13 +601,18 @@ async def execute(state, key, *, recover=False):
                 else None
             )
         if recover:
-            pending = {
-                n["plugin_name"]
-                for idx, n in enumerate(run.nodes)
-                if idx >= run.cursor
-                and (n["role"] == "getter" or (first_pending is not None and idx >= first_pending))
-                and not (run.push_dry_run and n["role"] == "pusher")
-            }
+            pending = set()
+            has_input = False
+            for idx in range(run.cursor, len(run.nodes)):
+                node = run.nodes[idx]
+                if skipped(run, node):
+                    continue
+                # A later getter can introduce new work even with no pending items now.
+                has_input |= node["role"] == "getter" or (
+                    first_pending is not None and idx >= first_pending
+                )
+                if has_input and not (run.push_dry_run and node["role"] == "pusher"):
+                    pending.add(node["plugin_name"])
             async with asyncio.timeout(state.settings.recovery_wait_seconds):
                 while not pending.issubset(state.tokens):
                     state.registration.clear()

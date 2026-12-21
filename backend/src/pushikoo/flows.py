@@ -36,15 +36,15 @@ async def need(db, model, key, *, lock=False):
 
 
 async def plan(db, ids, *, push_only=False):
-    if not ids or len(set(ids)) != len(ids):
-        raise HTTPException(422, "Expected distinct nodes")
+    if not ids or (push_only and len(set(ids)) != len(ids)):
+        raise HTTPException(422, "Expected nodes and distinct manual targets")
     by_id = {
         r.id: (r, p)
         for r, p in await db.execute(
             select(Instance, Plugin).join(Plugin).where(Instance.id.in_(ids))
         )
     }
-    if len(by_id) != len(ids):
+    if len(by_id) != len(set(ids)):
         raise HTTPException(422, "Unknown instance")
     nodes = []
     for key in ids:
@@ -61,8 +61,8 @@ async def plan(db, ids, *, push_only=False):
     if push_only:
         if set(roles) != {"pusher"}:
             raise HTTPException(422, "Expected pusher targets")
-    elif roles[0] != "getter" or roles[-1] != "pusher" or roles != sorted(roles):
-        raise HTTPException(422, "Expected getter(s), optional processer(s), pusher(s)")
+    elif roles[0] != "getter" or "pusher" not in roles:
+        raise HTTPException(422, "Start with a getter and include at least one pusher")
     return nodes
 
 
@@ -131,9 +131,12 @@ async def queue(db, key, kind="manual", include=None):
     await ensure_idle(db, key)
     ids = await membership(db, key)
     if include is not None:
-        if not set(include) <= set(ids):
+        # include_nodes is an instance allowlist, not a replacement plan. Keep
+        # every selected occurrence in its original relative order.
+        allowed = set(include)
+        if not allowed <= set(ids):
             raise HTTPException(422, "Node outside flow")
-        ids = [k for k in ids if k in include]
+        ids = [k for k in ids if k in allowed]
     nodes = await plan(db, ids)
     dry = await db.scalar(select(SystemSettings.push_dry_run).with_for_update(read=True))
     run = FlowRun(
@@ -197,20 +200,41 @@ async def retry(db, key, uncertain=False):
     expected = "uncertain" if uncertain else "failed"
     if old.status != expected or parent.status in ("waiting", "running"):
         raise HTTPException(409, "Item not eligible")
-    # Do not replay successful siblings. A processer failure has no deliveries yet.
-    deliveries = list(
-        await db.scalars(
-            select(PushDelivery)
-            .where(PushDelivery.item_id == key)
-            .order_by(PushDelivery.node_index)
+    # Keep the original indices. Two occurrences of the same instance may have
+    # different payloads and independent outcomes. Never poll a getter for an item retry.
+    deliveries = {
+        d.node_index: d
+        for d in await db.scalars(select(PushDelivery).where(PushDelivery.item_id == key))
+    }
+    replay = {
+        idx: d
+        for idx, d in deliveries.items()
+        if d.status == expected or (not uncertain and d.status == "pending")
+    }
+    # An item cursor may point back at an earlier failed delivery after traversal.
+    # Use persisted outcomes to distinguish later work already performed from
+    # a failed processer and its unvisited suffix. Never walk past a drop.
+    snapshots = list(
+        await db.execute(
+            select(NodeSnapshot.node_index, NodeSnapshot.status).where(
+                NodeSnapshot.item_id == key, NodeSnapshot.role == "processer"
+            )
         )
     )
-    nodes = (
-        [parent.nodes[d.node_index] for d in deliveries if d.status == expected]
-        if deliveries
-        else parent.nodes[old.cursor :]
-    )
-    if not nodes:
+    completed = {idx for idx, status in snapshots if status == "ok"}
+    remaining = set()
+    if not any(status == "dropped" for _, status in snapshots):
+        remaining = {
+            idx
+            for idx, node in enumerate(parent.nodes)
+            if idx >= old.cursor
+            and not node.get("skip")
+            and node["role"] != "getter"
+            and idx not in completed
+            and idx not in deliveries
+        }
+    positions = set(replay) if uncertain else set(replay) | remaining
+    if not positions:
         raise HTTPException(409, "No retry targets")
     run = FlowRun(
         id=uuid4(),
@@ -219,18 +243,37 @@ async def retry(db, key, uncertain=False):
         kind="retry",
         status="waiting",
         parent_run_id=parent.id,
-        nodes=nodes,
+        nodes=[{**node, "skip": idx not in positions} for idx, node in enumerate(parent.nodes)],
+        cursor=min(positions),
         push_dry_run=dry,
         image_mode=parent.image_mode,
     )
     db.add(run)
     await db.flush()
-    item = await clone(db, run, old.message_id, old.payload)
+    # A delivery-only retry should also preview the actual snapshot, not the
+    # output of a later processer that was not selected for this retry.
+    initial = (
+        old.payload if remaining and not uncertain else (replay[run.cursor].payload or old.payload)
+    )
+    item = await clone(db, run, old.message_id, initial)
+    item.cursor = run.cursor
+    for idx, d in replay.items():
+        payload = d.payload or old.payload
+        db.add(
+            PushDelivery(
+                item_id=item.id,
+                node_index=idx,
+                instance_id=d.instance_id,
+                instance_label=d.instance_label,
+                payload=payload,
+                status="pending",
+            )
+        )
+        await attach(db, file_ids(payload["body"]), item=item.id)
     old.retried_by_run_id = run.id
     if not (uncertain and dry):
-        old.status = (
-            "failed" if uncertain and any(d.status == "failed" for d in deliveries) else "retried"
-        )
+        other_failure = remaining or any(d.status == "failed" for d in deliveries.values())
+        old.status = "failed" if uncertain and other_failure else "retried"
     await db.commit()
     return run, item
 

@@ -38,7 +38,7 @@ async def test_aggregation_scope_and_independent_pusher_results(lab):
 async def test_manual_subset_and_new_getter_baseline(lab):
     g, p = await lab.setup(("getter", "pusher"))
     await lab.run("a")
-    for nodes in [[g], [p], [p, g], [], [g, g, p]]:
+    for nodes in [[g], [p], [p, g], [], [g, str(UUID(int=0)), p]]:
         await lab.api("flows", {"nodes": nodes}, expect=422)
     for nodes in [[g], [p], []]:
         await lab.api("flows/" + lab.flow + "/execute", {"include_nodes": nodes}, expect=422)

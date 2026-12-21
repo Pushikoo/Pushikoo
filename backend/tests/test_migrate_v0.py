@@ -307,6 +307,26 @@ async def test_shared_getter_missing_state_and_settings_guard(export, target):
     assert settings.timezone == "Asia/Shanghai" and settings.getter_fetch_retries == 3
 
 
+async def test_import_interleaved_nodes_and_repeated_pusher(export, target):
+    first, second, _, process, push = FLOWS["官号"]
+    keys = [first, push, second, push, process]
+    ids = [export.ids[k] for k in keys]
+    with closing(sqlite3.connect(export.sqlite)) as db, db:
+        db.execute("UPDATE flow SET nodes=? WHERE name='官号'", (json.dumps(list(map(str, ids))),))
+    await cli(export, "--apply")
+    flow_id = export.flows["官号"]
+    nodes = await target.scalars(
+        sa.select(m.FlowNode.instance_id)
+        .where(m.FlowNode.flow_id == flow_id)
+        .order_by(m.FlowNode.node_index)
+    )
+    assert list(nodes) == ids
+    getters = await target.scalars(
+        sa.select(m.GetterState.getter_instance_id).where(m.GetterState.flow_id == flow_id)
+    )
+    assert set(getters) == {ids[0], ids[2]}
+
+
 async def test_commit_failure_restores_volume(export, target):
     # Fail *at COMMIT*, after publishing the file, not during an INSERT.
     await target.execute(
