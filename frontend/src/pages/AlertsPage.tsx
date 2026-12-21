@@ -197,13 +197,13 @@ export function AlertsPage() {
                       <div className="text-xs font-medium text-muted-foreground">
                         {t("alerts.deliveries")}
                       </div>
-                      {alert.deliveries.length === 0 ? (
+                      {(alert.deliveries ?? []).length === 0 ? (
                         <p className="text-xs text-muted-foreground">
                           {t("alerts.noDeliveries")}
                         </p>
                       ) : (
                         <div className="space-y-2">
-                          {alert.deliveries.map((del) => (
+                          {(alert.deliveries ?? []).map((del) => (
                             <div
                               key={del.id}
                               className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md border bg-muted/20 px-3 py-2"

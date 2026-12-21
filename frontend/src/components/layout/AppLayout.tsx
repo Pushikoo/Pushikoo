@@ -6,6 +6,7 @@ import {
   Bell,
   Boxes,
   Clock,
+  FlaskConical,
   FolderOpen,
   GitBranch,
   Languages,
@@ -31,7 +32,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/lib/theme";
 import { setAppLocale } from "@/i18n";
-import { useLogoutMutation, useFlowItemsQuery, useInstancesQuery } from "@/api/hooks";
+import {
+  useFlowItemsQuery,
+  useInstancesQuery,
+  useLogoutMutation,
+  useSystemSettingsQuery,
+} from "@/api/hooks";
 import { isMockMode } from "@/api/client";
 
 interface NavItem {
@@ -51,6 +57,8 @@ export function AppLayout() {
 
   const instancesQuery = useInstancesQuery();
   const itemsQuery = useFlowItemsQuery();
+  const systemQuery = useSystemSettingsQuery();
+  const pushDryRun = Boolean(systemQuery.data?.push_dry_run);
 
   const needsFixCount =
     instancesQuery.data?.filter((i) => i.needs_config_fix).length ?? 0;
@@ -312,6 +320,24 @@ export function AppLayout() {
             </DropdownMenu>
           </div>
         </header>
+
+        {pushDryRun && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/40 bg-warning/15 px-4 py-2 text-xs text-foreground lg:px-6"
+          >
+            <div className="flex items-center gap-2 font-medium">
+              <FlaskConical className="h-4 w-4 shrink-0 text-warning" />
+              <span>{t("system.dryRunBanner")}</span>
+            </div>
+            <NavLink
+              to="/system"
+              className="underline underline-offset-2 font-medium hover:opacity-80"
+            >
+              {t("system.dryRunBannerAction")}
+            </NavLink>
+          </div>
+        )}
 
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 py-6 lg:px-8">
           <Outlet />

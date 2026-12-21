@@ -1,28 +1,14 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "./generated/schema";
 import type { PushikooApiClient } from "./client";
-import { ApiError, extractApiError, notifyUnauthorized } from "./errors";
+import { extractApiError, notifyUnauthorized } from "./errors";
 import type {
-  AlertDelivery,
-  AlertKind,
-  AlertRecord,
   AuthSession,
   Flow,
-  FlowItem,
   FlowItemStatus,
   FlowRun,
-  FlowRunStatus,
-  HostCapabilities,
-  InFlightCall,
   JsonSchema,
-  Message,
-  MessageAuthor,
-  NodeExecution,
-  NodeExecutionStatus,
-  NodeSnapshot,
   PluginInfo,
-  PluginInstance,
-  SecretAwareConfig,
   SystemSettings,
 } from "./types";
 
@@ -33,35 +19,11 @@ function normalizeBaseUrl(raw?: string): string {
 }
 
 function adaptPlugin(raw: Schemas["PluginInfo"]): PluginInfo {
-  const calls: InFlightCall[] = (raw.in_flight_calls ?? []).map((item) => {
-    const c = item as Record<string, unknown>;
-    return {
-      call_id: String(c.call_id ?? ""),
-      instance_id: String(c.instance_id ?? ""),
-      instance_identifier:
-        typeof c.instance_identifier === "string"
-          ? c.instance_identifier
-          : undefined,
-      operation: String(c.operation ?? ""),
-      started_at: typeof c.started_at === "string" ? c.started_at : undefined,
-      deadline: String(c.deadline ?? ""),
-    };
-  });
   return {
     ...raw,
-    ui_url: raw.ui_url ?? (raw.has_ui ? `/plugins/${raw.name}/ui/` : null),
-    in_flight_calls: calls,
-    config_schema: (raw.config_schema ?? {}) as JsonSchema,
-    instance_config_schema: (raw.instance_config_schema ?? {}) as JsonSchema,
-  };
-}
-
-function adaptInstance(raw: Schemas["InstanceOut"]): PluginInstance {
-  return {
-    ...raw,
-    ui_url:
-      raw.ui_url ??
-      (raw.has_ui ? `/plugins/${raw.plugin_name}/ui/instances/${raw.id}/` : null),
+    config_schema: (raw.config_schema as JsonSchema | null) ?? null,
+    instance_config_schema:
+      (raw.instance_config_schema as JsonSchema | null) ?? null,
   };
 }
 
@@ -72,96 +34,21 @@ function adaptFlow(raw: Schemas["FlowOut"]): Flow {
   };
 }
 
-function adaptNodeExecution(raw: Schemas["NodeExecutionOut"]): NodeExecution {
-  return {
-    ...raw,
-    status: raw.status as NodeExecutionStatus,
-  };
-}
-
-function adaptSnapshot(raw: Schemas["NodeSnapshotOut"]): NodeSnapshot {
-  return {
-    ...raw,
-    status: raw.status as NodeSnapshot["status"],
-  };
-}
-
-function adaptFlowItem(raw: Schemas["FlowItemOut"]): FlowItem {
-  return {
-    ...raw,
-    status: raw.status as FlowItemStatus,
-    snapshots: (raw.snapshots ?? []).map(adaptSnapshot),
-  };
-}
-
 function adaptFlowRun(raw: Schemas["FlowRunOut"]): FlowRun {
   return {
     ...raw,
-    status: raw.status as FlowRunStatus,
-    node_executions: (raw.node_executions ?? []).map(adaptNodeExecution),
     item_counts: (raw.item_counts ?? {}) as Partial<Record<FlowItemStatus, number>>,
   };
 }
 
-function adaptMessage(raw: Schemas["MessageOut"]): Message {
-  let author: MessageAuthor | null = null;
-  if (raw.author && typeof raw.author === "object") {
-    const a = raw.author as Record<string, unknown>;
-    if (typeof a.name === "string" || typeof a.id === "string") {
-      author = {
-        id: String(a.id ?? ""),
-        name: String(a.name ?? a.id ?? ""),
-      };
-    }
-  }
-  return {
-    ...raw,
-    author,
-  };
-}
-
-function adaptAlert(raw: Schemas["AlertOut"]): AlertRecord {
-  return {
-    ...raw,
-    kind: raw.kind as AlertKind,
-    deliveries: (raw.deliveries ?? []) as AlertDelivery[],
-  };
-}
-
-function adaptSession(raw: Schemas["AuthSessionOut"]): AuthSession {
-  return {
-    token: raw.token,
-    user: {
-      id: raw.user.id ?? "admin",
-      name: raw.user.name ?? raw.user.id ?? "Admin",
-      method: raw.user.method === "oidc" ? "oidc" : "token",
-    },
-  };
-}
-
 function adaptSystemSettings(raw: Schemas["SystemSettingsOut"]): SystemSettings {
-  const caps = (raw.capabilities ?? {}) as Record<string, unknown>;
-  const capabilities: HostCapabilities = {
-    host_version: String(caps.host_version ?? "unknown"),
-    protocol: (caps.protocol === 1 ? 1 : 1),
-    host_boot_id: String(caps.host_boot_id ?? "unknown"),
-    markdown: "pushikoo-md-1",
-    max_upload_bytes:
-      typeof caps.max_upload_bytes === "number" ? caps.max_upload_bytes : 52_428_800,
-    public_url_enabled: Boolean(caps.public_url_enabled),
-    ui_proxy_enabled: Boolean(caps.ui_proxy_enabled),
-  };
   return {
+    ...raw,
     proxy: {
       http_proxy: raw.proxy.http_proxy ?? "",
       https_proxy: raw.proxy.https_proxy ?? "",
       no_proxy: raw.proxy.no_proxy ?? "",
     },
-    policy: raw.policy,
-    timezone: raw.timezone,
-    public_base_url: raw.public_base_url,
-    push_dry_run: raw.push_dry_run,
-    capabilities,
   };
 }
 
@@ -198,20 +85,17 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
     async getSession() {
       const res = await client.GET("/api/v1/auth/session");
       if (res.response.status === 401) return null;
-      const data = unwrap(res, { skipAuthRedirect: true });
-      return data ? adaptSession(data) : null;
+      return unwrap(res, { skipAuthRedirect: true }) ?? null;
     },
 
     async loginWithToken(token) {
       const res = await client.POST("/api/v1/auth/token", {
         body: { token },
       });
-      const data = unwrap(res, { skipAuthRedirect: true });
-      return adaptSession(data);
+      return unwrap(res, { skipAuthRedirect: true });
     },
 
     async loginWithOidc() {
-      // Redirects browser to backend OIDC login endpoint; resolves only on unexpected return.
       const redirect = `${window.location.pathname}${window.location.search}`;
       const safeRedirect = redirect.startsWith("/login") ? "/" : redirect;
       const query = new URLSearchParams({ redirect: safeRedirect }).toString();
@@ -258,15 +142,11 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
 
     // Instances
     async listInstances() {
-      const data = unwrap(await client.GET("/api/v1/instances"));
-      return data.map(adaptInstance);
+      return unwrap(await client.GET("/api/v1/instances"));
     },
 
     async createInstance(input) {
-      const data = unwrap(
-        await client.POST("/api/v1/instances", { body: input }),
-      );
-      return adaptInstance(data);
+      return unwrap(await client.POST("/api/v1/instances", { body: input }));
     },
 
     async deleteInstance(instanceId) {
@@ -285,20 +165,12 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
     },
 
     async saveInstanceConfig(instanceId, payload) {
-      const data = unwrap(
+      return unwrap(
         await client.PUT("/api/v1/instances/{instance_id}/config", {
           params: { path: { instance_id: instanceId } },
           body: payload,
         }),
       );
-      const record = data as Record<string, unknown>;
-      if (!record || !record.instance || !record.config) {
-        throw new ApiError(500, "Unexpected response from saveInstanceConfig");
-      }
-      return {
-        instance: adaptInstance(record.instance as Schemas["InstanceOut"]),
-        config: record.config as SecretAwareConfig,
-      };
     },
 
     // Flows
@@ -378,12 +250,11 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
     },
 
     async listFlowItems(params) {
-      const data = unwrap(
+      return unwrap(
         await client.GET("/api/v1/flows/items", {
           params: { query: params },
         }),
       );
-      return data.map(adaptFlowItem);
     },
 
     async retryFlowItem(itemId) {
@@ -396,21 +267,19 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
     },
 
     async dismissFlowItem(itemId) {
-      const data = unwrap(
+      return unwrap(
         await client.POST("/api/v1/flows/items/{item_id}/dismiss", {
           params: { path: { item_id: itemId } },
         }),
       );
-      return adaptFlowItem(data);
     },
 
     async resendUncertainItem(itemId) {
-      const data = unwrap(
+      return unwrap(
         await client.POST("/api/v1/flows/items/{item_id}/resend", {
           params: { path: { item_id: itemId } },
         }),
       );
-      return adaptFlowItem(data);
     },
 
     async manualSend(input) {
@@ -427,21 +296,19 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
 
     // Messages
     async listMessages(params) {
-      const data = unwrap(
+      return unwrap(
         await client.GET("/api/v1/messages", {
           params: { query: params },
         }),
       );
-      return data.map(adaptMessage);
     },
 
     async getMessage(messageId) {
-      const data = unwrap(
+      return unwrap(
         await client.GET("/api/v1/messages/{message_id}", {
           params: { path: { message_id: messageId } },
         }),
       );
-      return adaptMessage(data);
     },
 
     // Files
@@ -463,12 +330,11 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
 
     // Alerts
     async listAlerts() {
-      const data = unwrap(await client.GET("/api/v1/alerts"));
-      return data.map(adaptAlert);
+      return unwrap(await client.GET("/api/v1/alerts"));
     },
 
     async retryAlertDelivery(alertId, deliveryId) {
-      const data = unwrap(
+      return unwrap(
         await client.POST(
           "/api/v1/alerts/{alert_id}/deliveries/{delivery_id}/retry",
           {
@@ -478,7 +344,6 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
           },
         ),
       );
-      return adaptAlert(data);
     },
 
     async listAlertRecipients() {
@@ -512,16 +377,21 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
     async saveSystemSettings(patch) {
       const data = unwrap(
         await client.PATCH("/api/v1/system/settings", {
-          body: patch,
+          body: {
+            ...patch,
+            proxy: {
+              http_proxy: patch.proxy.http_proxy || null,
+              https_proxy: patch.proxy.https_proxy || null,
+              no_proxy: patch.proxy.no_proxy || null,
+            },
+          },
         }),
       );
       return adaptSystemSettings(data);
     },
 
     async pruneExecutions() {
-      const data = unwrap(await client.POST("/api/v1/system/prune"));
-      const count = (data as Record<string, unknown>)?.pruned_count;
-      return { pruned_count: typeof count === "number" ? count : 0 };
+      return unwrap(await client.POST("/api/v1/system/prune"));
     },
   };
 }

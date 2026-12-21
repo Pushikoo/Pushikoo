@@ -248,6 +248,11 @@ export function InstancesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs">{inst.plugin_name}</span>
                       <RoleBadge role={inst.plugin_role} />
+                      {!inst.registered && (
+                        <Badge variant="warning" className="text-[10px] px-1.5 py-0">
+                          {t("plugins.unregisteredBadge")}
+                        </Badge>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -316,7 +321,13 @@ export function InstancesPage() {
                         variant={inst.needs_config_fix ? "warning" : "outline"}
                         size="sm"
                         className="h-7 px-2.5 text-xs"
-                        onClick={() => setEditingInstance(inst)}
+                        disabled={!inst.registered}
+                        title={
+                          inst.registered
+                            ? t("instances.editConfig")
+                            : t("plugins.unregisteredConfigDisabled")
+                        }
+                        onClick={() => inst.registered && setEditingInstance(inst)}
                       >
                         <Settings2 className="h-3.5 w-3.5" />
                         {t("instances.editConfig")}
@@ -487,7 +498,9 @@ function InstanceConfigDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const cfgQuery = useInstanceConfigQuery(instance?.id ?? null);
+  const cfgQuery = useInstanceConfigQuery(
+    instance && instance.registered ? instance.id : null,
+  );
   const saveCfg = useSaveInstanceConfigMutation();
   const [draft, setDraft] = useState<unknown>({});
 
@@ -548,7 +561,7 @@ function InstanceConfigDialog({
           <LoadingState className="py-8" />
         ) : cfgQuery.isError ? (
           <ErrorState error={cfgQuery.error} onRetry={() => void cfgQuery.refetch()} />
-        ) : plugin ? (
+        ) : plugin && plugin.instance_config_schema ? (
           <div className="py-2">
             <JsonSchemaForm
               schema={plugin.instance_config_schema}
@@ -557,7 +570,11 @@ function InstanceConfigDialog({
               setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
             />
           </div>
-        ) : null}
+        ) : (
+          <p className="text-sm text-muted-foreground py-6 text-center">
+            {t("plugins.unregisteredConfigDisabled")}
+          </p>
+        )}
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

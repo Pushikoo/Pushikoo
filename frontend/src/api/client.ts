@@ -5,13 +5,17 @@ import type {
   CreateInstanceInput,
   CronSchedule,
   FileRecord,
+  FileStatus,
   Flow,
   FlowItem,
+  FlowItemStatus,
   FlowRun,
+  FlowRunStatus,
   ManualSendInput,
   Message,
   PluginInfo,
   PluginInstance,
+  PruneResult,
   SaveCronInput,
   SaveFlowInput,
   SecretAwareConfig,
@@ -66,11 +70,14 @@ export interface PushikooApiClient {
   deleteCron(cronId: string): Promise<void>;
 
   // Executions & FlowItems
-  listFlowRuns(params?: { flow_id?: string; status?: string }): Promise<FlowRun[]>;
+  listFlowRuns(params?: {
+    flow_id?: string;
+    status?: FlowRunStatus;
+  }): Promise<FlowRun[]>;
   listFlowItems(params?: {
     flow_id?: string;
     run_id?: string;
-    status?: string;
+    status?: FlowItemStatus;
   }): Promise<FlowItem[]>;
   retryFlowItem(itemId: string): Promise<FlowRun>;
   dismissFlowItem(itemId: string): Promise<FlowItem>;
@@ -85,7 +92,10 @@ export interface PushikooApiClient {
   getMessage(messageId: string): Promise<Message>;
 
   // Files
-  listFiles(params?: { status?: string; search?: string }): Promise<FileRecord[]>;
+  listFiles(params?: {
+    status?: FileStatus;
+    search?: string;
+  }): Promise<FileRecord[]>;
   getFile(fileId: string): Promise<FileRecord>;
 
   // Alerts
@@ -100,7 +110,7 @@ export interface PushikooApiClient {
   saveSystemSettings(
     patch: Omit<SystemSettings, "capabilities">,
   ): Promise<SystemSettings>;
-  pruneExecutions(): Promise<{ pruned_count: number }>;
+  pruneExecutions(): Promise<PruneResult>;
 }
 
 const API_MODE = import.meta.env.VITE_API_MODE || "http";

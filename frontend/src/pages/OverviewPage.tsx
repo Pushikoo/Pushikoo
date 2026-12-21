@@ -70,7 +70,7 @@ export function OverviewPage() {
   const uncertainItems = items.filter((i) => i.status === "uncertain");
   const failedItems = items.filter((i) => i.status === "failed");
   const failedDeliveries = alerts.reduce(
-    (sum, a) => sum + a.deliveries.filter((d) => d.status === "failed").length,
+    (sum, a) => sum + (a.deliveries ?? []).filter((d) => d.status === "failed").length,
     0,
   );
   const enabledCrons = crons.filter((c) => c.enabled).length;

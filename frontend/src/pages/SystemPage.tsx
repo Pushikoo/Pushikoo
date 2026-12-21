@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Save, Trash2 } from "lucide-react";
+import { Save, Trash2, FlaskConical } from "lucide-react";
 import { toast } from "sonner";
 import { isNotImplementedError } from "@/api/errors";
 import {
@@ -36,7 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatBytes } from "@/lib/utils";
+import { cn, formatBytes } from "@/lib/utils";
 import { useState } from "react";
 
 const TIMEZONES = [
@@ -382,17 +382,34 @@ export function SystemPage() {
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
-              <div className="space-y-0.5">
-                <Label
-                  htmlFor="push_dry_run"
-                  className="text-sm font-medium cursor-pointer"
-                >
-                  {t("system.pushDryRun")}
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("system.pushDryRunDesc")}
-                </p>
+            <div
+              className={cn(
+                "flex items-center justify-between gap-3 rounded-lg border px-4 py-3 sm:col-span-2 lg:col-span-3 transition-colors",
+                form.watch("push_dry_run")
+                  ? "border-warning/60 bg-warning/15"
+                  : "bg-muted/20",
+              )}
+            >
+              <div className="flex items-start gap-2.5">
+                <FlaskConical
+                  className={cn(
+                    "h-4 w-4 shrink-0 mt-0.5",
+                    form.watch("push_dry_run")
+                      ? "text-warning"
+                      : "text-muted-foreground",
+                  )}
+                />
+                <div className="space-y-0.5">
+                  <Label
+                    htmlFor="push_dry_run"
+                    className="text-sm font-semibold cursor-pointer"
+                  >
+                    {t("system.pushDryRun")}
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t("system.pushDryRunDesc")}
+                  </p>
+                </div>
               </div>
               <Switch
                 id="push_dry_run"

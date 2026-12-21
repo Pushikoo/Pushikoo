@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiClient } from "./client";
 import type {
   CreateInstanceInput,
+  FileStatus,
+  FlowItemStatus,
+  FlowRunStatus,
   ManualSendInput,
   SaveCronInput,
   SaveFlowInput,
@@ -16,14 +19,17 @@ export const queryKeys = {
   instanceConfig: (id: string) => ["instances", id, "config"] as const,
   flows: ["flows"] as const,
   crons: ["crons"] as const,
-  flowRuns: (params?: { flow_id?: string; status?: string }) =>
+  flowRuns: (params?: { flow_id?: string; status?: FlowRunStatus }) =>
     ["flowRuns", params ?? {}] as const,
-  flowItems: (params?: { flow_id?: string; run_id?: string; status?: string }) =>
-    ["flowItems", params ?? {}] as const,
+  flowItems: (params?: {
+    flow_id?: string;
+    run_id?: string;
+    status?: FlowItemStatus;
+  }) => ["flowItems", params ?? {}] as const,
   messages: (params?: { search?: string; getter_instance_id?: string }) =>
     ["messages", params ?? {}] as const,
   message: (id: string) => ["messages", id] as const,
-  files: (params?: { status?: string; search?: string }) =>
+  files: (params?: { status?: FileStatus; search?: string }) =>
     ["files", params ?? {}] as const,
   file: (id: string) => ["files", id] as const,
   alerts: ["alerts"] as const,
@@ -280,7 +286,7 @@ export function useDeleteCronMutation() {
 // Executions & FlowItems
 export function useFlowRunsQuery(params?: {
   flow_id?: string;
-  status?: string;
+  status?: FlowRunStatus;
 }) {
   return useQuery({
     queryKey: queryKeys.flowRuns(params),
@@ -291,7 +297,7 @@ export function useFlowRunsQuery(params?: {
 export function useFlowItemsQuery(params?: {
   flow_id?: string;
   run_id?: string;
-  status?: string;
+  status?: FlowItemStatus;
 }) {
   return useQuery({
     queryKey: queryKeys.flowItems(params),
@@ -361,7 +367,7 @@ export function useMessageQuery(messageId: string | null) {
 }
 
 // Files
-export function useFilesQuery(params?: { status?: string; search?: string }) {
+export function useFilesQuery(params?: { status?: FileStatus; search?: string }) {
   return useQuery({
     queryKey: queryKeys.files(params),
     queryFn: () => getApiClient().listFiles(params),

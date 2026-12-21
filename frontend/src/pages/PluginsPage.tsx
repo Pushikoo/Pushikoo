@@ -55,7 +55,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatRelativeTime } from "@/lib/utils";
+import { cn, formatRelativeTime } from "@/lib/utils";
 import { useEffect } from "react";
 
 export function PluginsPage() {
@@ -74,7 +74,7 @@ export function PluginsPage() {
     return (pluginsQuery.data ?? []).filter((p) => {
       if (roleFilter !== "all" && p.role !== roleFilter) return false;
       if (statusFilter !== "all" && p.status !== statusFilter) return false;
-      if (q && !p.name.toLowerCase().includes(q) && !p.url.toLowerCase().includes(q)) {
+      if (q && !p.name.toLowerCase().includes(q) && !(p.url ?? "").toLowerCase().includes(q)) {
         return false;
       }
       return true;
@@ -191,13 +191,29 @@ export function PluginsPage() {
             </TableHeader>
             <TableBody>
               {filtered.map((plugin) => (
-                <TableRow key={plugin.name}>
+                <TableRow
+                  key={plugin.name}
+                  className={cn(
+                    plugin.needs_config_fix && "bg-warning/8 hover:bg-warning/12",
+                  )}
+                >
                   <TableCell>
                     <div className="space-y-1 min-w-[220px]">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-xs font-semibold">
                           {plugin.name}
                         </span>
+                        {!plugin.registered && (
+                          <Badge variant="warning" className="text-[10px] px-1.5 py-0">
+                            {t("plugins.unregisteredBadge")}
+                          </Badge>
+                        )}
+                        {plugin.needs_config_fix && (
+                          <Badge variant="warning" className="text-[10px] px-1.5 py-0">
+                            <AlertTriangle className="h-3 w-3" />
+                            {t("instances.needsFixBadge")}
+                          </Badge>
+                        )}
                         {plugin.has_ui && (
                           <Badge variant="outline" className="text-[10px] px-1.5 py-0">
                             {t("plugins.uiProxyEnabled")}
@@ -205,11 +221,16 @@ export function PluginsPage() {
                         )}
                       </div>
                       <div className="text-[11px] text-muted-foreground font-mono">
-                        {plugin.url} ·{" "}
+                        {plugin.url ?? "—"} ·{" "}
                         {t("plugins.instanceCount", {
                           count: plugin.instance_count,
                         })}
                       </div>
+                      {plugin.needs_config_fix && plugin.config_errors.length > 0 && (
+                        <div className="text-[11px] font-mono text-destructive">
+                          {plugin.config_errors.join("; ")}
+                        </div>
+                      )}
                       {plugin.duplicate_instance && (
                         <div className="flex items-start gap-1.5 rounded bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -237,24 +258,28 @@ export function PluginsPage() {
                   </TableCell>
                   <TableCell>
                     <div className="space-y-0.5 text-xs">
-                      <div className="font-mono">v{plugin.version}</div>
+                      <div className="font-mono">
+                        {plugin.version ? `v${plugin.version}` : "—"}
+                      </div>
                       <div className="text-[11px] text-muted-foreground">
-                        {t("plugins.protocolVersion", {
-                          version: plugin.protocol,
-                        })}
+                        {plugin.protocol != null
+                          ? t("plugins.protocolVersion", {
+                              version: plugin.protocol,
+                            })
+                          : t("plugins.unregisteredBadge")}
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    {plugin.in_flight_calls.length > 0 ? (
+                    {(plugin.in_flight_calls ?? []).length > 0 ? (
                       <div className="space-y-1">
                         <Badge variant="info" className="text-[11px]">
                           <Activity className="h-3 w-3 animate-pulse" />
                           {t("plugins.inFlightCalls", {
-                            count: plugin.in_flight_calls.length,
+                            count: (plugin.in_flight_calls ?? []).length,
                           })}
                         </Badge>
-                        {plugin.in_flight_calls.map((c) => (
+                        {(plugin.in_flight_calls ?? []).map((c) => (
                           <div
                             key={c.call_id}
                             className="text-[11px] font-mono text-muted-foreground"
@@ -312,11 +337,16 @@ export function PluginsPage() {
                         </Button>
                       )}
                       <Button
-                        variant="ghost"
+                        variant={plugin.needs_config_fix ? "warning" : "ghost"}
                         size="icon-sm"
-                        title={t("plugins.pluginConfig")}
+                        disabled={!plugin.registered}
+                        title={
+                          plugin.registered
+                            ? t("plugins.pluginConfig")
+                            : t("plugins.unregisteredConfigDisabled")
+                        }
                         aria-label={t("plugins.pluginConfig")}
-                        onClick={() => setConfigPlugin(plugin)}
+                        onClick={() => plugin.registered && setConfigPlugin(plugin)}
                       >
                         <Settings2 className="h-4 w-4" />
                       </Button>
@@ -366,7 +396,9 @@ function PluginConfigDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const cfgQuery = usePluginConfigQuery(plugin?.name ?? null);
+  const cfgQuery = usePluginConfigQuery(
+    plugin && plugin.registered ? plugin.name : null,
+  );
   const saveCfg = useSavePluginConfigMutation();
   const [draft, setDraft] = useState<unknown>({});
 
@@ -376,9 +408,10 @@ function PluginConfigDialog({
     }
   }, [cfgQuery.data]);
 
+  const schema = plugin?.config_schema ?? null;
   const hasProps =
-    Boolean(plugin?.config_schema.properties) &&
-    Object.keys(plugin?.config_schema.properties ?? {}).length > 0;
+    Boolean(schema?.properties) &&
+    Object.keys(schema?.properties ?? {}).length > 0;
 
   const handleSave = async () => {
     if (!plugin) return;
@@ -413,10 +446,10 @@ function PluginConfigDialog({
             {t("plugins.noConfigFields")}
           </p>
         ) : (
-          plugin && (
+          plugin && schema && (
             <div className="py-2">
               <JsonSchemaForm
-                schema={plugin.config_schema}
+                schema={schema}
                 value={draft}
                 onChange={setDraft}
                 setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}

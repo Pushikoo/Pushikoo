@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import "@/i18n";
+import { ThemeProvider } from "@/lib/theme";
+import * as clientModule from "@/api/client";
+import { AppLayout } from "./AppLayout";
+
+describe("AppLayout dry-run banner", () => {
+  it("shows global warning banner when push_dry_run is enabled", async () => {
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listInstances: vi.fn().mockResolvedValue([]),
+      listFlowItems: vi.fn().mockResolvedValue([]),
+      getSystemSettings: vi.fn().mockResolvedValue({
+        proxy: { http_proxy: "", https_proxy: "", no_proxy: "" },
+        policy: {
+          article_max_days: 180,
+          getter_list_retry_delays: [5, 10, 50],
+          getter_fetch_retries: 3,
+          run_on_startup: false,
+          flow_timeout_seconds: 600,
+          warning_retry_max_hours: 24,
+        },
+        timezone: "Asia/Shanghai",
+        public_base_url: "",
+        push_dry_run: true,
+        capabilities: {
+          host_version: "1.0.0",
+          protocol: 1,
+          host_boot_id: "b-1",
+          markdown: "pushikoo-md-1",
+          max_upload_bytes: 52_428_800,
+          public_url_enabled: false,
+          ui_proxy_enabled: true,
+        },
+      }),
+    } as unknown as clientModule.PushikooApiClient);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ThemeProvider>
+          <MemoryRouter>
+            <AppLayout />
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText(/当前已开启「推送空跑模式（Dry Run）」/),
+    ).toBeInTheDocument();
+  });
+});

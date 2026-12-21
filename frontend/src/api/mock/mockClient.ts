@@ -120,6 +120,9 @@ export function createMockApiClient(): PushikooApiClient {
       await delay(80);
       const plugin = state.plugins.find((p) => p.name === pluginName);
       if (!plugin) throw new Error(`Plugin not found: ${pluginName}`);
+      if (!plugin.registered || !plugin.config_schema) {
+        throw new Error(`Plugin not registered: ${pluginName}`);
+      }
       const raw = state.pluginConfigs[pluginName] ?? {};
       return buildSecretConfig(raw, plugin.config_schema);
     },
@@ -128,6 +131,9 @@ export function createMockApiClient(): PushikooApiClient {
       await delay(140);
       const plugin = state.plugins.find((p) => p.name === pluginName);
       if (!plugin) throw new Error(`Plugin not found: ${pluginName}`);
+      if (!plugin.registered || !plugin.config_schema) {
+        throw new Error(`Plugin not registered: ${pluginName}`);
+      }
       const prev = state.pluginConfigs[pluginName] ?? {};
       const merged = mergeWriteOnlyFields(
         prev,
@@ -136,6 +142,8 @@ export function createMockApiClient(): PushikooApiClient {
         plugin.config_schema,
       ) as Record<string, unknown>;
       state.pluginConfigs[pluginName] = merged;
+      plugin.needs_config_fix = false;
+      plugin.config_errors = [];
       return buildSecretConfig(merged, plugin.config_schema);
     },
 
@@ -179,16 +187,19 @@ export function createMockApiClient(): PushikooApiClient {
       }
       const id = makeId("inst");
       const nowIso = new Date().toISOString();
-      const errors = validateAgainstSchema(
-        {},
-        plugin.instance_config_schema,
-        plugin.instance_config_schema,
-      );
+      const errors = plugin.instance_config_schema
+        ? validateAgainstSchema(
+            {},
+            plugin.instance_config_schema,
+            plugin.instance_config_schema,
+          )
+        : [];
       const instance = {
         id,
         plugin_name: plugin.name,
         plugin_role: plugin.role,
         identifier: input.identifier,
+        registered: plugin.registered,
         needs_config_fix: errors.length > 0,
         config_errors: errors,
         has_ui: plugin.has_ui,
@@ -218,6 +229,9 @@ export function createMockApiClient(): PushikooApiClient {
       if (!inst) throw new Error(`Instance not found: ${instanceId}`);
       const plugin = state.plugins.find((p) => p.name === inst.plugin_name);
       if (!plugin) throw new Error(`Plugin not found: ${inst.plugin_name}`);
+      if (!plugin.registered || !plugin.instance_config_schema) {
+        throw new Error(`Plugin not registered: ${inst.plugin_name}`);
+      }
       const raw = state.instanceConfigs[instanceId] ?? {};
       return buildSecretConfig(raw, plugin.instance_config_schema);
     },
@@ -228,6 +242,9 @@ export function createMockApiClient(): PushikooApiClient {
       if (!inst) throw new Error(`Instance not found: ${instanceId}`);
       const plugin = state.plugins.find((p) => p.name === inst.plugin_name);
       if (!plugin) throw new Error(`Plugin not found: ${inst.plugin_name}`);
+      if (!plugin.registered || !plugin.instance_config_schema) {
+        throw new Error(`Plugin not registered: ${inst.plugin_name}`);
+      }
       const prev = state.instanceConfigs[instanceId] ?? {};
       const merged = mergeWriteOnlyFields(
         prev,
@@ -458,7 +475,8 @@ export function createMockApiClient(): PushikooApiClient {
       item.status = "done";
       item.last_error = null;
       item.updated_at = nowIso;
-      const lastSnap = item.snapshots[item.snapshots.length - 1];
+      const snaps = item.snapshots ?? [];
+      const lastSnap = snaps[snaps.length - 1];
       if (lastSnap) {
         lastSnap.status = "ok";
         lastSnap.error = null;
@@ -584,7 +602,7 @@ export function createMockApiClient(): PushikooApiClient {
       await delay(140);
       const alert = state.alerts.find((a) => a.id === alertId);
       if (!alert) throw new Error(`Alert not found: ${alertId}`);
-      const delivery = alert.deliveries.find((d) => d.id === deliveryId);
+      const delivery = (alert.deliveries ?? []).find((d) => d.id === deliveryId);
       if (!delivery) throw new Error(`Delivery not found: ${deliveryId}`);
       delivery.status = "pending";
       delivery.next_retry_at = new Date(Date.now() + 30_000).toISOString();

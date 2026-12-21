@@ -30,6 +30,7 @@ import { ManualSendDialog } from "@/components/common/ManualSendDialog";
 import {
   ItemStatusBadge,
   NodeStatusBadge,
+  PushDeliveryStatusBadge,
   RoleBadge,
   RunStatusBadge,
 } from "@/components/common/StatusBadges";
@@ -301,11 +302,16 @@ export function ExecutionsPage() {
                         {run.id}
                       </TableCell>
                       <TableCell className="font-medium text-sm">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span>{run.flow_name}</span>
                           {run.is_baseline && (
                             <Badge variant="outline" className="text-[10px]">
                               {t("executions.nodeStatus.baseline")}
+                            </Badge>
+                          )}
+                          {run.push_dry_run && (
+                            <Badge variant="info" className="text-[10px]">
+                              {t("executions.dryRunBadge")}
                             </Badge>
                           )}
                         </div>
@@ -384,6 +390,7 @@ export function ExecutionsPage() {
                   <TableRow>
                     <TableHead>{t("executions.colItem")}</TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
+                    <TableHead>{t("executions.colDeliveries")}</TableHead>
                     <TableHead>{t("executions.colNode")}</TableHead>
                     <TableHead>{t("common.time")}</TableHead>
                     <TableHead className="text-right">
@@ -416,7 +423,33 @@ export function ExecutionsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <ItemStatusBadge status={item.status} />
+                        <div className="flex flex-wrap items-center gap-1">
+                          <ItemStatusBadge status={item.status} />
+                          {item.push_dry_run && (
+                            <Badge variant="info" className="text-[10px]">
+                              {t("executions.dryRunBadge")}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {item.deliveries.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {item.deliveries.map((d) => (
+                              <div
+                                key={d.id}
+                                className="inline-flex items-center gap-1"
+                              >
+                                <span className="text-[11px] font-mono text-muted-foreground">
+                                  {d.instance_label.split(" / ").pop() ?? d.instance_label}:
+                                </span>
+                                <PushDeliveryStatusBadge status={d.status} />
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="text-xs font-mono text-muted-foreground">
                         {item.current_node_label ?? "—"}
@@ -600,7 +633,7 @@ function RunDetailDialog({
                 {t("executions.nodeTimeline")}
               </h4>
               <div className="space-y-2">
-                {run.node_executions.map((ne) => (
+                {(run.node_executions ?? []).map((ne) => (
                   <div
                     key={ne.id}
                     className="rounded-md border p-3 space-y-1.5 bg-card"
@@ -681,7 +714,7 @@ function RunDetailDialog({
   );
 }
 
-function SnapshotDialog({
+export function SnapshotDialog({
   item,
   onClose,
 }: {
@@ -705,7 +738,73 @@ function SnapshotDialog({
         </DialogHeader>
 
         {item && (
-          <div className="space-y-4">
+          <div className="space-y-5">
+            {/* Per-pusher deliveries */}
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium">
+                {t("executions.deliveriesTitle")}
+              </h4>
+              {item.deliveries.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("executions.noDeliveries")}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {item.deliveries.map((del) => (
+                    <div
+                      key={del.id}
+                      className={cn(
+                        "rounded-lg border p-3 space-y-2 bg-card",
+                        del.status === "dry_run" && "border-info/40 bg-info/5",
+                        del.status === "uncertain" && "border-warning/40 bg-warning/8",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            #{del.node_index + 1}
+                          </Badge>
+                          <span className="text-xs font-mono font-medium truncate">
+                            {del.instance_label}
+                          </span>
+                          <PushDeliveryStatusBadge status={del.status} />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
+                          <span>
+                            {t("executions.attemptsLabel", {
+                              count: del.attempts,
+                            })}
+                          </span>
+                          {del.call_id && (
+                            <span>
+                              {t("executions.callIdLabel")}: {del.call_id}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {del.last_error && (
+                        <p className="text-xs font-mono text-destructive rounded bg-destructive/8 px-2 py-1">
+                          {del.last_error}
+                        </p>
+                      )}
+                      {del.payload && (
+                        <div className="space-y-1">
+                          <div className="text-[11px] font-medium text-muted-foreground">
+                            {del.status === "dry_run"
+                              ? t("executions.dryRunPayloadTitle")
+                              : t("executions.deliveryPayloadTitle")}
+                          </div>
+                          <pre className="rounded-md border bg-background p-2.5 text-[11px] font-mono whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
+                            {JSON.stringify(del.payload, null, 2)}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="flex justify-end">
               <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
                 <button
@@ -735,13 +834,13 @@ function SnapshotDialog({
               </div>
             </div>
 
-            {item.snapshots.length === 0 ? (
+            {(item.snapshots ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">
                 {t("executions.noSnapshots")}
               </p>
             ) : (
               <div className="space-y-3">
-                {item.snapshots.map((snap, idx) => (
+                {(item.snapshots ?? []).map((snap, idx) => (
                   <div
                     key={`${snap.instance_id}-${idx}`}
                     className="rounded-lg border p-3.5 space-y-2.5 bg-card"
@@ -762,11 +861,13 @@ function SnapshotDialog({
                           variant={
                             snap.status === "ok"
                               ? "success"
-                              : snap.status === "dropped"
-                                ? "muted"
-                                : snap.status === "uncertain"
-                                  ? "warning"
-                                  : "destructive"
+                              : snap.status === "dry_run"
+                                ? "info"
+                                : snap.status === "dropped"
+                                  ? "muted"
+                                  : snap.status === "uncertain"
+                                    ? "warning"
+                                    : "destructive"
                           }
                         >
                           {snap.status}

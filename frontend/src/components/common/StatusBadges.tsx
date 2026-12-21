@@ -7,6 +7,7 @@ import type {
   NodeExecutionStatus,
   PluginRole,
   PluginStatus,
+  PushDeliveryStatus,
 } from "@/api/types";
 import { useTranslation } from "react-i18next";
 
@@ -98,10 +99,31 @@ export function DeliveryStatusBadge({ status }: { status: AlertDeliveryStatus })
   const variant =
     status === "sent"
       ? "success"
-      : status === "pending"
-        ? "warning"
-        : "destructive";
+      : status === "dry_run"
+        ? "info"
+        : status === "pending"
+          ? "warning"
+          : "destructive";
   return (
     <Badge variant={variant}>{t(`alerts.deliveryStatus.${status}`)}</Badge>
+  );
+}
+
+export function PushDeliveryStatusBadge({ status }: { status: PushDeliveryStatus }) {
+  const { t } = useTranslation();
+  const variant =
+    status === "sent"
+      ? "success"
+      : status === "dry_run"
+        ? "info"
+        : status === "sending" || status === "pending"
+          ? "secondary"
+          : status === "uncertain"
+            ? "warning"
+            : status === "dismissed"
+              ? "muted"
+              : "destructive";
+  return (
+    <Badge variant={variant}>{t(`executions.pushStatus.${status}`)}</Badge>
   );
 }
