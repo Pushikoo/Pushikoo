@@ -104,7 +104,6 @@ export function CronsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("crons.title")}
-        description={t("crons.subtitle")}
         badge={
           <Badge variant="muted" className="font-mono">
             <Clock />

@@ -106,7 +106,6 @@ export function MessagesPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("messages.title")}
-        description={t("messages.subtitle")}
         actions={
           selectedIds.length > 0 ? (
             <Button size="sm" onClick={() => setResendIds(selectedIds)}>

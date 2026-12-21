@@ -223,10 +223,7 @@ export function ExecutionsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={t("executions.title")}
-        description={t("executions.subtitle")}
-      />
+      <PageHeader title={t("executions.title")} />
 
       {uncertainCount > 0 && (
         <Alert variant="warning">
@@ -328,7 +325,7 @@ export function ExecutionsPage() {
         <TabsContent value="runs">
           <Card className="gap-0 py-0">
             {runsQuery.isLoading ? (
-              <TableSkeleton rows={6} cols={8} />
+              <TableSkeleton rows={6} cols={7} />
             ) : runsQuery.isError ? (
               <ErrorState
                 error={runsQuery.error}
@@ -345,7 +342,6 @@ export function ExecutionsPage() {
                   <TableRow>
                     <TableHead className="pl-4">{t("executions.colRun")}</TableHead>
                     <TableHead>{t("executions.colFlow")}</TableHead>
-                    <TableHead>{t("executions.colKind")}</TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
                     <TableHead>{t("executions.colCounts")}</TableHead>
                     <TableHead className="text-right">
@@ -366,6 +362,11 @@ export function ExecutionsPage() {
                       <TableCell className="text-sm font-medium">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span>{run.flow_name}</span>
+                          {run.kind !== "scheduled" && (
+                            <Badge variant="muted">
+                              {t(`executions.runKind.${run.kind}`)}
+                            </Badge>
+                          )}
                           {run.is_baseline && (
                             <Badge variant="outline">
                               {t("executions.nodeStatus.baseline")}
@@ -377,11 +378,6 @@ export function ExecutionsPage() {
                             </Badge>
                           )}
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="muted">
-                          {t(`executions.runKind.${run.kind}`)}
-                        </Badge>
                       </TableCell>
                       <TableCell>
                         <RunStatusBadge status={run.status} />
@@ -440,7 +436,7 @@ export function ExecutionsPage() {
         <TabsContent value="items">
           <Card className="gap-0 py-0">
             {itemsQuery.isLoading ? (
-              <TableSkeleton rows={6} cols={6} />
+              <TableSkeleton rows={6} cols={5} />
             ) : itemsQuery.isError ? (
               <ErrorState
                 error={itemsQuery.error}
@@ -458,7 +454,6 @@ export function ExecutionsPage() {
                     <TableHead className="pl-4">{t("executions.colItem")}</TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
                     <TableHead>{t("executions.colDeliveries")}</TableHead>
-                    <TableHead>{t("executions.colNode")}</TableHead>
                     <TableHead>{t("common.time")}</TableHead>
                     <TableHead className="pr-4 text-right">
                       {t("common.actions")}
@@ -501,7 +496,15 @@ export function ExecutionsPage() {
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {item.deliveries.length === 0 ? (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span
+                            className="font-mono text-xs text-muted-foreground"
+                            title={item.current_node_label ?? undefined}
+                          >
+                            {item.current_node_label
+                              ? item.current_node_label.split(" / ").pop() ??
+                                item.current_node_label
+                              : "—"}
+                          </span>
                         ) : (
                           <div className="flex flex-col gap-1">
                             {item.deliveries.map((d) => (
@@ -509,7 +512,7 @@ export function ExecutionsPage() {
                                 key={d.id}
                                 className="inline-flex items-center gap-1.5"
                               >
-                                <span className="max-w-28 truncate font-mono text-[11px] text-muted-foreground">
+                                <span className="max-w-32 truncate font-mono text-[11px] text-muted-foreground">
                                   {d.instance_label.split(" / ").pop() ??
                                     d.instance_label}
                                 </span>
@@ -518,11 +521,6 @@ export function ExecutionsPage() {
                             ))}
                           </div>
                         )}
-                      </TableCell>
-                      <TableCell className="max-w-40 truncate font-mono text-xs text-muted-foreground" title={item.current_node_label ?? undefined}>
-                        {item.current_node_label
-                          ? item.current_node_label.split(" / ").pop() ?? item.current_node_label
-                          : "—"}
                       </TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground tabular-nums whitespace-nowrap">
                         {formatDateTime(

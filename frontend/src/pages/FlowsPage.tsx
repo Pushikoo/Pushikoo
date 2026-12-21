@@ -5,11 +5,14 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Download,
   GitBranch,
   History,
   Pencil,
   Play,
   Plus,
+  Send,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { toast } from "@/components/ui/toast";
@@ -78,6 +81,20 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+function shortPluginName(pluginName: string): string {
+  return pluginName
+    .replace(/^pushikoo-(getter|processer|pusher)-/i, "")
+    .replace(/^pushikoo-/i, "")
+    .replace(/-(getter|processer|pusher)$/i, "");
+}
+
+function roleIcon(role?: PluginInstance["plugin_role"]) {
+  if (role === "getter") return <Download />;
+  if (role === "processer") return <SlidersHorizontal />;
+  if (role === "pusher") return <Send />;
+  return null;
+}
+
 export function FlowsPage() {
   const { t } = useTranslation();
   const flowsQuery = useFlowsQuery();
@@ -118,7 +135,6 @@ export function FlowsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("flows.title")}
-        description={t("flows.subtitle")}
         actions={
           <Button size="sm" onClick={() => setEditingFlow("new")}>
             <Plus data-icon="inline-start" />
@@ -129,7 +145,7 @@ export function FlowsPage() {
 
       <Card className="gap-0 py-0">
         {flowsQuery.isLoading || instancesQuery.isLoading ? (
-          <TableSkeleton rows={4} cols={5} />
+          <TableSkeleton rows={4} cols={4} />
         ) : flowsQuery.isError ? (
           <ErrorState
             error={flowsQuery.error}
@@ -153,7 +169,6 @@ export function FlowsPage() {
               <TableRow>
                 <TableHead className="pl-4">{t("flows.colName")}</TableHead>
                 <TableHead>{t("flows.colPipeline")}</TableHead>
-                <TableHead>{t("flows.colImageMode")}</TableHead>
                 <TableHead className="text-right">{t("flows.colCrons")}</TableHead>
                 <TableHead className="pr-4 text-right">
                   {t("flows.colActions")}
@@ -165,33 +180,62 @@ export function FlowsPage() {
                 <TableRow key={flow.id}>
                   <TableCell className="pl-4">
                     <div className="flex min-w-40 flex-col gap-0.5">
-                      <span className="text-sm font-medium">{flow.name}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-medium">{flow.name}</span>
+                        {flow.image_mode === "strict" && (
+                          <Badge variant="warning">
+                            {t("flows.imageModeStrict")}
+                          </Badge>
+                        )}
+                      </div>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {flow.id}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-normal">
                     <div className="flex flex-wrap items-center gap-1.5 py-0.5">
                       {flow.nodes.map((nodeId, idx) => {
                         const inst = instanceMap[nodeId];
+                        const label = inst
+                          ? `${shortPluginName(inst.plugin_name)} / ${inst.identifier}`
+                          : nodeId;
+                        const badgeEl = (
+                          <Badge
+                            variant={
+                              inst?.plugin_role === "getter"
+                                ? "info"
+                                : inst?.plugin_role === "processer"
+                                  ? "secondary"
+                                  : "default"
+                            }
+                            className="font-mono"
+                          >
+                            {roleIcon(inst?.plugin_role)}
+                            {label}
+                          </Badge>
+                        );
                         return (
                           <span
                             key={`${nodeId}-${idx}`}
                             className="inline-flex items-center gap-1.5"
                           >
-                            <Badge
-                              variant={
-                                inst?.plugin_role === "getter"
-                                  ? "info"
-                                  : inst?.plugin_role === "processer"
-                                    ? "secondary"
-                                    : "default"
-                              }
-                              className="font-mono"
-                            >
-                              {inst ? inst.identifier : nodeId}
-                            </Badge>
+                            {inst ? (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={<span className="inline-flex cursor-default" />}
+                                >
+                                  {badgeEl}
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <span className="font-mono text-xs">
+                                    {inst.plugin_name}
+                                  </span>
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              badgeEl
+                            )}
                             {idx < flow.nodes.length - 1 && (
                               <ArrowRight
                                 className="size-3 shrink-0 text-muted-foreground"
@@ -202,17 +246,6 @@ export function FlowsPage() {
                         );
                       })}
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    {flow.image_mode === "strict" ? (
-                      <Badge variant="warning">
-                        {t("flows.imageModeStrict")}
-                      </Badge>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        {t("flows.imageModeDegrade")}
-                      </span>
-                    )}
                   </TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
                     {cronCountMap[flow.id] ?? 0}

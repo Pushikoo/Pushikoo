@@ -105,10 +105,7 @@ export function AlertsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={t("alerts.title")}
-        description={t("alerts.subtitle")}
-      />
+      <PageHeader title={t("alerts.title")} />
 
       <Tabs defaultValue="alerts">
         <TabsList>
@@ -135,7 +132,6 @@ export function AlertsPage() {
               <EmptyState
                 icon={<Bell />}
                 title={t("alerts.alertsEmptyTitle")}
-                description={t("alerts.alertsEmptyDesc")}
               />
             </Card>
           ) : (

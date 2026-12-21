@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -112,7 +111,6 @@ export function LoginPage() {
         <Card>
           <CardHeader className="text-center">
             <CardTitle>{t("login.title")}</CardTitle>
-            <CardDescription>{t("login.subtitle")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">

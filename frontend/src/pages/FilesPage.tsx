@@ -105,10 +105,7 @@ export function FilesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={t("files.title")}
-        description={t("files.subtitle")}
-      />
+      <PageHeader title={t("files.title")} />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
@@ -169,7 +166,7 @@ export function FilesPage() {
           <FilesGridSkeleton />
         ) : (
           <Card className="gap-0 py-0">
-            <TableSkeleton rows={6} cols={7} />
+            <TableSkeleton rows={6} cols={6} />
           </Card>
         )
       ) : filesQuery.isError ? (
@@ -270,7 +267,6 @@ export function FilesPage() {
                 <TableHead className="pl-4">{t("files.colFile")}</TableHead>
                 <TableHead>{t("files.colType")}</TableHead>
                 <TableHead className="text-right">{t("files.colSize")}</TableHead>
-                <TableHead>{t("files.colStatus")}</TableHead>
                 <TableHead className="text-right">{t("files.colRefs")}</TableHead>
                 <TableHead>{t("files.colCreated")}</TableHead>
                 <TableHead className="pr-4 text-right">
@@ -283,7 +279,12 @@ export function FilesPage() {
                 <TableRow key={file.id}>
                   <TableCell className="pl-4">
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium">{file.filename}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-medium">{file.filename}</span>
+                        {file.status === "pending" && (
+                          <Badge variant="warning">{file.status}</Badge>
+                        )}
+                      </div>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {file.id}
                       </span>
@@ -297,15 +298,6 @@ export function FilesPage() {
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs tabular-nums">
                     {formatBytes(file.size)}
-                  </TableCell>
-                  <TableCell>
-                    {file.status === "pending" ? (
-                      <Badge variant="warning">{file.status}</Badge>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        {file.status}
-                      </span>
-                    )}
                   </TableCell>
                   <TableCell className="text-right text-xs tabular-nums">
                     {file.ref_count}

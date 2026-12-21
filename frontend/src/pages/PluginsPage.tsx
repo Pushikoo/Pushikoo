@@ -208,7 +208,7 @@ export function PluginsPage() {
 
       <Card className="gap-0 py-0">
         {pluginsQuery.isLoading ? (
-          <TableSkeleton rows={5} cols={7} />
+          <TableSkeleton rows={5} cols={6} />
         ) : pluginsQuery.isError ? (
           <ErrorState
             error={pluginsQuery.error}
@@ -234,7 +234,6 @@ export function PluginsPage() {
                 <TableHead>{t("plugins.colRole")}</TableHead>
                 <TableHead>{t("plugins.colStatus")}</TableHead>
                 <TableHead>{t("plugins.colVersion")}</TableHead>
-                <TableHead>{t("plugins.colInFlight")}</TableHead>
                 <TableHead>{t("plugins.colHeartbeat")}</TableHead>
                 <TableHead className="pr-4 text-right">
                   {t("plugins.colActions")}
@@ -297,6 +296,24 @@ export function PluginsPage() {
                           </span>
                         </div>
                       )}
+                      {(plugin.in_flight_calls ?? []).length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <Badge variant="info">
+                            <Activity className="animate-pulse" />
+                            {t("plugins.inFlightCalls", {
+                              count: (plugin.in_flight_calls ?? []).length,
+                            })}
+                          </Badge>
+                          {(plugin.in_flight_calls ?? []).map((c) => (
+                            <span
+                              key={c.call_id}
+                              className="font-mono text-[11px] text-muted-foreground"
+                            >
+                              {c.call_id} {c.instance_identifier}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -310,36 +327,15 @@ export function PluginsPage() {
                       <span className="font-mono">
                         {plugin.version ? `v${plugin.version}` : "—"}
                       </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        {plugin.protocol != null
-                          ? t("plugins.protocolVersion", {
+                      {plugin.status === "incompatible" &&
+                        plugin.protocol != null && (
+                          <span className="text-[11px] text-warning-subtle-foreground">
+                            {t("plugins.protocolVersion", {
                               version: plugin.protocol,
-                            })
-                          : t("plugins.unregisteredBadge")}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="whitespace-normal">
-                    {(plugin.in_flight_calls ?? []).length > 0 ? (
-                      <div className="flex max-w-48 flex-col gap-1">
-                        <Badge variant="info">
-                          <Activity className="animate-pulse" />
-                          {t("plugins.inFlightCalls", {
-                            count: (plugin.in_flight_calls ?? []).length,
-                          })}
-                        </Badge>
-                        {(plugin.in_flight_calls ?? []).map((c) => (
-                          <span
-                            key={c.call_id}
-                            className="truncate font-mono text-[11px] text-muted-foreground"
-                          >
-                            {c.call_id} {c.instance_identifier}
+                            })}
                           </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
+                        )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground tabular-nums">
                     {formatRelativeTime(

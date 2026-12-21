@@ -214,7 +214,6 @@ export function SystemPage() {
     >
       <PageHeader
         title={t("system.title")}
-        description={t("system.subtitle")}
         actions={
           <Button type="submit" size="sm" disabled={saveSys.isPending}>
             {saveSys.isPending ? (
@@ -232,7 +231,6 @@ export function SystemPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("system.sectionNetwork")}</CardTitle>
-            <CardDescription>{t("system.sectionNetworkDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldGroup className="gap-4">
@@ -275,7 +273,6 @@ export function SystemPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("system.sectionRegion")}</CardTitle>
-            <CardDescription>{t("system.sectionRegionDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldGroup className="gap-4">
@@ -327,7 +324,6 @@ export function SystemPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>{t("system.sectionPolicy")}</CardTitle>
-            <CardDescription>{t("system.sectionPolicyDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -475,9 +471,6 @@ export function SystemPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("system.sectionCapabilities")}</CardTitle>
-            <CardDescription>
-              {t("system.sectionCapabilitiesDesc")}
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 gap-3 text-xs">

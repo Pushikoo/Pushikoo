@@ -108,10 +108,7 @@ export function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader
-        title={t("overview.title")}
-        description={t("overview.subtitle")}
-      />
+      <PageHeader title={t("overview.title")} />
 
       {/* Unified hairline KPI strip */}
       <section className="grid grid-cols-2 divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-4 sm:divide-x sm:divide-y-0">

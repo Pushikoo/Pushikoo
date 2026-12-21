@@ -34,7 +34,7 @@ import {
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { RoleBadge } from "@/components/common/StatusBadges";
 import { JsonSchemaForm } from "@/components/schema-form/JsonSchemaForm";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -165,7 +165,6 @@ export function InstancesPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("instances.title")}
-        description={t("instances.subtitle")}
         actions={
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus data-icon="inline-start" />
@@ -180,17 +179,6 @@ export function InstancesPage() {
           <AlertTitle>
             {t("instances.needsFixBanner", { count: needsFixCount })}
           </AlertTitle>
-          {!onlyNeedsFix && (
-            <AlertAction>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleToggleNeedsFix(true)}
-              >
-                {t("instances.filterNeedsFix")}
-              </Button>
-            </AlertAction>
-          )}
         </Alert>
       )}
 
@@ -234,7 +222,7 @@ export function InstancesPage() {
 
       <Card className="gap-0 py-0">
         {instancesQuery.isLoading ? (
-          <TableSkeleton rows={5} cols={5} />
+          <TableSkeleton rows={5} cols={4} />
         ) : instancesQuery.isError ? (
           <ErrorState
             error={instancesQuery.error}
@@ -258,7 +246,6 @@ export function InstancesPage() {
               <TableRow>
                 <TableHead className="pl-4">{t("instances.colInstance")}</TableHead>
                 <TableHead>{t("instances.colPlugin")}</TableHead>
-                <TableHead>{t("instances.colConfigStatus")}</TableHead>
                 <TableHead>{t("instances.colUpdated")}</TableHead>
                 <TableHead className="pr-4 text-right">
                   {t("instances.colActions")}
@@ -273,12 +260,31 @@ export function InstancesPage() {
                     inst.needs_config_fix && "bg-warning-subtle/40 hover:bg-warning-subtle/60",
                   )}
                 >
-                  <TableCell className="pl-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium">{inst.identifier}</span>
+                  <TableCell className="pl-4 whitespace-normal">
+                    <div className="flex max-w-sm flex-col gap-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-medium">
+                          {inst.identifier}
+                        </span>
+                        {inst.needs_config_fix && (
+                          <Badge variant="warning">
+                            <AlertTriangle />
+                            {t("instances.needsFixBadge")}
+                          </Badge>
+                        )}
+                      </div>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {inst.id}
                       </span>
+                      {inst.needs_config_fix &&
+                        inst.config_errors.map((err, i) => (
+                          <span
+                            key={i}
+                            className="font-mono text-[11px] text-destructive"
+                          >
+                            {err}
+                          </span>
+                        ))}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -291,26 +297,6 @@ export function InstancesPage() {
                         </Badge>
                       )}
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    {inst.needs_config_fix ? (
-                      <div className="flex flex-col gap-1">
-                        <Badge variant="warning">
-                          <AlertTriangle />
-                          {t("instances.needsFixBadge")}
-                        </Badge>
-                        {inst.config_errors.map((err, i) => (
-                          <span
-                            key={i}
-                            className="font-mono text-[11px] text-destructive"
-                          >
-                            {err}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(
