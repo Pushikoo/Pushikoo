@@ -1,10 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Save, Trash2, FlaskConical } from "lucide-react";
-import { toast } from "sonner";
+import { FlaskConical, Save, Trash2 } from "lucide-react";
+import { toast } from "@/components/ui/toast";
 import { isNotImplementedError } from "@/api/errors";
 import {
   usePruneExecutionsMutation,
@@ -13,8 +13,8 @@ import {
 } from "@/api/hooks";
 import {
   ErrorState,
-  LoadingState,
   PageHeader,
+  PageSkeleton,
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
@@ -26,18 +26,25 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { cn, formatBytes } from "@/lib/utils";
-import { useState } from "react";
 
 const TIMEZONES = [
   "Asia/Shanghai",
@@ -50,6 +57,8 @@ const TIMEZONES = [
   "Europe/London",
   "Europe/Berlin",
 ];
+
+const TIMEZONE_ITEMS = TIMEZONES.map((tz) => ({ value: tz, label: tz }));
 
 export function SystemPage() {
   const { t } = useTranslation();
@@ -152,50 +161,67 @@ export function SystemPage() {
         public_base_url: values.public_base_url.trim(),
         push_dry_run: values.push_dry_run,
       });
-      toast.success(t("system.saved"));
+      toast.add({ title: t("system.saved"), type: "success" });
     } catch (err) {
-      toast.error(
-        isNotImplementedError(err)
+      toast.add({
+        title: isNotImplementedError(err)
           ? t("common.notImplementedTitle")
           : t("common.error"),
-      );
+        type: "error",
+      });
     }
   });
 
   const handlePrune = async () => {
     try {
       const res = await pruneMut.mutateAsync();
-      toast.success(t("system.pruneSuccess", { count: res.pruned_count }));
+      toast.add({
+        title: t("system.pruneSuccess", { count: res.pruned_count }),
+        type: "success",
+      });
       setPruneOpen(false);
     } catch (err) {
-      toast.error(
-        isNotImplementedError(err)
+      toast.add({
+        title: isNotImplementedError(err)
           ? t("common.notImplementedTitle")
           : t("common.error"),
-      );
+        type: "error",
+      });
     }
   };
 
-  if (sysQuery.isLoading) return <LoadingState />;
+  if (sysQuery.isLoading) return <PageSkeleton />;
   if (sysQuery.isError || !sysQuery.data) {
     return (
-      <ErrorState
-        error={sysQuery.error}
-        onRetry={() => void sysQuery.refetch()}
-      />
+      <Card className="gap-0 py-0">
+        <ErrorState
+          error={sysQuery.error}
+          onRetry={() => void sysQuery.refetch()}
+        />
+      </Card>
     );
   }
 
   const caps = sysQuery.data.capabilities;
+  const delaysErr = form.formState.errors.getter_list_retry_delays;
+  const urlErr = form.formState.errors.public_base_url;
+  const dryRunOn = form.watch("push_dry_run");
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="space-y-6">
+    <form
+      onSubmit={(e) => void onSubmit(e)}
+      className="flex flex-col gap-5"
+    >
       <PageHeader
         title={t("system.title")}
         description={t("system.subtitle")}
         actions={
           <Button type="submit" size="sm" disabled={saveSys.isPending}>
-            <Save className="h-4 w-4" />
+            {saveSys.isPending ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Save data-icon="inline-start" />
+            )}
             {t("system.saveSettings")}
           </Button>
         }
@@ -208,34 +234,40 @@ export function SystemPage() {
             <CardTitle>{t("system.sectionNetwork")}</CardTitle>
             <CardDescription>{t("system.sectionNetworkDesc")}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="http_proxy">{t("system.httpProxy")}</Label>
-              <Input
-                id="http_proxy"
-                placeholder={t("system.proxyPlaceholder")}
-                className="font-mono text-xs"
-                {...form.register("http_proxy")}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="https_proxy">{t("system.httpsProxy")}</Label>
-              <Input
-                id="https_proxy"
-                placeholder={t("system.proxyPlaceholder")}
-                className="font-mono text-xs"
-                {...form.register("https_proxy")}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="no_proxy">{t("system.noProxy")}</Label>
-              <Input
-                id="no_proxy"
-                placeholder={t("system.noProxyPlaceholder")}
-                className="font-mono text-xs"
-                {...form.register("no_proxy")}
-              />
-            </div>
+          <CardContent>
+            <FieldGroup className="gap-4">
+              <Field>
+                <FieldLabel htmlFor="http_proxy">
+                  {t("system.httpProxy")}
+                </FieldLabel>
+                <Input
+                  id="http_proxy"
+                  placeholder={t("system.proxyPlaceholder")}
+                  className="font-mono text-xs"
+                  {...form.register("http_proxy")}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="https_proxy">
+                  {t("system.httpsProxy")}
+                </FieldLabel>
+                <Input
+                  id="https_proxy"
+                  placeholder={t("system.proxyPlaceholder")}
+                  className="font-mono text-xs"
+                  {...form.register("https_proxy")}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="no_proxy">{t("system.noProxy")}</FieldLabel>
+                <Input
+                  id="no_proxy"
+                  placeholder={t("system.noProxyPlaceholder")}
+                  className="font-mono text-xs"
+                  {...form.register("no_proxy")}
+                />
+              </Field>
+            </FieldGroup>
           </CardContent>
         </Card>
 
@@ -245,44 +277,49 @@ export function SystemPage() {
             <CardTitle>{t("system.sectionRegion")}</CardTitle>
             <CardDescription>{t("system.sectionRegionDesc")}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>{t("system.timezone")}</Label>
-              <Select
-                value={form.watch("timezone")}
-                onValueChange={(v) => form.setValue("timezone", v)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TIMEZONES.map((tz) => (
-                    <SelectItem key={tz} value={tz}>
-                      <span className="font-mono text-xs">{tz}</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="public_base_url">
-                {t("system.publicBaseUrl")}
-              </Label>
-              <Input
-                id="public_base_url"
-                placeholder={t("system.publicBaseUrlPlaceholder")}
-                className="font-mono text-xs"
-                {...form.register("public_base_url")}
-              />
-              {form.formState.errors.public_base_url && (
-                <p className="text-xs text-destructive">
-                  {form.formState.errors.public_base_url.message}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {t("system.publicBaseUrlDesc")}
-              </p>
-            </div>
+          <CardContent>
+            <FieldGroup className="gap-4">
+              <Field>
+                <FieldLabel>{t("system.timezone")}</FieldLabel>
+                <Select
+                  items={TIMEZONE_ITEMS}
+                  value={form.watch("timezone")}
+                  onValueChange={(v) => v && form.setValue("timezone", v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {TIMEZONE_ITEMS.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          <span className="font-mono text-xs">{item.label}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field data-invalid={Boolean(urlErr) || undefined}>
+                <FieldLabel htmlFor="public_base_url">
+                  {t("system.publicBaseUrl")}
+                </FieldLabel>
+                <Input
+                  id="public_base_url"
+                  aria-invalid={Boolean(urlErr) || undefined}
+                  placeholder={t("system.publicBaseUrlPlaceholder")}
+                  className="font-mono text-xs"
+                  {...form.register("public_base_url")}
+                />
+                {urlErr ? (
+                  <FieldError>{urlErr.message}</FieldError>
+                ) : (
+                  <FieldDescription>
+                    {t("system.publicBaseUrlDesc")}
+                  </FieldDescription>
+                )}
+              </Field>
+            </FieldGroup>
           </CardContent>
         </Card>
 
@@ -292,131 +329,145 @@ export function SystemPage() {
             <CardTitle>{t("system.sectionPolicy")}</CardTitle>
             <CardDescription>{t("system.sectionPolicyDesc")}</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="article_max_days">
-                {t("system.articleMaxDays")}
-              </Label>
-              <Input
-                id="article_max_days"
-                type="number"
-                {...form.register("article_max_days")}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("system.articleMaxDaysDesc")}
-              </p>
+          <CardContent className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field>
+                <FieldLabel htmlFor="article_max_days">
+                  {t("system.articleMaxDays")}
+                </FieldLabel>
+                <Input
+                  id="article_max_days"
+                  type="number"
+                  className="tabular-nums"
+                  {...form.register("article_max_days")}
+                />
+                <FieldDescription>
+                  {t("system.articleMaxDaysDesc")}
+                </FieldDescription>
+              </Field>
+
+              <Field data-invalid={Boolean(delaysErr) || undefined}>
+                <FieldLabel htmlFor="getter_list_retry_delays">
+                  {t("system.getterListRetryDelays")}
+                </FieldLabel>
+                <Input
+                  id="getter_list_retry_delays"
+                  aria-invalid={Boolean(delaysErr) || undefined}
+                  className="font-mono text-xs tabular-nums"
+                  {...form.register("getter_list_retry_delays")}
+                />
+                {delaysErr ? (
+                  <FieldError>{delaysErr.message}</FieldError>
+                ) : (
+                  <FieldDescription>
+                    {t("system.getterListRetryDelaysDesc")}
+                  </FieldDescription>
+                )}
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="getter_fetch_retries">
+                  {t("system.getterFetchRetries")}
+                </FieldLabel>
+                <Input
+                  id="getter_fetch_retries"
+                  type="number"
+                  className="tabular-nums"
+                  {...form.register("getter_fetch_retries")}
+                />
+                <FieldDescription>
+                  {t("system.getterFetchRetriesDesc")}
+                </FieldDescription>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="flow_timeout_seconds">
+                  {t("system.flowTimeoutSeconds")}
+                </FieldLabel>
+                <Input
+                  id="flow_timeout_seconds"
+                  type="number"
+                  className="tabular-nums"
+                  {...form.register("flow_timeout_seconds")}
+                />
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="warning_retry_max_hours">
+                  {t("system.warningRetryMaxHours")}
+                </FieldLabel>
+                <Input
+                  id="warning_retry_max_hours"
+                  type="number"
+                  className="tabular-nums"
+                  {...form.register("warning_retry_max_hours")}
+                />
+              </Field>
+
+              <Field
+                orientation="horizontal"
+                className="justify-between self-end rounded-lg border px-3 py-2"
+              >
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel
+                    htmlFor="run_on_startup"
+                    className="cursor-pointer"
+                  >
+                    {t("system.runOnStartup")}
+                  </FieldLabel>
+                  <FieldDescription className="text-[11px]">
+                    {t("system.runOnStartupDesc")}
+                  </FieldDescription>
+                </div>
+                <Switch
+                  id="run_on_startup"
+                  checked={form.watch("run_on_startup")}
+                  onCheckedChange={(v) => form.setValue("run_on_startup", v)}
+                />
+              </Field>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="getter_list_retry_delays">
-                {t("system.getterListRetryDelays")}
-              </Label>
-              <Input
-                id="getter_list_retry_delays"
-                className="font-mono text-xs"
-                {...form.register("getter_list_retry_delays")}
-              />
-              {form.formState.errors.getter_list_retry_delays ? (
-                <p className="text-xs text-destructive">
-                  {form.formState.errors.getter_list_retry_delays.message}
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {t("system.getterListRetryDelaysDesc")}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="getter_fetch_retries">
-                {t("system.getterFetchRetries")}
-              </Label>
-              <Input
-                id="getter_fetch_retries"
-                type="number"
-                {...form.register("getter_fetch_retries")}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("system.getterFetchRetriesDesc")}
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="flow_timeout_seconds">
-                {t("system.flowTimeoutSeconds")}
-              </Label>
-              <Input
-                id="flow_timeout_seconds"
-                type="number"
-                {...form.register("flow_timeout_seconds")}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="warning_retry_max_hours">
-                {t("system.warningRetryMaxHours")}
-              </Label>
-              <Input
-                id="warning_retry_max_hours"
-                type="number"
-                {...form.register("warning_retry_max_hours")}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 self-start sm:mt-6">
-              <div className="space-y-0.5">
-                <Label
-                  htmlFor="run_on_startup"
-                  className="text-sm font-medium cursor-pointer"
-                >
-                  {t("system.runOnStartup")}
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("system.runOnStartupDesc")}
-                </p>
-              </div>
-              <Switch
-                id="run_on_startup"
-                checked={form.watch("run_on_startup")}
-                onCheckedChange={(v) => form.setValue("run_on_startup", v)}
-              />
-            </div>
-
-            <div
+            <Field
+              orientation="horizontal"
               className={cn(
-                "flex items-center justify-between gap-3 rounded-lg border px-4 py-3 sm:col-span-2 lg:col-span-3 transition-colors",
-                form.watch("push_dry_run")
-                  ? "border-warning/60 bg-warning/15"
+                "justify-between rounded-lg border px-4 py-3 transition-colors",
+                dryRunOn
+                  ? "border-warning/40 bg-warning-subtle text-warning-subtle-foreground"
                   : "bg-muted/20",
               )}
             >
               <div className="flex items-start gap-2.5">
                 <FlaskConical
                   className={cn(
-                    "h-4 w-4 shrink-0 mt-0.5",
-                    form.watch("push_dry_run")
-                      ? "text-warning"
+                    "mt-0.5 size-4 shrink-0",
+                    dryRunOn
+                      ? "text-warning-subtle-foreground"
                       : "text-muted-foreground",
                   )}
+                  aria-hidden="true"
                 />
-                <div className="space-y-0.5">
-                  <Label
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel
                     htmlFor="push_dry_run"
-                    className="text-sm font-semibold cursor-pointer"
+                    className="cursor-pointer font-semibold"
                   >
                     {t("system.pushDryRun")}
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
+                  </FieldLabel>
+                  <FieldDescription
+                    className={
+                      dryRunOn ? "text-warning-subtle-foreground/85" : undefined
+                    }
+                  >
                     {t("system.pushDryRunDesc")}
-                  </p>
+                  </FieldDescription>
                 </div>
               </div>
               <Switch
                 id="push_dry_run"
-                checked={form.watch("push_dry_run")}
+                checked={dryRunOn}
                 onCheckedChange={(v) => form.setValue("push_dry_run", v)}
               />
-            </div>
+            </Field>
           </CardContent>
         </Card>
 
@@ -430,47 +481,43 @@ export function SystemPage() {
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 gap-3 text-xs">
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">
                   {t("system.capHostVersion")}
                 </dt>
-                <dd className="font-mono font-medium mt-0.5">
+                <dd className="font-mono font-medium tabular-nums">
                   {caps.host_version}
                 </dd>
               </div>
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">
                   {t("system.capProtocol")}
                 </dt>
-                <dd className="font-mono font-medium mt-0.5">
+                <dd className="font-mono font-medium tabular-nums">
                   v{caps.protocol}
                 </dd>
               </div>
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">
                   {t("system.capBootId")}
                 </dt>
-                <dd className="font-mono font-medium mt-0.5">
-                  {caps.host_boot_id}
-                </dd>
+                <dd className="font-mono font-medium">{caps.host_boot_id}</dd>
               </div>
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">
                   {t("system.capMarkdown")}
                 </dt>
-                <dd className="font-mono font-medium mt-0.5">
-                  {caps.markdown}
-                </dd>
+                <dd className="font-mono font-medium">{caps.markdown}</dd>
               </div>
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">
                   {t("system.capMaxUpload")}
                 </dt>
-                <dd className="font-mono font-medium mt-0.5">
+                <dd className="font-mono font-medium tabular-nums">
                   {formatBytes(caps.max_upload_bytes)}
                 </dd>
               </div>
-              <div className="flex flex-wrap gap-1.5 items-center pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <Badge variant={caps.ui_proxy_enabled ? "success" : "muted"}>
                   {t("system.capUiProxy")}
                 </Badge>
@@ -494,7 +541,7 @@ export function SystemPage() {
               variant="outline"
               onClick={() => setPruneOpen(true)}
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 data-icon="inline-start" />
               {t("system.pruneButton")}
             </Button>
           </CardContent>

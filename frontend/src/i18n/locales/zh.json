@@ -10,8 +10,19 @@
     "themeSystem": "跟随系统",
     "switchLanguage": "切换语言",
     "logout": "退出登录",
+    "toggleSidebar": "切换侧边栏",
     "openMenu": "打开导航菜单",
     "closeMenu": "关闭导航菜单"
+  },
+  "command": {
+    "title": "快速跳转",
+    "trigger": "跳转…",
+    "placeholder": "搜索页面、插件、实例或流程…",
+    "groupPages": "页面",
+    "groupPlugins": "插件",
+    "groupInstances": "实例",
+    "groupFlows": "流程",
+    "groupPreferences": "外观与语言"
   },
   "nav": {
     "overview": "概览",
@@ -109,12 +120,15 @@
     "title": "系统概览",
     "subtitle": "当前插件连接、同步流程与待处理事项摘要",
     "pluginsOnline": "在线插件",
+    "allOnline": "全部在线",
     "pluginsIssues": "{{offline}} 离线 · {{incompatible}} 不兼容",
     "activeFlows": "流程总数",
     "enabledCrons": "{{count}} 个定时任务启用中",
     "attentionItems": "待处理 FlowItem",
+    "nonePending": "无待处理项",
     "attentionDetail": "{{uncertain}} 不确定 · {{failed}} 失败",
     "recentAlerts": "最近告警",
+    "noFailedDeliveries": "无投递失败",
     "deliveryFailed": "{{count}} 条投递失败",
     "needsFixTitle": "需要修正配置的实例",
     "needsFixDesc": "插件升级后 Schema 发生变化，以下实例已暂停调用：",
@@ -170,7 +184,6 @@
     "instanceCount": "{{count}} 个实例",
     "nonce": "Nonce",
     "url": "内网地址",
-    "uiProxyEnabled": "含页面",
     "activeCallDetail": "调用 {{callId}}（实例 {{instance}}）已运行 {{elapsed}}"
   },
   "instances": {
@@ -181,7 +194,6 @@
     "filterNeedsFix": "仅看配置需修正",
     "needsFixBadge": "配置需修正",
     "needsFixBanner": "共 {{count}} 个实例因 Schema 变更校验失败，已暂停调用。",
-    "okBadge": "正常",
     "colInstance": "实例",
     "colPlugin": "插件 / 角色",
     "colConfigStatus": "配置状态",
@@ -210,7 +222,6 @@
     "deleted": "实例已删除"
   },
   "schemaForm": {
-    "writeOnlyBadge": "密钥",
     "secretSet": "已设置",
     "secretNotSet": "未设置",
     "secretActionKeep": "保留",
@@ -457,7 +468,6 @@
     "sourceId": "主 ID",
     "coversIds": "涵盖 ID（covers）",
     "originalLinks": "原文链接",
-    "markdownSpecBadge": "pushikoo-md-1",
     "tabRendered": "渲染视图",
     "tabSource": "Markdown 源码",
     "tabExtra": "附加元数据",

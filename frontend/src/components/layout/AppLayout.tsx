@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
@@ -12,24 +12,52 @@ import {
   Languages,
   LayoutDashboard,
   LogOut,
-  Menu,
   MessageSquareText,
   Monitor,
   Moon,
   Puzzle,
+  Search,
   Settings,
   Sun,
-  X,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Kbd } from "@/components/ui/kbd";
+import { Separator } from "@/components/ui/separator";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import { BrandMark } from "./BrandMark";
 import { useTheme } from "@/lib/theme";
 import { setAppLocale } from "@/i18n";
 import {
@@ -40,20 +68,152 @@ import {
 } from "@/api/hooks";
 import { isMockMode } from "@/api/client";
 
+const CommandPalette = lazy(() =>
+  import("./CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+
 interface NavItem {
   to: string;
   labelKey: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType;
   badgeCount?: number;
   end?: boolean;
+}
+
+function readSidebarDefaultOpen(): boolean {
+  try {
+    const match = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith("sidebar_state="));
+    if (match) return match.split("=")[1] === "true";
+  } catch {
+    // ignore
+  }
+  return true;
+}
+
+function AppSidebar({
+  groups,
+  onLogout,
+  appVersion,
+}: {
+  groups: { titleKey: string; items: NavItem[] }[];
+  onLogout: () => void;
+  appVersion: string;
+}) {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const { setOpenMobile } = useSidebar();
+
+  const isRouteActive = (item: NavItem) =>
+    item.end
+      ? location.pathname === "/"
+      : location.pathname === item.to ||
+        location.pathname.startsWith(`${item.to}/`);
+
+  return (
+    <Sidebar collapsible="icon" variant="sidebar">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              tooltip={t("app.name")}
+              render={<NavLink to="/" onClick={() => setOpenMobile(false)} />}
+            >
+              <BrandMark />
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className="truncate font-semibold tracking-tight">
+                  {t("app.name")}
+                </span>
+                {isMockMode() && (
+                  <Badge variant="warning">{t("app.mockBadge")}</Badge>
+                )}
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        {groups.map((group) => (
+          <SidebarGroup key={group.titleKey}>
+            <SidebarGroupLabel>{t(group.titleKey)}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isRouteActive(item);
+                  return (
+                    <SidebarMenuItem key={item.to}>
+                      <SidebarMenuButton
+                        isActive={active}
+                        tooltip={t(item.labelKey)}
+                        render={
+                          <NavLink
+                            to={item.to}
+                            end={item.end}
+                            onClick={() => setOpenMobile(false)}
+                          />
+                        }
+                      >
+                        <Icon />
+                        <span>{t(item.labelKey)}</span>
+                      </SidebarMenuButton>
+                      {item.badgeCount && item.badgeCount > 0 ? (
+                        <SidebarMenuBadge className="bg-warning-subtle text-warning-subtle-foreground tabular-nums">
+                          {item.badgeCount}
+                        </SidebarMenuBadge>
+                      ) : null}
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip={t("app.logout")}
+              onClick={onLogout}
+            >
+              <LogOut />
+              <span>{t("app.logout")}</span>
+              <span className="ml-auto text-[11px] font-mono text-muted-foreground tabular-nums group-data-[collapsible=icon]:hidden">
+                v{appVersion}
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </Sidebar>
+  );
 }
 
 export function AppLayout() {
   const { t, i18n } = useTranslation();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const logout = useLogoutMutation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const instancesQuery = useInstancesQuery();
   const itemsQuery = useFlowItemsQuery();
@@ -105,6 +265,22 @@ export function AppLayout() {
     },
   ];
 
+  // Resolve current breadcrumb
+  let currentGroupKey: string | null = null;
+  let currentLabelKey = "nav.overview";
+  for (const group of groups) {
+    for (const item of group.items) {
+      const matched = item.end
+        ? location.pathname === "/"
+        : location.pathname === item.to ||
+          location.pathname.startsWith(`${item.to}/`);
+      if (matched) {
+        currentGroupKey = group.titleKey;
+        currentLabelKey = item.labelKey;
+      }
+    }
+  }
+
   const handleLogout = async () => {
     await logout.mutateAsync();
     navigate("/login", { replace: true });
@@ -112,210 +288,132 @@ export function AppLayout() {
 
   const appVersion = import.meta.env.VITE_APP_VERSION || "1.0.0";
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col">
-      {/* Brand */}
-      <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4">
-        <NavLink
-          to="/"
-          className="flex items-center gap-2.5 min-w-0"
-          onClick={() => setMobileOpen(false)}
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm shrink-0">
-            P
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-sm tracking-tight text-foreground truncate">
-                {t("app.name")}
-              </span>
-              {isMockMode() && (
-                <Badge variant="warning" className="text-[10px] px-1.5 py-0">
-                  {t("app.mockBadge")}
-                </Badge>
-              )}
-            </div>
-            <p className="text-[11px] text-muted-foreground truncate">
-              {t("app.tagline")}
-            </p>
-          </div>
-        </NavLink>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="lg:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-label={t("app.closeMenu")}
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {groups.map((group) => (
-          <div key={group.titleKey} className="space-y-1">
-            <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
-              {t(group.titleKey)}
-            </div>
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
-                      isActive
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                        : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
-                    )
-                  }
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate flex-1">{t(item.labelKey)}</span>
-                  {item.badgeCount && item.badgeCount > 0 ? (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-warning/25 px-1.5 text-[11px] font-semibold text-foreground dark:text-warning">
-                      {item.badgeCount}
-                    </span>
-                  ) : null}
-                </NavLink>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-
-      {/* Footer */}
-      <div className="border-t border-sidebar-border p-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="truncate">
-          {t("app.version", { version: appVersion })}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-          onClick={() => void handleLogout()}
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>{t("app.logout")}</span>
-        </Button>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="min-h-screen flex bg-background text-foreground">
-      {/* Desktop sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0 border-r border-sidebar-border bg-sidebar sticky top-0 h-screen">
-        {sidebarContent}
-      </aside>
+    <SidebarProvider defaultOpen={readSidebarDefaultOpen()}>
+      <AppSidebar
+        groups={groups}
+        onLogout={() => void handleLogout()}
+        appVersion={appVersion}
+      />
 
-      {/* Mobile drawer overlay */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-50 w-64 max-w-[82vw] bg-sidebar border-r border-sidebar-border h-full shadow-xl">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+      <SidebarInset className="min-w-0">
+        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-3 backdrop-blur-sm lg:px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger className="-ml-0.5" aria-label={t("app.toggleSidebar")} />
+            <Separator orientation="vertical" className="mr-1 h-4" />
+            <Breadcrumb>
+              <BreadcrumbList>
+                {currentGroupKey && location.pathname !== "/" && (
+                  <>
+                    <BreadcrumbItem className="hidden sm:inline-flex">
+                      <BreadcrumbLink render={<Link to="/" />}>
+                        {t("app.name")}
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator className="hidden sm:inline-flex" />
+                  </>
+                )}
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{t(currentLabelKey)}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
 
-      {/* Main area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 backdrop-blur px-4 lg:px-6">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1">
+            {/* Command palette trigger */}
+            <Button
+              variant="outline"
+              size="sm"
+              className="hidden h-7 gap-2 px-2.5 text-xs font-normal text-muted-foreground sm:inline-flex"
+              onClick={() => setCommandOpen(true)}
+            >
+              <Search data-icon="inline-start" />
+              <span>{t("command.trigger")}</span>
+              <Kbd className="ml-1">⌘K</Kbd>
+            </Button>
             <Button
               variant="ghost"
               size="icon-sm"
-              className="lg:hidden"
-              onClick={() => setMobileOpen(true)}
-              aria-label={t("app.openMenu")}
+              className="sm:hidden"
+              aria-label={t("command.title")}
+              onClick={() => setCommandOpen(true)}
             >
-              <Menu className="h-5 w-5" />
+              <Search />
             </Button>
-            <span className="text-sm font-medium text-foreground lg:hidden">
-              {t("app.name")}
-            </span>
-          </div>
 
-          <div className="flex items-center gap-1.5">
             {/* Language switcher */}
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("app.switchLanguage")}
-                  className="h-8 gap-1.5 px-2.5 text-xs"
-                >
-                  <Languages className="h-4 w-4" />
-                  <span className="hidden sm:inline">
-                    {i18n.language === "en" ? "EN" : "中文"}
-                  </span>
-                </Button>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("app.switchLanguage")}
+                    className="h-7 px-2 text-xs"
+                  />
+                }
+              >
+                <Languages data-icon="inline-start" />
+                <span className="hidden sm:inline">
+                  {i18n.language === "en" ? "EN" : "中文"}
+                </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={() => setAppLocale("zh")}
-                  className={cn(i18n.language === "zh" && "font-semibold")}
-                >
-                  简体中文
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setAppLocale("en")}
-                  className={cn(i18n.language === "en" && "font-semibold")}
-                >
-                  English
-                </DropdownMenuItem>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() => setAppLocale("zh")}
+                    className={i18n.language === "zh" ? "font-semibold" : undefined}
+                  >
+                    简体中文
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setAppLocale("en")}
+                    className={i18n.language === "en" ? "font-semibold" : undefined}
+                  >
+                    English
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
 
             {/* Theme switcher */}
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("app.toggleTheme")}
-                >
-                  {resolvedTheme === "dark" ? (
-                    <Moon className="h-4 w-4" />
-                  ) : (
-                    <Sun className="h-4 w-4" />
-                  )}
-                </Button>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("app.toggleTheme")}
+                  />
+                }
+              >
+                {resolvedTheme === "dark" ? <Moon /> : <Sun />}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={() => setTheme("light")}
-                  className={cn(theme === "light" && "font-semibold")}
-                >
-                  <Sun className="h-4 w-4" />
-                  {t("app.themeLight")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setTheme("dark")}
-                  className={cn(theme === "dark" && "font-semibold")}
-                >
-                  <Moon className="h-4 w-4" />
-                  {t("app.themeDark")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setTheme("system")}
-                  className={cn(theme === "system" && "font-semibold")}
-                >
-                  <Monitor className="h-4 w-4" />
-                  {t("app.themeSystem")}
-                </DropdownMenuItem>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() => setTheme("light")}
+                    className={theme === "light" ? "font-semibold" : undefined}
+                  >
+                    <Sun />
+                    {t("app.themeLight")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setTheme("dark")}
+                    className={theme === "dark" ? "font-semibold" : undefined}
+                  >
+                    <Moon />
+                    {t("app.themeDark")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setTheme("system")}
+                    className={theme === "system" ? "font-semibold" : undefined}
+                  >
+                    <Monitor />
+                    {t("app.themeSystem")}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -324,25 +422,33 @@ export function AppLayout() {
         {pushDryRun && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/40 bg-warning/15 px-4 py-2 text-xs text-foreground lg:px-6"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/35 bg-warning-subtle px-4 py-1.5 text-xs text-warning-subtle-foreground lg:px-6"
           >
             <div className="flex items-center gap-2 font-medium">
-              <FlaskConical className="h-4 w-4 shrink-0 text-warning" />
+              <FlaskConical className="size-3.5 shrink-0" />
               <span>{t("system.dryRunBanner")}</span>
             </div>
             <NavLink
               to="/system"
-              className="underline underline-offset-2 font-medium hover:opacity-80"
+              className="font-medium underline underline-offset-2 hover:opacity-80"
             >
               {t("system.dryRunBannerAction")}
             </NavLink>
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 py-6 lg:px-8">
-          <Outlet />
+        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-5 lg:px-7">
+          <div key={location.pathname} className="page-enter flex flex-1 flex-col">
+            <Outlet />
+          </div>
         </main>
-      </div>
-    </div>
+      </SidebarInset>
+
+      {commandOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
+        </Suspense>
+      )}
+    </SidebarProvider>
   );
 }

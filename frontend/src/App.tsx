@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Toaster } from "sonner";
-import { ThemeProvider, useTheme } from "@/lib/theme";
+import { ThemeProvider } from "@/lib/theme";
+import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { LoadingState } from "@/components/common/StateViews";
+import { PageSkeleton } from "@/components/common/StateViews";
+import { Spinner } from "@/components/ui/spinner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { queryKeys, useSessionQuery } from "@/api/hooks";
 import { ApiError, setUnauthorizedHandler } from "@/api/errors";
@@ -73,20 +74,12 @@ function UnauthorizedRedirectBridge() {
   return null;
 }
 
-function PageFallback() {
-  return (
-    <div className="min-h-[40vh] flex items-center justify-center">
-      <LoadingState />
-    </div>
-  );
-}
-
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const sessionQuery = useSessionQuery();
   if (sessionQuery.isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <LoadingState />
+      <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+        <Spinner className="size-5 text-primary" />
       </div>
     );
   }
@@ -96,11 +89,6 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function ThemedToaster() {
-  const { resolvedTheme } = useTheme();
-  return <Toaster theme={resolvedTheme} position="bottom-right" richColors />;
-}
-
 export function App() {
   const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
 
@@ -108,34 +96,35 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <TooltipProvider>
-          <BrowserRouter basename={basename}>
-            <UnauthorizedRedirectBridge />
-            <Suspense fallback={<PageFallback />}>
-              <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route
-                  element={
-                    <AuthGuard>
-                      <AppLayout />
-                    </AuthGuard>
-                  }
-                >
-                  <Route index element={<OverviewPage />} />
-                  <Route path="plugins" element={<PluginsPage />} />
-                  <Route path="instances" element={<InstancesPage />} />
-                  <Route path="flows" element={<FlowsPage />} />
-                  <Route path="crons" element={<CronsPage />} />
-                  <Route path="executions" element={<ExecutionsPage />} />
-                  <Route path="messages" element={<MessagesPage />} />
-                  <Route path="alerts" element={<AlertsPage />} />
-                  <Route path="files" element={<FilesPage />} />
-                  <Route path="system" element={<SystemPage />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-          <ThemedToaster />
+          <Toaster>
+            <BrowserRouter basename={basename}>
+              <UnauthorizedRedirectBridge />
+              <Suspense fallback={<PageSkeleton />}>
+                <Routes>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route
+                    element={
+                      <AuthGuard>
+                        <AppLayout />
+                      </AuthGuard>
+                    }
+                  >
+                    <Route index element={<OverviewPage />} />
+                    <Route path="plugins" element={<PluginsPage />} />
+                    <Route path="instances" element={<InstancesPage />} />
+                    <Route path="flows" element={<FlowsPage />} />
+                    <Route path="crons" element={<CronsPage />} />
+                    <Route path="executions" element={<ExecutionsPage />} />
+                    <Route path="messages" element={<MessagesPage />} />
+                    <Route path="alerts" element={<AlertsPage />} />
+                    <Route path="files" element={<FilesPage />} />
+                    <Route path="system" element={<SystemPage />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </Toaster>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

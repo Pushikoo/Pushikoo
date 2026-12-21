@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Clock, Pencil, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import {
   useCreateCronMutation,
   useCronsQuery,
@@ -14,8 +14,8 @@ import type { CronSchedule, Flow } from "@/api/types";
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
   PageHeader,
+  TableSkeleton,
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CronEditor } from "@/components/cron/CronEditor";
@@ -27,15 +27,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +34,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -51,6 +54,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { formatDateTime } from "@/lib/utils";
 
 export function CronsPage() {
@@ -75,9 +83,9 @@ export function CronsPage() {
   const handleToggle = async (cron: CronSchedule, enabled: boolean) => {
     try {
       await updateCron.mutateAsync({ cronId: cron.id, patch: { enabled } });
-      toast.success(t("crons.updated"));
+      toast.add({ title: t("crons.updated"), type: "success" });
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
@@ -85,45 +93,48 @@ export function CronsPage() {
     if (!deleting) return;
     try {
       await deleteCron.mutateAsync(deleting.id);
-      toast.success(t("crons.deleted"));
+      toast.add({ title: t("crons.deleted"), type: "success" });
       setDeleting(null);
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title={t("crons.title")}
         description={t("crons.subtitle")}
         badge={
-          <Badge variant="muted" className="font-mono text-xs">
-            <Clock className="h-3 w-3" />
-            {t("crons.timezoneBadge", { tz: timezone })}
+          <Badge variant="muted" className="font-mono">
+            <Clock />
+            {timezone}
           </Badge>
         }
         actions={
           <Button size="sm" onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" />
+            <Plus data-icon="inline-start" />
             {t("crons.createCron")}
           </Button>
         }
       />
 
-      <Card>
+      <Card className="gap-0 py-0">
         {cronsQuery.isLoading || flowsQuery.isLoading ? (
-          <LoadingState />
+          <TableSkeleton rows={4} cols={6} />
         ) : cronsQuery.isError ? (
-          <ErrorState error={cronsQuery.error} onRetry={() => void cronsQuery.refetch()} />
+          <ErrorState
+            error={cronsQuery.error}
+            onRetry={() => void cronsQuery.refetch()}
+          />
         ) : (cronsQuery.data ?? []).length === 0 ? (
           <EmptyState
-            icon={<Clock className="h-5 w-5" />}
+            icon={<Clock />}
             title={t("crons.emptyTitle")}
             description={t("crons.emptyDesc")}
             action={
               <Button size="sm" onClick={() => setEditing("new")}>
-                <Plus className="h-4 w-4" />
+                <Plus data-icon="inline-start" />
                 {t("crons.createCron")}
               </Button>
             }
@@ -132,12 +143,12 @@ export function CronsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("crons.colFlow")}</TableHead>
+                <TableHead className="pl-4">{t("crons.colFlow")}</TableHead>
                 <TableHead>{t("crons.colExpression")}</TableHead>
                 <TableHead>{t("crons.colReadable")}</TableHead>
                 <TableHead>{t("crons.colNextRun")}</TableHead>
                 <TableHead>{t("crons.colEnabled")}</TableHead>
-                <TableHead className="text-right">
+                <TableHead className="pr-4 text-right">
                   {t("crons.colActions")}
                 </TableHead>
               </TableRow>
@@ -150,28 +161,25 @@ export function CronsPage() {
                   : undefined;
                 return (
                   <TableRow key={cron.id}>
-                    <TableCell className="font-medium text-sm">
+                    <TableCell className="pl-4 text-sm font-medium">
                       {flowMap[cron.flow_id]?.name ?? cron.flow_id}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <code className="rounded bg-muted px-2 py-0.5 text-xs font-mono">
+                        <code className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs">
                           {cron.expression}
                         </code>
-                        {parsed.valid && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] px-1.5 py-0"
-                          >
+                        {parsed.valid && parsed.fieldCount !== 5 && (
+                          <Badge variant="outline" className="tabular-nums">
                             {parsed.fieldCount}
                           </Badge>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground max-w-[260px]">
+                    <TableCell className="max-w-64 truncate text-xs text-muted-foreground">
                       {describeCron(cron.expression, i18n.language) || "—"}
                     </TableCell>
-                    <TableCell className="text-xs font-mono text-muted-foreground whitespace-nowrap">
+                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                       {next
                         ? formatDateTime(
                             next.toISOString(),
@@ -188,24 +196,38 @@ export function CronsPage() {
                         }
                       />
                     </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t("common.edit")}
-                          onClick={() => setEditing(cron)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t("common.delete")}
-                          onClick={() => setDeleting(cron)}
-                        >
-                          <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-                        </Button>
+                    <TableCell className="pr-4">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("common.edit")}
+                                onClick={() => setEditing(cron)}
+                              />
+                            }
+                          >
+                            <Pencil />
+                          </TooltipTrigger>
+                          <TooltipContent>{t("common.edit")}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("common.delete")}
+                                onClick={() => setDeleting(cron)}
+                              />
+                            }
+                          >
+                            <Trash2 className="text-muted-foreground hover:text-destructive" />
+                          </TooltipTrigger>
+                          <TooltipContent>{t("common.delete")}</TooltipContent>
+                        </Tooltip>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -228,7 +250,9 @@ export function CronsPage() {
         onOpenChange={(open) => !open && setDeleting(null)}
         title={t("crons.deleteConfirmTitle")}
         description={t("crons.deleteConfirmDesc", {
-          flow: deleting ? flowMap[deleting.flow_id]?.name ?? deleting.flow_id : "",
+          flow: deleting
+            ? (flowMap[deleting.flow_id]?.name ?? deleting.flow_id)
+            : "",
           expr: deleting?.expression ?? "",
         })}
         confirmLabel={t("common.delete")}
@@ -270,8 +294,10 @@ function CronDialog({
     }
   }, [cron, flows]);
 
+  const flowItems = flows.map((f) => ({ value: f.id, label: f.name }));
   const parsed = parseCronExpression(expression);
   const canSave = Boolean(flowId) && parsed.valid;
+  const saving = createCron.isPending || updateCron.isPending;
 
   const handleSave = async () => {
     if (!canSave) return;
@@ -282,63 +308,74 @@ function CronDialog({
           expression: expression.trim(),
           enabled,
         });
-        toast.success(t("crons.created"));
+        toast.add({ title: t("crons.created"), type: "success" });
       } else if (cron) {
         await updateCron.mutateAsync({
           cronId: cron.id,
           patch: { flow_id: flowId, expression: expression.trim(), enabled },
         });
-        toast.success(t("crons.updated"));
+        toast.add({ title: t("crons.updated"), type: "success" });
       }
       onClose();
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   return (
     <Dialog open={Boolean(cron)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {cron === "new" ? t("crons.createCron") : t("crons.editCron")}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4 py-1">
-          <div className="space-y-1.5">
-            <Label>{t("crons.selectFlow")}</Label>
-            <Select value={flowId} onValueChange={setFlowId}>
-              <SelectTrigger>
-                <SelectValue placeholder={t("crons.selectFlow")} />
-              </SelectTrigger>
-              <SelectContent>
-                {flows.map((f) => (
-                  <SelectItem key={f.id} value={f.id}>
-                    {f.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <ScrollArea className="max-h-[65vh] pr-3">
+          <div className="flex flex-col gap-4">
+            <Field>
+              <FieldLabel>{t("crons.selectFlow")}</FieldLabel>
+              <Select
+                items={flowItems}
+                value={flowId || null}
+                onValueChange={(v) => v && setFlowId(v)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={t("crons.selectFlow")} />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {flowItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
 
-          <CronEditor
-            value={expression}
-            onChange={setExpression}
-            timezone={timezone}
-          />
-
-          <div className="flex items-center justify-between rounded-md border px-3 py-2.5">
-            <Label htmlFor="cron-enabled" className="cursor-pointer">
-              {t("crons.enabledLabel")}
-            </Label>
-            <Switch
-              id="cron-enabled"
-              checked={enabled}
-              onCheckedChange={setEnabled}
+            <CronEditor
+              value={expression}
+              onChange={setExpression}
+              timezone={timezone}
             />
+
+            <Field
+              orientation="horizontal"
+              className="justify-between rounded-lg border px-3 py-2.5"
+            >
+              <FieldLabel htmlFor="cron-enabled" className="cursor-pointer">
+                {t("crons.enabledLabel")}
+              </FieldLabel>
+              <Switch
+                id="cron-enabled"
+                checked={enabled}
+                onCheckedChange={setEnabled}
+              />
+            </Field>
           </div>
-        </div>
+        </ScrollArea>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -346,8 +383,9 @@ function CronDialog({
           </Button>
           <Button
             onClick={() => void handleSave()}
-            disabled={!canSave || createCron.isPending || updateCron.isPending}
+            disabled={!canSave || saving}
           >
+            {saving && <Spinner data-icon="inline-start" />}
             {t("common.save")}
           </Button>
         </DialogFooter>

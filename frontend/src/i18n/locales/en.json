@@ -10,8 +10,19 @@
     "themeSystem": "System",
     "switchLanguage": "Switch language",
     "logout": "Sign out",
+    "toggleSidebar": "Toggle sidebar",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu"
+  },
+  "command": {
+    "title": "Quick jump",
+    "trigger": "Jump…",
+    "placeholder": "Search pages, plugins, instances, or flows…",
+    "groupPages": "Pages",
+    "groupPlugins": "Plugins",
+    "groupInstances": "Instances",
+    "groupFlows": "Flows",
+    "groupPreferences": "Preferences"
   },
   "nav": {
     "overview": "Overview",
@@ -109,12 +120,15 @@
     "title": "Overview",
     "subtitle": "Summary of plugin connectivity, sync flows, and pending actions",
     "pluginsOnline": "Plugins online",
+    "allOnline": "All online",
     "pluginsIssues": "{{offline}} offline · {{incompatible}} incompatible",
     "activeFlows": "Total flows",
     "enabledCrons": "{{count}} active schedules",
     "attentionItems": "Items needing attention",
+    "nonePending": "All clear",
     "attentionDetail": "{{uncertain}} uncertain · {{failed}} failed",
     "recentAlerts": "Recent alerts",
+    "noFailedDeliveries": "No failed deliveries",
     "deliveryFailed": "{{count}} failed deliveries",
     "needsFixTitle": "Instances requiring config fixes",
     "needsFixDesc": "Schema changes after plugin updates paused these instances:",
@@ -170,7 +184,6 @@
     "instanceCount": "{{count}} instances",
     "nonce": "Nonce",
     "url": "Internal URL",
-    "uiProxyEnabled": "Has UI",
     "activeCallDetail": "Call {{callId}} (instance {{instance}}) running for {{elapsed}}"
   },
   "instances": {
@@ -181,7 +194,6 @@
     "filterNeedsFix": "Needs config fix only",
     "needsFixBadge": "Config needs fix",
     "needsFixBanner": "{{count}} instance(s) failed validation against the latest schema and are paused.",
-    "okBadge": "Valid",
     "colInstance": "Instance",
     "colPlugin": "Plugin / Role",
     "colConfigStatus": "Config status",
@@ -210,7 +222,6 @@
     "deleted": "Instance deleted"
   },
   "schemaForm": {
-    "writeOnlyBadge": "Secret",
     "secretSet": "Set",
     "secretNotSet": "Not set",
     "secretActionKeep": "Keep",
@@ -457,7 +468,6 @@
     "sourceId": "Source ID",
     "coversIds": "Covers IDs",
     "originalLinks": "Original URLs",
-    "markdownSpecBadge": "pushikoo-md-1",
     "tabRendered": "Rendered",
     "tabSource": "Markdown source",
     "tabExtra": "Extra metadata",

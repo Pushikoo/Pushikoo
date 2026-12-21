@@ -9,32 +9,38 @@ import {
   List,
   Search,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useFilesQuery } from "@/api/hooks";
 import type { FileRecord, FileStatus } from "@/api/types";
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
   PageHeader,
+  TableSkeleton,
 } from "@/components/common/StateViews";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -43,7 +49,29 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { formatBytes, formatDateTime } from "@/lib/utils";
+
+function FilesGridSkeleton() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="overflow-hidden rounded-xl border bg-card">
+          <Skeleton className="aspect-video w-full rounded-none" />
+          <div className="flex flex-col gap-2 p-3">
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function FilesPage() {
   const { t, i18n } = useTranslation();
@@ -57,88 +85,104 @@ export function FilesPage() {
     search: search.trim() || undefined,
   });
 
+  const statusItems = [
+    { value: "all", label: t("common.all") },
+    { value: "attached", label: t("files.status.attached") },
+    { value: "pending", label: t("files.status.pending") },
+  ];
+
   const copyUri = async (id: string) => {
     const uri = `pushikoo://files/${id}`;
     try {
       await navigator.clipboard.writeText(uri);
-      toast.success(t("common.copied"));
+      toast.add({ title: t("common.copied"), type: "success" });
     } catch {
-      toast.info(uri);
+      toast.add({ title: uri, type: "info" });
     }
   };
 
   const files = filesQuery.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title={t("files.title")}
         description={t("files.subtitle")}
       />
 
-      {/* Toolbar */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center flex-1">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <InputGroup className="sm:max-w-xs">
+            <InputGroupAddon align="inline-start">
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("files.searchPlaceholder")}
-              className="pl-9"
             />
-          </div>
+          </InputGroup>
           <Select
+            items={statusItems}
             value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as "all" | FileStatus)}
+            onValueChange={(v) =>
+              v && setStatusFilter(v as "all" | FileStatus)
+            }
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-44">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("common.all")}</SelectItem>
-              <SelectItem value="attached">
-                {t("files.status.attached")}
-              </SelectItem>
-              <SelectItem value="pending">
-                {t("files.status.pending")}
-              </SelectItem>
+            <SelectContent alignItemWithTrigger={false}>
+              <SelectGroup>
+                {statusItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </div>
 
-        <div className="inline-flex rounded-md border bg-background p-0.5 self-start">
-          <Button
-            variant={viewMode === "grid" ? "secondary" : "ghost"}
-            size="icon-sm"
-            aria-label={t("files.viewGrid")}
-            onClick={() => setViewMode("grid")}
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === "list" ? "secondary" : "ghost"}
-            size="icon-sm"
-            aria-label={t("files.viewList")}
-            onClick={() => setViewMode("list")}
-          >
-            <List className="h-4 w-4" />
-          </Button>
-        </div>
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={[viewMode]}
+          onValueChange={(vals) => {
+            if (vals[0] === "grid" || vals[0] === "list") {
+              setViewMode(vals[0]);
+            }
+          }}
+        >
+          <ToggleGroupItem value="grid" aria-label={t("files.viewGrid")}>
+            <LayoutGrid />
+          </ToggleGroupItem>
+          <ToggleGroupItem value="list" aria-label={t("files.viewList")}>
+            <List />
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       {filesQuery.isLoading ? (
-        <Card>
-          <LoadingState />
-        </Card>
+        viewMode === "grid" ? (
+          <FilesGridSkeleton />
+        ) : (
+          <Card className="gap-0 py-0">
+            <TableSkeleton rows={6} cols={7} />
+          </Card>
+        )
       ) : filesQuery.isError ? (
-        <Card>
-          <ErrorState error={filesQuery.error} onRetry={() => void filesQuery.refetch()} />
+        <Card className="gap-0 py-0">
+          <ErrorState
+            error={filesQuery.error}
+            onRetry={() => void filesQuery.refetch()}
+          />
         </Card>
       ) : files.length === 0 ? (
-        <Card>
+        <Card className="gap-0 py-0">
           <EmptyState
-            icon={<FolderOpen className="h-5 w-5" />}
+            icon={<FolderOpen />}
             title={t("files.emptyTitle")}
             description={t("files.emptyDesc")}
           />
@@ -150,66 +194,68 @@ export function FilesPage() {
             return (
               <Card
                 key={file.id}
-                className="overflow-hidden flex flex-col hover:border-primary/40 transition-colors"
+                className="flex flex-col gap-0 overflow-hidden py-0 transition-colors hover:ring-ring/40"
               >
                 <button
                   type="button"
                   onClick={() => setPreviewFile(file)}
-                  className="aspect-video bg-muted flex items-center justify-center overflow-hidden cursor-pointer"
+                  className="flex aspect-video cursor-pointer items-center justify-center overflow-hidden bg-muted"
                 >
                   {isImg ? (
                     <img
                       src={file.preview_url}
                       alt={file.filename}
-                      className="h-full w-full object-cover"
+                      className="size-full object-cover"
                     />
                   ) : (
-                    <FileText className="h-10 w-10 text-muted-foreground" />
+                    <FileText className="size-9 text-muted-foreground" />
                   )}
                 </button>
-                <CardContent className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
-                  <div className="space-y-1">
+                <CardContent className="flex flex-1 flex-col justify-between gap-2 p-3">
+                  <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium truncate">
+                      <span className="truncate text-xs font-medium">
                         {file.filename}
                       </span>
-                      <Badge
-                        variant={
-                          file.status === "attached" ? "success" : "warning"
-                        }
-                        className="text-[10px] px-1.5 py-0 shrink-0"
-                      >
-                        {file.status}
-                      </Badge>
+                      {file.status === "pending" && (
+                        <Badge variant="warning">{file.status}</Badge>
+                      )}
                     </div>
-                    <div className="text-[11px] font-mono text-muted-foreground">
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                       {formatBytes(file.size)}
                       {file.width && file.height
-                        ? ` · ${file.width}×${file.height}`
-                        : ""}{" "}
-                      · {t("files.refCount", { count: file.ref_count })}
-                    </div>
+                        ? `  ${file.width}×${file.height}`
+                        : ""}
+                      {"  "}
+                      {t("files.refCount", { count: file.ref_count })}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 pt-1">
+                  <div className="flex items-center gap-1 pt-1">
                     <Button
                       variant="outline"
-                      size="sm"
-                      className="h-7 text-xs flex-1"
+                      size="xs"
+                      className="flex-1"
                       onClick={() => setPreviewFile(file)}
                     >
-                      <Eye className="h-3.5 w-3.5" />
+                      <Eye data-icon="inline-start" />
                       {t("common.view")}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title={t("files.copyUri")}
-                      aria-label={t("files.copyUri")}
-                      onClick={() => void copyUri(file.id)}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t("files.copyUri")}
+                            onClick={() => void copyUri(file.id)}
+                          />
+                        }
+                      >
+                        <Copy />
+                      </TooltipTrigger>
+                      <TooltipContent>{t("files.copyUri")}</TooltipContent>
+                    </Tooltip>
                   </div>
                 </CardContent>
               </Card>
@@ -217,17 +263,17 @@ export function FilesPage() {
           })}
         </div>
       ) : (
-        <Card>
+        <Card className="gap-0 py-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("files.colFile")}</TableHead>
+                <TableHead className="pl-4">{t("files.colFile")}</TableHead>
                 <TableHead>{t("files.colType")}</TableHead>
-                <TableHead>{t("files.colSize")}</TableHead>
+                <TableHead className="text-right">{t("files.colSize")}</TableHead>
                 <TableHead>{t("files.colStatus")}</TableHead>
-                <TableHead>{t("files.colRefs")}</TableHead>
+                <TableHead className="text-right">{t("files.colRefs")}</TableHead>
                 <TableHead>{t("files.colCreated")}</TableHead>
-                <TableHead className="text-right">
+                <TableHead className="pr-4 text-right">
                   {t("common.actions")}
                 </TableHead>
               </TableRow>
@@ -235,58 +281,73 @@ export function FilesPage() {
             <TableBody>
               {files.map((file) => (
                 <TableRow key={file.id}>
-                  <TableCell>
-                    <div className="space-y-0.5">
-                      <div className="text-sm font-medium">{file.filename}</div>
-                      <div className="text-[11px] font-mono text-muted-foreground">
+                  <TableCell className="pl-4">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium">{file.filename}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
                         {file.id}
-                      </div>
+                      </span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs font-mono text-muted-foreground">
+                  <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                     {file.mime}
                     {file.width && file.height
                       ? ` (${file.width}×${file.height})`
                       : ""}
                   </TableCell>
-                  <TableCell className="text-xs font-mono">
+                  <TableCell className="text-right font-mono text-xs tabular-nums">
                     {formatBytes(file.size)}
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant={
-                        file.status === "attached" ? "success" : "warning"
-                      }
-                    >
-                      {file.status}
-                    </Badge>
+                    {file.status === "pending" ? (
+                      <Badge variant="warning">{file.status}</Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {file.status}
+                      </span>
+                    )}
                   </TableCell>
-                  <TableCell className="text-xs">{file.ref_count}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                  <TableCell className="text-right text-xs tabular-nums">
+                    {file.ref_count}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(
                       file.created_at,
                       i18n.language === "en" ? "en-US" : "zh-CN",
                     )}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
-                        onClick={() => setPreviewFile(file)}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        {t("common.view")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("files.copyUri")}
-                        onClick={() => void copyUri(file.id)}
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                      </Button>
+                  <TableCell className="pr-4">
+                    <div className="flex items-center justify-end gap-0.5">
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("common.view")}
+                              onClick={() => setPreviewFile(file)}
+                            />
+                          }
+                        >
+                          <Eye />
+                        </TooltipTrigger>
+                        <TooltipContent>{t("common.view")}</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("files.copyUri")}
+                              onClick={() => void copyUri(file.id)}
+                            />
+                          }
+                        >
+                          <Copy />
+                        </TooltipTrigger>
+                        <TooltipContent>{t("files.copyUri")}</TooltipContent>
+                      </Tooltip>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -296,12 +357,11 @@ export function FilesPage() {
         </Card>
       )}
 
-      {/* Preview Dialog */}
       <Dialog
         open={Boolean(previewFile)}
         onOpenChange={(open) => !open && setPreviewFile(null)}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="truncate">
               {previewFile?.filename ?? t("files.previewTitle")}
@@ -309,53 +369,51 @@ export function FilesPage() {
           </DialogHeader>
 
           {previewFile && (
-            <div className="space-y-4">
+            <div className="flex flex-col gap-4">
               {previewFile.mime.startsWith("image/") &&
               previewFile.preview_url ? (
-                <div className="rounded-lg border bg-muted/40 overflow-hidden flex items-center justify-center p-2">
+                <div className="flex items-center justify-center overflow-hidden rounded-lg border bg-muted/40 p-2">
                   <img
                     src={previewFile.preview_url}
                     alt={previewFile.filename}
-                    className="max-h-[420px] w-auto rounded"
+                    className="max-h-96 w-auto rounded-md"
                   />
                 </div>
               ) : (
-                <div className="rounded-lg border border-dashed py-10 flex flex-col items-center gap-2 text-muted-foreground">
-                  <FileText className="h-10 w-10" />
+                <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-10 text-muted-foreground">
+                  <FileText className="size-10" />
                   <p className="text-xs">{t("files.nonImageHint")}</p>
                 </div>
               )}
 
-              <dl className="grid gap-2 text-xs sm:grid-cols-2 rounded-md border bg-muted/20 p-3.5">
-                <div>
+              <dl className="grid gap-3 rounded-lg border bg-muted/20 p-3.5 text-xs sm:grid-cols-2">
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-muted-foreground">{t("files.fileId")}</dt>
-                  <dd className="font-mono break-all mt-0.5">{previewFile.id}</dd>
+                  <dd className="font-mono break-all">{previewFile.id}</dd>
                 </div>
-                <div>
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-muted-foreground">{t("files.uriRef")}</dt>
-                  <dd className="font-mono break-all mt-0.5 flex items-center gap-1.5">
+                  <dd className="flex items-center gap-1.5 font-mono break-all">
                     <span>pushikoo://files/{previewFile.id}</span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       onClick={() => void copyUri(previewFile.id)}
-                      className="text-primary cursor-pointer"
                       aria-label={t("files.copyUri")}
                     >
-                      <Copy className="h-3.5 w-3.5" />
-                    </button>
+                      <Copy />
+                    </Button>
                   </dd>
                 </div>
-                <div>
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-muted-foreground">{t("files.blobSha")}</dt>
-                  <dd className="font-mono break-all mt-0.5">
+                  <dd className="font-mono break-all">
                     {previewFile.blob_sha256}
                   </dd>
                 </div>
-                <div>
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-muted-foreground">{t("files.callId")}</dt>
-                  <dd className="font-mono mt-0.5">
-                    {previewFile.call_id ?? "—"}
-                  </dd>
+                  <dd className="font-mono">{previewFile.call_id ?? "—"}</dd>
                 </div>
               </dl>
             </div>

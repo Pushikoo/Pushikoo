@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DndContext,
-  PointerSensor,
   KeyboardSensor,
+  PointerSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -27,11 +27,13 @@ import {
 } from "lucide-react";
 import type { PluginInstance, PluginRole } from "@/api/types";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -52,9 +54,9 @@ export function PipelineEditor({
   instances,
 }: PipelineEditorProps) {
   const { t } = useTranslation();
-  const [selectedToAdd, setSelectedToAdd] = useState<Record<PluginRole, string>>(
-    { getter: "", processer: "", pusher: "" },
-  );
+  const [selectedToAdd, setSelectedToAdd] = useState<
+    Record<PluginRole, string | null>
+  >({ getter: null, processer: null, pusher: null });
 
   const instanceMap = useMemo(() => {
     const map: Record<string, PluginInstance> = {};
@@ -74,7 +76,6 @@ export function PipelineEditor({
     [value, instanceMap],
   );
 
-  // Partition nodes by role while keeping relative order
   const zoneNodes = useMemo(() => {
     const grouped: Record<PluginRole, string[]> = {
       getter: [],
@@ -107,13 +108,12 @@ export function PipelineEditor({
 
   const handleAdd = (role: PluginRole) => {
     const targetId = selectedToAdd[role];
-    if (!targetId) return;
-    if (zoneNodes[role].includes(targetId)) return;
+    if (!targetId || zoneNodes[role].includes(targetId)) return;
     rebuildOrder({
       ...zoneNodes,
       [role]: [...zoneNodes[role], targetId],
     });
-    setSelectedToAdd((prev) => ({ ...prev, [role]: "" }));
+    setSelectedToAdd((prev) => ({ ...prev, [role]: null }));
   };
 
   const handleRemove = (role: PluginRole, id: string) => {
@@ -134,30 +134,28 @@ export function PipelineEditor({
       : t(`flows.validation.${validation.code}`);
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-0.5">
-        <div className="text-sm font-medium">{t("flows.pipelineEditorTitle")}</div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-medium">{t("flows.pipelineEditorTitle")}</span>
         <p className="text-xs text-muted-foreground">
           {t("flows.pipelineEditorHint")}
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-1.5">
         {ZONES.map((role, zoneIdx) => {
           const nodes = zoneNodes[role];
           const available = instances.filter(
             (inst) => inst.plugin_role === role && !nodes.includes(inst.id),
           );
-          const roleColor =
-            role === "getter"
-              ? "border-info/35 bg-info/5"
-              : role === "processer"
-                ? "border-border bg-muted/35"
-                : "border-primary/35 bg-primary/5";
+          const selectItems = available.map((inst) => ({
+            value: inst.id,
+            label: `${inst.plugin_name} / ${inst.identifier}${inst.needs_config_fix ? " !" : ""}`,
+          }));
 
           return (
-            <div key={role}>
-              <div className={cn("rounded-lg border p-3 space-y-2.5", roleColor)}>
+            <div key={role} className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2.5 rounded-lg border bg-muted/20 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Badge
@@ -174,20 +172,21 @@ export function PipelineEditor({
                     <span className="text-xs text-muted-foreground">
                       {t(`roles.${role}Desc`)}
                     </span>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       ({nodes.length})
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                  <div className="flex w-full items-center gap-1.5 sm:w-auto">
                     <Select
+                      items={selectItems}
                       value={selectedToAdd[role]}
                       onValueChange={(val) =>
                         setSelectedToAdd((prev) => ({ ...prev, [role]: val }))
                       }
                       disabled={available.length === 0}
                     >
-                      <SelectTrigger className="h-8 text-xs min-w-[180px] flex-1 sm:w-[220px] bg-background">
+                      <SelectTrigger size="sm" className="min-w-44 flex-1 bg-background sm:w-56">
                         <SelectValue
                           placeholder={
                             available.length === 0
@@ -196,26 +195,26 @@ export function PipelineEditor({
                           }
                         />
                       </SelectTrigger>
-                      <SelectContent>
-                        {available.map((inst) => (
-                          <SelectItem key={inst.id} value={inst.id}>
-                            <span className="font-mono text-xs">
-                              {inst.plugin_name} / {inst.identifier}
-                            </span>
-                            {inst.needs_config_fix ? " ⚠" : ""}
-                          </SelectItem>
-                        ))}
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {available.map((inst) => (
+                            <SelectItem key={inst.id} value={inst.id}>
+                              <span className="truncate font-mono text-xs">
+                                {inst.plugin_name} / {inst.identifier}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       </SelectContent>
                     </Select>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-8 px-2.5"
                       disabled={!selectedToAdd[role]}
                       onClick={() => handleAdd(role)}
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus data-icon="inline-start" />
                       {t("common.add")}
                     </Button>
                   </div>
@@ -235,7 +234,7 @@ export function PipelineEditor({
                       items={nodes}
                       strategy={verticalListSortingStrategy}
                     >
-                      <div className="space-y-1.5">
+                      <div className="flex flex-col gap-1.5">
                         {nodes.map((id, idx) => (
                           <SortableNodeCard
                             key={id}
@@ -252,8 +251,8 @@ export function PipelineEditor({
               </div>
 
               {zoneIdx < ZONES.length - 1 && (
-                <div className="flex justify-center py-1 text-muted-foreground">
-                  <ArrowDown className="h-4 w-4" />
+                <div className="flex justify-center text-muted-foreground" aria-hidden="true">
+                  <ArrowDown className="size-3.5" />
                 </div>
               )}
             </div>
@@ -261,23 +260,23 @@ export function PipelineEditor({
         })}
       </div>
 
-      {/* Validation feedback */}
-      <div
+      <Alert
+        variant={validation.valid ? "default" : "destructive"}
         className={cn(
-          "flex items-center gap-2 rounded-md border px-3 py-2 text-xs",
-          validation.valid
-            ? "border-success/30 bg-success/8 text-foreground"
-            : "border-destructive/30 bg-destructive/8 text-destructive",
+          "py-2",
+          validation.valid && "border-success/35 bg-success/10",
         )}
         role="status"
       >
         {validation.valid ? (
-          <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
+          <CheckCircle2 className="text-success" />
         ) : (
-          <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+          <AlertCircle />
         )}
-        <span>{validationText}</span>
-      </div>
+        <AlertDescription className={validation.valid ? "text-foreground" : undefined}>
+          {validationText}
+        </AlertDescription>
+      </Alert>
     </div>
   );
 }
@@ -313,40 +312,36 @@ function SortableNodeCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-2 rounded-md border bg-background px-2.5 py-2 shadow-xs",
-        isDragging && "opacity-75 ring-2 ring-primary z-10",
+        "flex items-center gap-2 rounded-md border bg-background px-2.5 py-2 transition-shadow",
+        isDragging && "z-10 opacity-85 shadow-md ring-2 ring-ring/40",
       )}
     >
       <button
         type="button"
         {...attributes}
         {...listeners}
-        className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing touch-none"
+        className="cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing"
         aria-label={t("flows.dragHandle")}
       >
-        <GripVertical className="h-4 w-4" />
+        <GripVertical className="size-4" />
       </button>
-      <span className="text-[11px] font-mono text-muted-foreground w-5">
+      <span className="w-5 font-mono text-[11px] text-muted-foreground tabular-nums">
         {String(index + 1).padStart(2, "0")}
       </span>
-      <div className="flex-1 min-w-0">
-        <div className="text-xs font-medium truncate">
-          {instance ? `${instance.plugin_name} / ${instance.identifier}` : id}
-        </div>
-      </div>
+      <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium">
+        {instance ? `${instance.plugin_name} / ${instance.identifier}` : id}
+      </span>
       {instance?.needs_config_fix && (
-        <Badge variant="warning" className="text-[10px] px-1.5 py-0">
-          {t("instances.needsFixBadge")}
-        </Badge>
+        <Badge variant="warning">{t("instances.needsFixBadge")}</Badge>
       )}
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon-xs"
         aria-label={t("flows.removeNode")}
         onClick={onRemove}
       >
-        <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+        <X />
       </Button>
     </div>
   );

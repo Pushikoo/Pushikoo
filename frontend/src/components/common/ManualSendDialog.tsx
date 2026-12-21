@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Send } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useInstancesQuery, useManualSendMutation } from "@/api/hooks";
 import {
   Dialog,
@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Spinner } from "@/components/ui/spinner";
 
 export function ManualSendDialog({
   open,
@@ -49,7 +51,7 @@ export function ManualSendDialog({
 
   const handleSubmit = async () => {
     if (selected.length === 0) {
-      toast.error(t("messages.selectPushersRequired"));
+      toast.add({ title: t("messages.selectPushersRequired"), type: "error" });
       return;
     }
     try {
@@ -58,59 +60,61 @@ export function ManualSendDialog({
         message_ids: messageIds.length ? messageIds : undefined,
         item_ids: itemIds.length ? itemIds : undefined,
       });
-      toast.success(t("messages.resendSuccess", { count: selected.length }));
+      toast.add({
+        title: t("messages.resendSuccess", { count: selected.length }),
+        type: "success",
+      });
       onOpenChange(false);
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Send className="h-4 w-4 text-primary" />
-            {t("messages.resendDialogTitle")}
-          </DialogTitle>
+          <DialogTitle>{t("messages.resendDialogTitle")}</DialogTitle>
           <DialogDescription>
             {t("messages.resendDialogDesc", { count })}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2 py-2">
-          <div className="text-xs font-medium text-muted-foreground">
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
             {t("messages.selectPushers")}
-          </div>
-          <div className="rounded-md border divide-y max-h-60 overflow-y-auto">
-            {pushers.map((p) => {
-              const checked = selected.includes(p.id);
-              return (
-                <label
-                  key={p.id}
-                  className="flex items-center gap-3 px-3 py-2.5 text-sm cursor-pointer hover:bg-muted/40"
-                >
-                  <Checkbox
-                    checked={checked}
-                    onCheckedChange={() => toggle(p.id)}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium text-xs truncate">
-                      {p.identifier}
+          </span>
+          <ScrollArea className="max-h-60 rounded-lg border">
+            <div className="flex flex-col divide-y">
+              {pushers.map((p) => {
+                const checked = selected.includes(p.id);
+                return (
+                  <label
+                    key={p.id}
+                    className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-muted/50"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={() => toggle(p.id)}
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-xs font-medium">
+                        {p.identifier}
+                      </span>
+                      <span className="truncate font-mono text-[11px] text-muted-foreground">
+                        {p.plugin_name}
+                      </span>
                     </div>
-                    <div className="text-[11px] font-mono text-muted-foreground truncate">
-                      {p.plugin_name}
-                    </div>
-                  </div>
-                  {p.needs_config_fix && (
-                    <Badge variant="warning" className="text-[10px]">
-                      {t("instances.needsFixBadge")}
-                    </Badge>
-                  )}
-                </label>
-              );
-            })}
-          </div>
+                    {p.needs_config_fix && (
+                      <Badge variant="warning">
+                        {t("instances.needsFixBadge")}
+                      </Badge>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </ScrollArea>
         </div>
 
         <DialogFooter>
@@ -121,7 +125,11 @@ export function ManualSendDialog({
             onClick={() => void handleSubmit()}
             disabled={selected.length === 0 || manualSend.isPending}
           >
-            <Send className="h-3.5 w-3.5" />
+            {manualSend.isPending ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Send data-icon="inline-start" />
+            )}
             {t("messages.resendConfirm")}
           </Button>
         </DialogFooter>

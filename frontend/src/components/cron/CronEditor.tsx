@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarClock, CheckCircle2, AlertTriangle } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle, CalendarClock, CheckCircle2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/utils";
 import {
   describeCron,
@@ -52,47 +53,35 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
     });
   }, [parsed, t]);
 
-  const formatHint =
-    parsed.fieldCount === 5
-      ? t("crons.formatBadge5")
-      : parsed.fieldCount === 6
-        ? t("crons.formatBadge6")
-        : parsed.fieldCount === 7
-          ? t("crons.formatBadge7")
-          : null;
+  const invalid = !parsed.valid && value.trim().length > 0;
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
+    <div className="flex flex-col gap-4">
+      <Field data-invalid={invalid || undefined}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="cron-expr-input">{t("crons.expressionLabel")}</Label>
-          <Badge variant="muted" className="text-[11px]">
-            {t("crons.timezoneBadge", { tz: timezone })}
-          </Badge>
+          <FieldLabel htmlFor="cron-expr-input">
+            {t("crons.expressionLabel")}
+          </FieldLabel>
+          <span className="font-mono text-xs text-muted-foreground">
+            {timezone}
+          </span>
         </div>
         <Input
           id="cron-expr-input"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={t("crons.expressionPlaceholder")}
-          className="font-mono text-sm"
-          aria-invalid={!parsed.valid && value.trim().length > 0}
+          className="font-mono"
+          aria-invalid={invalid || undefined}
         />
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Badge variant="outline" className="font-normal">
-            {t("crons.formatBadge5")}
-          </Badge>
-          <Badge variant="outline" className="font-normal">
-            {t("crons.formatBadge6")}
-          </Badge>
-          <Badge variant="outline" className="font-normal">
-            {t("crons.formatBadge7")}
-          </Badge>
-        </div>
-      </div>
+        <FieldDescription className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          <span>{t("crons.formatBadge5")}</span>
+          <span>{t("crons.formatBadge6")}</span>
+          <span>{t("crons.formatBadge7")}</span>
+        </FieldDescription>
+      </Field>
 
-      {/* Presets */}
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-muted-foreground">
           {t("crons.presets")}
         </span>
@@ -103,7 +92,6 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
               type="button"
               size="sm"
               variant={value.trim() === preset.expr ? "default" : "outline"}
-              className="h-7 text-xs px-2.5"
               onClick={() => onChange(preset.expr)}
             >
               {t(`crons.${preset.key}`)}
@@ -112,40 +100,35 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
         </div>
       </div>
 
-      {/* Preview box */}
       {value.trim().length > 0 &&
         (parsed.valid ? (
-          <div className="rounded-lg border border-success/30 bg-success/6 p-3.5 space-y-3">
+          <div className="flex flex-col gap-3 rounded-lg border border-success/30 bg-success/8 p-3.5">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2 min-w-0">
-                <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-xs font-medium text-muted-foreground">
+              <div className="flex min-w-0 items-start gap-2">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">
                     {t("crons.humanReadable")}
-                  </div>
-                  <div className="text-sm font-medium text-foreground">
+                  </span>
+                  <span className="text-sm font-medium">
                     {readable || value}
-                  </div>
+                  </span>
                 </div>
               </div>
-              {formatHint && (
-                <Badge variant="success" className="text-[10px] shrink-0">
-                  {parsed.fieldCount}
-                </Badge>
-              )}
+              <Badge variant="success">{parsed.fieldCount}</Badge>
             </div>
 
-            <div className="border-t border-success/20 pt-2.5 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <CalendarClock className="h-3.5 w-3.5" />
-                {t("crons.nextRuns", { count: 5, tz: timezone })}
+            <div className="flex flex-col gap-1.5 border-t border-success/20 pt-2.5">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <CalendarClock className="size-3.5" />
+                <span>{t("crons.nextRuns", { count: 5, tz: timezone })}</span>
               </div>
               {nextRuns.length > 0 ? (
-                <ul className="grid gap-1 sm:grid-cols-2 text-xs font-mono text-foreground">
+                <ul className="grid gap-1 font-mono text-xs tabular-nums sm:grid-cols-2">
                   {nextRuns.map((dt, idx) => (
                     <li
                       key={dt.toISOString()}
-                      className="flex items-center gap-2 rounded bg-background/70 px-2 py-1 border"
+                      className="flex items-center gap-2 rounded-md border bg-background/80 px-2 py-1"
                     >
                       <span className="text-muted-foreground">{idx + 1}.</span>
                       <span>
@@ -166,10 +149,10 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
             </div>
           </div>
         ) : (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/8 p-3 text-xs text-destructive">
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
-          </div>
+          <Alert variant="destructive">
+            <AlertTriangle />
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
         ))}
     </div>
   );

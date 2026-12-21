@@ -3,19 +3,26 @@ import { useTranslation } from "react-i18next";
 import { KeyRound, Plus, Trash2 } from "lucide-react";
 import type { JsonSchema } from "@/api/types";
 import { resolveSchemaRef } from "@/api/mock/secretUtils";
-import { isPlainObject, deepClone, cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { cn, deepClone, isPlainObject } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export type SecretAction = "keep" | "clear" | "overwrite";
 
@@ -152,19 +159,27 @@ export function JsonSchemaForm({
     const activeVariant = resolveSchemaRef(variants[activeIdx]!, root);
 
     return (
-      <div className="space-y-2.5">
+      <Field>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            {displayLabel && (
-              <Label className="text-sm font-medium">{displayLabel}</Label>
-            )}
+            {displayLabel && <FieldLabel>{displayLabel}</FieldLabel>}
             {required && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                {t("common.required")}
-              </Badge>
+              <Badge variant="outline">{t("common.required")}</Badge>
             )}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={[String(activeIdx)]}
+            onValueChange={(vals) => {
+              const next = vals[0];
+              if (next === undefined) return;
+              const idx = Number(next);
+              const rv = resolveSchemaRef(variants[idx]!, root);
+              onChange(rv.type === "null" ? null : getDefaultValue(rv, root));
+            }}
+          >
             {variants.map((v, idx) => {
               const rv = resolveSchemaRef(v, root);
               const vLabel =
@@ -173,30 +188,17 @@ export function JsonSchemaForm({
                   ? t("schemaForm.nullValue")
                   : String(rv.type ?? idx + 1));
               return (
-                <Button
-                  key={idx}
-                  type="button"
-                  size="sm"
-                  variant={idx === activeIdx ? "default" : "outline"}
-                  className="h-7 text-xs px-2.5"
-                  onClick={() => {
-                    onChange(
-                      rv.type === "null"
-                        ? null
-                        : getDefaultValue(rv, root),
-                    );
-                  }}
-                >
+                <ToggleGroupItem key={idx} value={String(idx)}>
                   {vLabel}
-                </Button>
+                </ToggleGroupItem>
               );
             })}
-          </div>
+          </ToggleGroup>
         </div>
         {resolved.description && (
-          <p className="text-xs text-muted-foreground">{resolved.description}</p>
+          <FieldDescription>{resolved.description}</FieldDescription>
         )}
-        <div className="rounded-md border bg-muted/20 p-3">
+        <div className="rounded-lg border bg-muted/25 p-3">
           {activeVariant.type === "null" ? (
             <span className="text-xs text-muted-foreground">
               {t("schemaForm.nullValue")}
@@ -213,7 +215,7 @@ export function JsonSchemaForm({
             />
           )}
         </div>
-      </div>
+      </Field>
     );
   }
 
@@ -240,7 +242,7 @@ export function JsonSchemaForm({
 
     if (propEntries.length === 0 && !hasDict) {
       return (
-        <p className="text-xs text-muted-foreground py-2">
+        <p className="py-2 text-xs text-muted-foreground">
           {t("schemaForm.emptyObject")}
         </p>
       );
@@ -296,30 +298,26 @@ export function JsonSchemaForm({
     return (
       <div
         className={cn(
-          "space-y-4",
-          depth > 0 && "pl-3 border-l-2 border-border/70",
+          "flex flex-col gap-4",
+          depth > 0 && "border-l-2 border-border/70 pl-3.5",
         )}
       >
         {depth > 0 && displayLabel && (
-          <div className="space-y-0.5">
+          <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-1.5">
-              <Label className="text-sm font-medium">{displayLabel}</Label>
+              <FieldLabel>{displayLabel}</FieldLabel>
               {required && (
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                  {t("common.required")}
-                </Badge>
+                <Badge variant="outline">{t("common.required")}</Badge>
               )}
             </div>
             {resolved.description && (
-              <p className="text-xs text-muted-foreground">
-                {resolved.description}
-              </p>
+              <FieldDescription>{resolved.description}</FieldDescription>
             )}
           </div>
         )}
 
         {propEntries.length > 0 && (
-          <div className="space-y-4">
+          <FieldGroup className="gap-4">
             {propEntries.map(([key, propSchema]) => {
               const childPath = pathPrefix ? `${pathPrefix}.${key}` : key;
               const rp = resolveSchemaRef(propSchema, root);
@@ -338,25 +336,18 @@ export function JsonSchemaForm({
                 />
               );
             })}
-          </div>
+          </FieldGroup>
         )}
 
         {hasDict && dictSchema && (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <Label className="text-sm font-medium">
-                    {displayLabel || t("schemaForm.dictBadge")}
-                  </Label>
-                  <Badge variant="muted" className="text-[10px] px-1.5 py-0">
-                    {t("schemaForm.dictBadge")}
-                  </Badge>
-                </div>
+              <div className="flex flex-col gap-0.5">
+                <FieldLabel>
+                  {displayLabel || t("schemaForm.dictBadge")}
+                </FieldLabel>
                 {resolved.description && (
-                  <p className="text-xs text-muted-foreground">
-                    {resolved.description}
-                  </p>
+                  <FieldDescription>{resolved.description}</FieldDescription>
                 )}
               </div>
               <Button
@@ -365,17 +356,17 @@ export function JsonSchemaForm({
                 variant="outline"
                 onClick={addDictEntry}
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus data-icon="inline-start" />
                 {t("schemaForm.addEntry")}
               </Button>
             </div>
 
             {dictEntries.length === 0 ? (
-              <div className="rounded-md border border-dashed py-5 text-center text-xs text-muted-foreground">
+              <div className="rounded-lg border border-dashed py-5 text-center text-xs text-muted-foreground">
                 {t("schemaForm.noEntries")}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="flex flex-col gap-3">
                 {dictEntries.map(([entryKey, entryVal]) => {
                   const childPath = pathPrefix
                     ? `${pathPrefix}.${entryKey}`
@@ -409,21 +400,17 @@ export function JsonSchemaForm({
     const itemSchema = resolved.items ?? { type: "string" };
 
     return (
-      <div className="space-y-2.5">
+      <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-0.5">
+          <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-1.5">
-              {displayLabel && (
-                <Label className="text-sm font-medium">{displayLabel}</Label>
-              )}
-              <Badge variant="muted" className="text-[10px] px-1.5 py-0">
-                {t("schemaForm.itemsCount", { count: arr.length })}
-              </Badge>
+              {displayLabel && <FieldLabel>{displayLabel}</FieldLabel>}
+              <span className="text-xs text-muted-foreground tabular-nums">
+                ({arr.length})
+              </span>
             </div>
             {resolved.description && (
-              <p className="text-xs text-muted-foreground">
-                {resolved.description}
-              </p>
+              <FieldDescription>{resolved.description}</FieldDescription>
             )}
           </div>
           <Button
@@ -432,23 +419,23 @@ export function JsonSchemaForm({
             variant="outline"
             onClick={() => onChange([...arr, getDefaultValue(itemSchema, root)])}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus data-icon="inline-start" />
             {t("schemaForm.addItem")}
           </Button>
         </div>
 
         {arr.length === 0 ? (
-          <div className="rounded-md border border-dashed py-4 text-center text-xs text-muted-foreground">
+          <div className="rounded-lg border border-dashed py-4 text-center text-xs text-muted-foreground">
             {t("schemaForm.noItems")}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             {arr.map((item, idx) => (
               <div
                 key={idx}
-                className="flex items-start gap-2 rounded-md border bg-muted/15 p-2.5"
+                className="flex items-start gap-2 rounded-lg border bg-muted/20 p-2.5"
               >
-                <div className="flex-1 min-w-0">
+                <div className="min-w-0 flex-1">
                   <JsonSchemaForm
                     schema={itemSchema}
                     rootSchema={root}
@@ -470,7 +457,7 @@ export function JsonSchemaForm({
                   aria-label={t("schemaForm.removeItem")}
                   onClick={() => onChange(arr.filter((_, i) => i !== idx))}
                 >
-                  <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                  <Trash2 />
                 </Button>
               </div>
             ))}
@@ -483,36 +470,35 @@ export function JsonSchemaForm({
   // 5. Const (read-only)
   if (resolved.const !== undefined) {
     return (
-      <div className="space-y-1.5">
-        {displayLabel && (
-          <Label className="text-sm font-medium">{displayLabel}</Label>
-        )}
+      <Field data-disabled>
+        {displayLabel && <FieldLabel>{displayLabel}</FieldLabel>}
         <Input value={String(resolved.const)} readOnly disabled />
-        <p className="text-xs text-muted-foreground">
+        <FieldDescription>
           {resolved.description ?? t("schemaForm.constReadonly")}
-        </p>
-      </div>
+        </FieldDescription>
+      </Field>
     );
   }
 
   // 6. Enum select
   if (Array.isArray(resolved.enum) && resolved.enum.length > 0) {
-    const strValue = value !== undefined && value !== null ? String(value) : "";
+    const strValue =
+      value !== undefined && value !== null ? String(value) : null;
+    const selectItems = resolved.enum.map((opt) => ({
+      label: String(opt),
+      value: String(opt),
+    }));
     return (
-      <div className="space-y-1.5">
+      <Field>
         <div className="flex items-center gap-1.5">
-          {displayLabel && (
-            <Label className="text-sm font-medium">{displayLabel}</Label>
-          )}
-          {required && (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-              {t("common.required")}
-            </Badge>
-          )}
+          {displayLabel && <FieldLabel>{displayLabel}</FieldLabel>}
+          {required && <Badge variant="outline">{t("common.required")}</Badge>}
         </div>
         <Select
+          items={selectItems}
           value={strValue}
           onValueChange={(v) => {
+            if (v === null) return;
             const matched = resolved.enum?.find((opt) => String(opt) === v);
             onChange(matched ?? v);
           }}
@@ -521,17 +507,19 @@ export function JsonSchemaForm({
             <SelectValue placeholder={t("schemaForm.pickOption")} />
           </SelectTrigger>
           <SelectContent>
-            {resolved.enum.map((opt) => (
-              <SelectItem key={String(opt)} value={String(opt)}>
-                {String(opt)}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {selectItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
         {resolved.description && (
-          <p className="text-xs text-muted-foreground">{resolved.description}</p>
+          <FieldDescription>{resolved.description}</FieldDescription>
         )}
-      </div>
+      </Field>
     );
   }
 
@@ -540,19 +528,20 @@ export function JsonSchemaForm({
     const checked = Boolean(value ?? resolved.default ?? false);
     const id = pathPrefix || displayLabel;
     return (
-      <div className="flex items-center justify-between gap-4 rounded-md border bg-card px-3 py-2.5">
-        <div className="space-y-0.5 min-w-0">
-          <Label htmlFor={id} className="text-sm font-medium cursor-pointer">
+      <Field
+        orientation="horizontal"
+        className="justify-between rounded-lg border bg-card px-3 py-2.5"
+      >
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <FieldLabel htmlFor={id} className="cursor-pointer">
             {displayLabel}
-          </Label>
+          </FieldLabel>
           {resolved.description && (
-            <p className="text-xs text-muted-foreground">
-              {resolved.description}
-            </p>
+            <FieldDescription>{resolved.description}</FieldDescription>
           )}
         </div>
         <Switch id={id} checked={checked} onCheckedChange={onChange} />
-      </div>
+      </Field>
     );
   }
 
@@ -562,18 +551,10 @@ export function JsonSchemaForm({
     const strVal =
       typeof value === "number" && !Number.isNaN(value) ? String(value) : "";
     return (
-      <div className="space-y-1.5">
+      <Field>
         <div className="flex items-center gap-1.5">
-          {displayLabel && (
-            <Label htmlFor={id} className="text-sm font-medium">
-              {displayLabel}
-            </Label>
-          )}
-          {required && (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-              {t("common.required")}
-            </Badge>
-          )}
+          {displayLabel && <FieldLabel htmlFor={id}>{displayLabel}</FieldLabel>}
+          {required && <Badge variant="outline">{t("common.required")}</Badge>}
         </div>
         <Input
           id={id}
@@ -582,6 +563,7 @@ export function JsonSchemaForm({
           max={resolved.maximum}
           step={primaryType === "integer" ? 1 : "any"}
           value={strVal}
+          className="tabular-nums"
           onChange={(e) => {
             const raw = e.target.value;
             if (raw === "") {
@@ -594,27 +576,19 @@ export function JsonSchemaForm({
           }}
         />
         {resolved.description && (
-          <p className="text-xs text-muted-foreground">{resolved.description}</p>
+          <FieldDescription>{resolved.description}</FieldDescription>
         )}
-      </div>
+      </Field>
     );
   }
 
   // 9. Default string input
   const id = pathPrefix || displayLabel;
   return (
-    <div className="space-y-1.5">
+    <Field>
       <div className="flex items-center gap-1.5">
-        {displayLabel && (
-          <Label htmlFor={id} className="text-sm font-medium">
-            {displayLabel}
-          </Label>
-        )}
-        {required && (
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-            {t("common.required")}
-          </Badge>
-        )}
+        {displayLabel && <FieldLabel htmlFor={id}>{displayLabel}</FieldLabel>}
+        {required && <Badge variant="outline">{t("common.required")}</Badge>}
       </div>
       <Input
         id={id}
@@ -623,9 +597,9 @@ export function JsonSchemaForm({
         onChange={(e) => onChange(e.target.value)}
       />
       {resolved.description && (
-        <p className="text-xs text-muted-foreground">{resolved.description}</p>
+        <FieldDescription>{resolved.description}</FieldDescription>
       )}
-    </div>
+    </Field>
   );
 }
 
@@ -648,7 +622,6 @@ function WriteOnlySecretField({
 }) {
   const { t } = useTranslation();
 
-  // Derive action directly from controlled value:
   // undefined => keep, null => clear, string => overwrite
   const action: SecretAction =
     value === null
@@ -657,75 +630,55 @@ function WriteOnlySecretField({
         ? "overwrite"
         : "keep";
 
-  const setAction = (next: SecretAction) => {
+  const handleModeChange = (vals: string[]) => {
+    const next = vals[0] as SecretAction | undefined;
+    if (!next) return;
     if (next === "keep") onChange(undefined);
     else if (next === "clear") onChange(null);
     else onChange("");
   };
 
   return (
-    <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+    <Field className="gap-2.5 rounded-lg border bg-muted/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
-          <Label htmlFor={fieldId} className="text-sm font-medium">
-            {label}
-          </Label>
-          <Badge variant="muted" className="text-[10px] px-1.5 py-0">
-            {t("schemaForm.writeOnlyBadge")}
-          </Badge>
-          {required && (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-              {t("common.required")}
-            </Badge>
-          )}
-          <Badge
-            variant={isSet ? "success" : "muted"}
-            className="text-[10px] px-1.5 py-0"
-          >
+          <KeyRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+          {required && <Badge variant="outline">{t("common.required")}</Badge>}
+          <Badge variant={isSet ? "success" : "muted"}>
             {isSet ? t("schemaForm.secretSet") : t("schemaForm.secretNotSet")}
           </Badge>
         </div>
 
         {isSet && (
-          <div
-            className="inline-flex rounded-md border bg-background p-0.5"
-            role="group"
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={0}
             aria-label={label}
+            value={[action]}
+            onValueChange={handleModeChange}
           >
-            {(["keep", "clear", "overwrite"] as SecretAction[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setAction(mode)}
-                className={cn(
-                  "rounded-sm px-2 py-0.5 text-xs font-medium transition-colors cursor-pointer",
-                  action === mode
-                    ? mode === "clear"
-                      ? "bg-destructive text-destructive-foreground"
-                      : "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {mode === "keep"
-                  ? t("schemaForm.secretActionKeep")
-                  : mode === "clear"
-                    ? t("schemaForm.secretActionClear")
-                    : t("schemaForm.secretActionOverwrite")}
-              </button>
-            ))}
-          </div>
+            <ToggleGroupItem value="keep">
+              {t("schemaForm.secretActionKeep")}
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="clear"
+              className="aria-pressed:bg-destructive/12 aria-pressed:text-destructive"
+            >
+              {t("schemaForm.secretActionClear")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="overwrite">
+              {t("schemaForm.secretActionOverwrite")}
+            </ToggleGroupItem>
+          </ToggleGroup>
         )}
       </div>
 
-      {description && (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      )}
+      {description && <FieldDescription>{description}</FieldDescription>}
 
       {isSet && action === "keep" && (
-        <p className="text-xs text-muted-foreground italic">
-          {t("schemaForm.secretKeepHint")}
-        </p>
+        <FieldDescription>{t("schemaForm.secretKeepHint")}</FieldDescription>
       )}
 
       {isSet && action === "clear" && (
@@ -748,7 +701,7 @@ function WriteOnlySecretField({
           onChange={(e) => onChange(e.target.value)}
         />
       )}
-    </div>
+    </Field>
   );
 }
 
@@ -777,7 +730,7 @@ function DictEntryCard({
   const [draftKey, setDraftKey] = useState(entryKey);
 
   return (
-    <div className="rounded-md border bg-card p-3 space-y-3">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       <div className="flex items-center gap-2">
         <Input
           value={draftKey}
@@ -791,7 +744,7 @@ function DictEntryCard({
               setDraftKey(entryKey);
             }
           }}
-          className="h-8 font-mono text-xs max-w-[220px]"
+          className="max-w-56 font-mono text-xs"
         />
         <div className="flex-1" />
         <Button
@@ -801,7 +754,7 @@ function DictEntryCard({
           aria-label={t("common.delete")}
           onClick={onRemove}
         >
-          <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+          <Trash2 />
         </Button>
       </div>
       <JsonSchemaForm

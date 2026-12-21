@@ -1,9 +1,19 @@
 import React from "react";
-import { Loader2, AlertCircle, Inbox, Construction } from "lucide-react";
-import { isNotImplementedError, getErrorMessage } from "@/api/errors";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { AlertCircle, Construction, Inbox } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { getErrorMessage, isNotImplementedError } from "@/api/errors";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
 
 export function PageHeader({
   title,
@@ -21,25 +31,25 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between pb-5",
+        "flex flex-col gap-3 pb-4 sm:flex-row sm:items-start sm:justify-between",
         className,
       )}
     >
-      <div className="min-w-0 space-y-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="text-sm text-muted-foreground max-w-3xl">
+          <p className="max-w-3xl text-[13px] text-muted-foreground">
             {description}
           </p>
         )}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {actions}
         </div>
       )}
@@ -58,14 +68,55 @@ export function LoadingState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-2.5 py-14 text-muted-foreground",
+        "flex items-center justify-center gap-2 py-12 text-muted-foreground",
         className,
       )}
       role="status"
       aria-live="polite"
     >
-      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <Spinner className="size-4 text-primary" />
       <span className="text-sm">{label ?? t("common.loading")}</span>
+    </div>
+  );
+}
+
+export function TableSkeleton({ rows = 5, cols = 5 }: { rows?: number; cols?: number }) {
+  return (
+    <div className="flex flex-col divide-y" role="status" aria-live="polite">
+      <div className="flex items-center gap-4 px-4 py-3">
+        {Array.from({ length: cols }).map((_, i) => (
+          <Skeleton
+            key={i}
+            className={cn("h-3.5", i === 0 ? "w-36" : i === cols - 1 ? "ml-auto w-16" : "w-20")}
+          />
+        ))}
+      </div>
+      {Array.from({ length: rows }).map((_, r) => (
+        <div key={r} className="flex items-center gap-4 px-4 py-3.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Skeleton className="h-3.5 w-44 max-w-full" />
+            <Skeleton className="h-3 w-28 max-w-full" />
+          </div>
+          {Array.from({ length: Math.max(0, cols - 2) }).map((_, c) => (
+            <Skeleton key={c} className="hidden h-5 w-16 sm:block" />
+          ))}
+          <Skeleton className="ml-auto h-7 w-16 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function PageSkeleton() {
+  return (
+    <div className="flex flex-col gap-5" role="status" aria-live="polite">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-4 w-72 max-w-full" />
+      </div>
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <TableSkeleton rows={5} cols={5} />
+      </div>
     </div>
   );
 }
@@ -85,23 +136,14 @@ export function EmptyState({
 }) {
   const { t } = useTranslation();
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-2 py-14 px-6 text-center",
-        className,
-      )}
-    >
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground mb-1">
-        {icon ?? <Inbox className="h-5 w-5" />}
-      </div>
-      <h3 className="text-sm font-medium text-foreground">
-        {title ?? t("common.empty")}
-      </h3>
-      {description && (
-        <p className="text-xs text-muted-foreground max-w-sm">{description}</p>
-      )}
-      {action && <div className="mt-3">{action}</div>}
-    </div>
+    <Empty className={cn("py-12", className)}>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">{icon ?? <Inbox />}</EmptyMedia>
+        <EmptyTitle>{title ?? t("common.empty")}</EmptyTitle>
+        {description && <EmptyDescription>{description}</EmptyDescription>}
+      </EmptyHeader>
+      {action && <EmptyContent>{action}</EmptyContent>}
+    </Empty>
   );
 }
 
@@ -123,48 +165,39 @@ export function ErrorState({
 
   if (notImplemented) {
     return (
-      <div
-        className={cn(
-          "flex flex-col items-center justify-center gap-2 py-14 px-6 text-center",
-          className,
-        )}
-        role="status"
-      >
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-info/12 text-info mb-1">
-          <Construction className="h-5 w-5" />
-        </div>
-        <h3 className="text-sm font-medium text-foreground">
-          {t("common.notImplementedTitle")}
-        </h3>
-        <p className="text-xs text-muted-foreground max-w-sm">
-          {t("common.notImplementedHint")}
-        </p>
-      </div>
+      <Empty className={cn("py-12", className)} role="status">
+        <EmptyHeader>
+          <EmptyMedia variant="icon" className="bg-info/14 text-info">
+            <Construction />
+          </EmptyMedia>
+          <EmptyTitle>{t("common.notImplementedTitle")}</EmptyTitle>
+          <EmptyDescription>{t("common.notImplementedHint")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
 
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-2 py-14 px-6 text-center",
-        className,
-      )}
-      role="alert"
-    >
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-destructive/12 text-destructive mb-1">
-        <AlertCircle className="h-5 w-5" />
-      </div>
-      <h3 className="text-sm font-medium text-foreground">
-        {title ?? t("common.error")}
-      </h3>
-      <p className="text-xs text-muted-foreground max-w-sm">
-        {message ?? (error ? getErrorMessage(error, t("common.errorHint")) : t("common.errorHint"))}
-      </p>
+    <Empty className={cn("py-12", className)} role="alert">
+      <EmptyHeader>
+        <EmptyMedia variant="icon" className="bg-destructive/12 text-destructive">
+          <AlertCircle />
+        </EmptyMedia>
+        <EmptyTitle>{title ?? t("common.error")}</EmptyTitle>
+        <EmptyDescription>
+          {message ??
+            (error
+              ? getErrorMessage(error, t("common.errorHint"))
+              : t("common.errorHint"))}
+        </EmptyDescription>
+      </EmptyHeader>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry} className="mt-3">
-          {t("common.retry")}
-        </Button>
+        <EmptyContent>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            {t("common.retry")}
+          </Button>
+        </EmptyContent>
       )}
-    </div>
+    </Empty>
   );
 }

@@ -1,13 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Bell,
-  ExternalLink,
-  Plus,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
-import { toast } from "sonner";
+import { Bell, ExternalLink, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { toast } from "@/components/ui/toast";
 import {
   useAddAlertRecipientMutation,
   useAlertRecipientsQuery,
@@ -21,8 +15,8 @@ import type { AlertRecipient } from "@/api/types";
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
   PageHeader,
+  TableSkeleton,
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DeliveryStatusBadge } from "@/components/common/StatusBadges";
@@ -32,11 +26,19 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { formatDateTime } from "@/lib/utils";
 
 export function AlertsPage() {
@@ -48,7 +50,7 @@ export function AlertsPage() {
   const addRecipient = useAddAlertRecipientMutation();
   const removeRecipient = useRemoveAlertRecipientMutation();
 
-  const [selectedPusher, setSelectedPusher] = useState("");
+  const [selectedPusher, setSelectedPusher] = useState<string | null>(null);
   const [removingRecipient, setRemovingRecipient] =
     useState<AlertRecipient | null>(null);
 
@@ -61,12 +63,21 @@ export function AlertsPage() {
     );
   }, [instancesQuery.data, recipientsQuery.data]);
 
+  const pusherItems = useMemo(
+    () =>
+      availablePushers.map((p) => ({
+        value: p.id,
+        label: `${p.plugin_name} / ${p.identifier}`,
+      })),
+    [availablePushers],
+  );
+
   const handleRetry = async (alertId: string, deliveryId: string) => {
     try {
       await retryDelivery.mutateAsync({ alertId, deliveryId });
-      toast.success(t("alerts.retrySuccess"));
+      toast.add({ title: t("alerts.retrySuccess"), type: "success" });
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
@@ -74,10 +85,10 @@ export function AlertsPage() {
     if (!selectedPusher) return;
     try {
       await addRecipient.mutateAsync(selectedPusher);
-      toast.success(t("alerts.recipientAdded"));
-      setSelectedPusher("");
+      toast.add({ title: t("alerts.recipientAdded"), type: "success" });
+      setSelectedPusher(null);
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
@@ -85,15 +96,15 @@ export function AlertsPage() {
     if (!removingRecipient) return;
     try {
       await removeRecipient.mutateAsync(removingRecipient.instance_id);
-      toast.success(t("alerts.recipientRemoved"));
+      toast.add({ title: t("alerts.recipientRemoved"), type: "success" });
       setRemovingRecipient(null);
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title={t("alerts.title")}
         description={t("alerts.subtitle")}
@@ -109,28 +120,31 @@ export function AlertsPage() {
 
         <TabsContent value="alerts">
           {alertsQuery.isLoading ? (
-            <Card>
-              <LoadingState />
+            <Card className="gap-0 py-0">
+              <TableSkeleton rows={4} cols={4} />
             </Card>
           ) : alertsQuery.isError ? (
-            <Card>
-              <ErrorState error={alertsQuery.error} onRetry={() => void alertsQuery.refetch()} />
+            <Card className="gap-0 py-0">
+              <ErrorState
+                error={alertsQuery.error}
+                onRetry={() => void alertsQuery.refetch()}
+              />
             </Card>
           ) : (alertsQuery.data ?? []).length === 0 ? (
-            <Card>
+            <Card className="gap-0 py-0">
               <EmptyState
-                icon={<Bell className="h-5 w-5" />}
+                icon={<Bell />}
                 title={t("alerts.alertsEmptyTitle")}
                 description={t("alerts.alertsEmptyDesc")}
               />
             </Card>
           ) : (
-            <div className="space-y-4">
+            <div className="flex flex-col gap-3">
               {(alertsQuery.data ?? []).map((alert) => (
-                <Card key={alert.id}>
-                  <CardContent className="p-5 space-y-4">
+                <Card key={alert.id} className="gap-0 py-0">
+                  <CardContent className="flex flex-col gap-3.5 p-4">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="space-y-1 min-w-0">
+                      <div className="flex min-w-0 flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge
                             variant={
@@ -149,79 +163,85 @@ export function AlertsPage() {
                         <p className="text-xs text-muted-foreground">
                           {alert.message}
                         </p>
-                        <div className="text-[11px] text-muted-foreground font-mono">
-                          {formatDateTime(
-                            alert.created_at,
-                            i18n.language === "en" ? "en-US" : "zh-CN",
-                          )}
-                          {alert.plugin_name ? ` · ${alert.plugin_name}` : ""}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                          <span>
+                            {formatDateTime(
+                              alert.created_at,
+                              i18n.language === "en" ? "en-US" : "zh-CN",
+                            )}
+                          </span>
+                          {alert.plugin_name && <span>{alert.plugin_name}</span>}
                         </div>
                       </div>
-                      {alert.action_url && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="shrink-0"
-                          onClick={
-                            isMockMode()
-                              ? () =>
-                                  toast.info(
-                                    t("plugins.uiMockHint", {
-                                      url: alert.action_url,
-                                    }),
-                                  )
-                              : undefined
-                          }
-                          asChild={!isMockMode()}
-                        >
-                          {isMockMode() ? (
-                            <>
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              {t("alerts.actionLink")}
-                            </>
-                          ) : (
-                            <a
-                              href={alert.action_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              {t("alerts.actionLink")}
-                            </a>
-                          )}
-                        </Button>
-                      )}
+                      {alert.action_url &&
+                        (isMockMode() ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0"
+                            onClick={() =>
+                              toast.add({
+                                title: t("plugins.uiMockHint", {
+                                  url: alert.action_url,
+                                }),
+                                type: "info",
+                              })
+                            }
+                          >
+                            <ExternalLink data-icon="inline-start" />
+                            {t("alerts.actionLink")}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0"
+                            nativeButton={false}
+                            render={
+                              <a
+                                href={alert.action_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              />
+                            }
+                          >
+                            <ExternalLink data-icon="inline-start" />
+                            {t("alerts.actionLink")}
+                          </Button>
+                        ))}
                     </div>
 
-                    <div className="space-y-2 border-t pt-3">
-                      <div className="text-xs font-medium text-muted-foreground">
+                    <Separator />
+
+                    <div className="flex flex-col gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">
                         {t("alerts.deliveries")}
-                      </div>
+                      </span>
                       {(alert.deliveries ?? []).length === 0 ? (
                         <p className="text-xs text-muted-foreground">
                           {t("alerts.noDeliveries")}
                         </p>
                       ) : (
-                        <div className="space-y-2">
+                        <div className="flex flex-col gap-1.5">
                           {(alert.deliveries ?? []).map((del) => (
                             <div
                               key={del.id}
-                              className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-md border bg-muted/20 px-3 py-2"
+                              className="flex flex-col gap-2 rounded-lg border bg-muted/20 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
                             >
-                              <div className="space-y-0.5 min-w-0">
+                              <div className="flex min-w-0 flex-col gap-0.5">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <DeliveryStatusBadge status={del.status} />
-                                  <span className="text-xs font-mono font-medium truncate">
+                                  <span className="truncate font-mono text-xs font-medium">
                                     {del.recipient_label}
                                   </span>
-                                  <span className="text-[11px] text-muted-foreground">
+                                  <span className="text-[11px] text-muted-foreground tabular-nums">
                                     {t("alerts.attempts", {
                                       count: del.attempts,
                                     })}
                                   </span>
                                 </div>
                                 {del.sent_at && (
-                                  <div className="text-[11px] text-muted-foreground">
+                                  <span className="text-[11px] text-muted-foreground tabular-nums">
                                     {t("alerts.sentAt", {
                                       time: formatDateTime(
                                         del.sent_at,
@@ -230,10 +250,10 @@ export function AlertsPage() {
                                           : "zh-CN",
                                       ),
                                     })}
-                                  </div>
+                                  </span>
                                 )}
                                 {del.status !== "sent" && del.next_retry_at && (
-                                  <div className="text-[11px] text-muted-foreground">
+                                  <span className="text-[11px] text-muted-foreground tabular-nums">
                                     {t("alerts.nextRetry", {
                                       time: formatDateTime(
                                         del.next_retry_at,
@@ -242,25 +262,25 @@ export function AlertsPage() {
                                           : "zh-CN",
                                       ),
                                     })}
-                                  </div>
+                                  </span>
                                 )}
                                 {del.last_error && (
-                                  <div className="text-[11px] font-mono text-destructive">
+                                  <span className="font-mono text-[11px] text-destructive">
                                     {del.last_error}
-                                  </div>
+                                  </span>
                                 )}
                               </div>
                               {del.status !== "sent" && (
                                 <Button
                                   variant="outline"
-                                  size="sm"
-                                  className="h-7 px-2.5 text-xs shrink-0"
+                                  size="xs"
+                                  className="shrink-0"
                                   disabled={retryDelivery.isPending}
                                   onClick={() =>
                                     void handleRetry(alert.id, del.id)
                                   }
                                 >
-                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  <RotateCcw data-icon="inline-start" />
                                   {t("alerts.retryDelivery")}
                                 </Button>
                               )}
@@ -277,13 +297,13 @@ export function AlertsPage() {
         </TabsContent>
 
         <TabsContent value="recipients">
-          <Card>
-            <CardContent className="p-5 space-y-5">
-              {/* Add recipient form */}
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <Card className="gap-0 py-0">
+            <CardContent className="flex flex-col gap-4 p-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <Select
+                  items={pusherItems}
                   value={selectedPusher}
-                  onValueChange={setSelectedPusher}
+                  onValueChange={(v) => setSelectedPusher(v)}
                   disabled={availablePushers.length === 0}
                 >
                   <SelectTrigger className="sm:max-w-sm">
@@ -295,14 +315,16 @@ export function AlertsPage() {
                       }
                     />
                   </SelectTrigger>
-                  <SelectContent>
-                    {availablePushers.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        <span className="font-mono text-xs">
-                          {p.plugin_name} / {p.identifier}
-                        </span>
-                      </SelectItem>
-                    ))}
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {pusherItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          <span className="font-mono text-xs">
+                            {item.label}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
                 <Button
@@ -310,42 +332,53 @@ export function AlertsPage() {
                   disabled={!selectedPusher || addRecipient.isPending}
                   onClick={() => void handleAddRecipient()}
                 >
-                  <Plus className="h-4 w-4" />
+                  {addRecipient.isPending ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Plus data-icon="inline-start" />
+                  )}
                   {t("alerts.addRecipient")}
                 </Button>
               </div>
 
               {recipientsQuery.isLoading ? (
-                <LoadingState />
+                <TableSkeleton rows={3} cols={2} />
               ) : (recipientsQuery.data ?? []).length === 0 ? (
                 <EmptyState
-                  icon={<Bell className="h-5 w-5" />}
+                  icon={<Bell />}
                   title={t("alerts.recipientsEmptyTitle")}
                   description={t("alerts.recipientsEmptyDesc")}
                 />
               ) : (
-                <div className="divide-y rounded-md border">
+                <div className="flex flex-col divide-y rounded-lg border">
                   {(recipientsQuery.data ?? []).map((rec) => (
                     <div
                       key={rec.instance_id}
-                      className="flex items-center justify-between gap-3 px-4 py-3"
+                      className="flex items-center justify-between gap-3 px-4 py-2.5"
                     >
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-sm font-medium">
                           {rec.identifier}
-                        </div>
-                        <div className="text-xs font-mono text-muted-foreground truncate">
+                        </span>
+                        <span className="truncate font-mono text-xs text-muted-foreground">
                           {rec.plugin_name}
-                        </div>
+                        </span>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("common.remove")}
-                        onClick={() => setRemovingRecipient(rec)}
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("common.remove")}
+                              onClick={() => setRemovingRecipient(rec)}
+                            />
+                          }
+                        >
+                          <Trash2 className="text-muted-foreground hover:text-destructive" />
+                        </TooltipTrigger>
+                        <TooltipContent>{t("common.remove")}</TooltipContent>
+                      </Tooltip>
                     </div>
                   ))}
                 </div>

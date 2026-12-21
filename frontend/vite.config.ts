@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
             if (id.includes("cronstrue")) return "vendor-cron";
             if (id.includes("markdown-it")) return "vendor-markdown";
             if (id.includes("@dnd-kit")) return "vendor-dnd";
-            if (id.includes("@radix-ui")) return "vendor-radix";
+            if (id.includes("cmdk")) return "vendor-cmdk";
             if (id.includes("@tanstack")) return "vendor-query";
             if (
               id.includes("react-hook-form") ||
@@ -42,10 +42,12 @@ export default defineConfig(({ mode }) => {
             if (id.includes("i18next")) return "vendor-i18n";
             if (id.includes("lucide-react")) return "vendor-icons";
             if (
-              id.includes("react-router") ||
-              id.includes("react-dom") ||
-              id.includes("/react/") ||
-              id.includes("\\react\\")
+              id.includes("node_modules/react-router") ||
+              id.includes("node_modules\\react-router") ||
+              id.includes("node_modules/react-dom") ||
+              id.includes("node_modules\\react-dom") ||
+              id.includes("node_modules/react/") ||
+              id.includes("node_modules\\react\\")
             ) {
               return "vendor-react";
             }

@@ -7,14 +7,13 @@ import { z } from "zod";
 import {
   AlertTriangle,
   Boxes,
-  CheckCircle2,
   ExternalLink,
   Plus,
   Search,
   Settings2,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import {
   useCreateInstanceMutation,
   useDeleteInstanceMutation,
@@ -30,24 +29,15 @@ import {
   ErrorState,
   LoadingState,
   PageHeader,
+  TableSkeleton,
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { RoleBadge } from "@/components/common/StatusBadges";
 import { JsonSchemaForm } from "@/components/schema-form/JsonSchemaForm";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -57,6 +47,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
+import {
   Table,
   TableBody,
   TableCell,
@@ -64,6 +77,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn, formatDateTime } from "@/lib/utils";
 
 export function InstancesPage() {
@@ -73,7 +91,7 @@ export function InstancesPage() {
   const instancesQuery = useInstancesQuery();
   const deleteInstance = useDeleteInstanceMutation();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [roleFilter, setRoleFilter] = useState<"all" | PluginRole>("all");
   const [onlyNeedsFix, setOnlyNeedsFix] = useState(
     searchParams.get("needsFix") === "1",
@@ -84,6 +102,18 @@ export function InstancesPage() {
   );
   const [deletingInstance, setDeletingInstance] =
     useState<PluginInstance | null>(null);
+
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q !== null) setSearch(q);
+  }, [searchParams]);
+
+  const roleItems = [
+    { value: "all", label: t("plugins.allRoles") },
+    { value: "getter", label: t("roles.getter") },
+    { value: "processer", label: t("roles.processer") },
+    { value: "pusher", label: t("roles.pusher") },
+  ];
 
   const pluginMap = useMemo(() => {
     const map: Record<string, PluginInfo> = {};
@@ -124,72 +154,76 @@ export function InstancesPage() {
     if (!deletingInstance) return;
     try {
       await deleteInstance.mutateAsync(deletingInstance.id);
-      toast.success(t("instances.deleted"));
+      toast.add({ title: t("instances.deleted"), type: "success" });
       setDeletingInstance(null);
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title={t("instances.title")}
         description={t("instances.subtitle")}
         actions={
           <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
+            <Plus data-icon="inline-start" />
             {t("instances.createInstance")}
           </Button>
         }
       />
 
       {needsFixCount > 0 && (
-        <Alert variant="warning" className="items-center justify-between flex-wrap">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 text-warning" />
-            <span className="text-sm font-medium">
-              {t("instances.needsFixBanner", { count: needsFixCount })}
-            </span>
-          </div>
+        <Alert variant="warning">
+          <AlertTriangle />
+          <AlertTitle>
+            {t("instances.needsFixBanner", { count: needsFixCount })}
+          </AlertTitle>
           {!onlyNeedsFix && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => handleToggleNeedsFix(true)}
-            >
-              {t("instances.filterNeedsFix")}
-            </Button>
+            <AlertAction>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleToggleNeedsFix(true)}
+              >
+                {t("instances.filterNeedsFix")}
+              </Button>
+            </AlertAction>
           )}
         </Alert>
       )}
 
-      {/* Filter bar */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:flex-wrap">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <InputGroup className="sm:max-w-xs">
+          <InputGroupAddon align="inline-start">
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("instances.searchPlaceholder")}
-            className="pl-9"
           />
-        </div>
+        </InputGroup>
         <Select
+          items={roleItems}
           value={roleFilter}
-          onValueChange={(v) => setRoleFilter(v as "all" | PluginRole)}
+          onValueChange={(v) => v && setRoleFilter(v as "all" | PluginRole)}
         >
-          <SelectTrigger className="w-[140px]">
+          <SelectTrigger className="w-36">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("plugins.allRoles")}</SelectItem>
-            <SelectItem value="getter">{t("roles.getter")}</SelectItem>
-            <SelectItem value="processer">{t("roles.processer")}</SelectItem>
-            <SelectItem value="pusher">{t("roles.pusher")}</SelectItem>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {roleItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none pl-1">
+        <label className="flex cursor-pointer items-center gap-2 pl-1 text-xs text-muted-foreground select-none">
           <Switch
             checked={onlyNeedsFix}
             onCheckedChange={handleToggleNeedsFix}
@@ -198,14 +232,17 @@ export function InstancesPage() {
         </label>
       </div>
 
-      <Card>
+      <Card className="gap-0 py-0">
         {instancesQuery.isLoading ? (
-          <LoadingState />
+          <TableSkeleton rows={5} cols={5} />
         ) : instancesQuery.isError ? (
-          <ErrorState error={instancesQuery.error} onRetry={() => void instancesQuery.refetch()} />
+          <ErrorState
+            error={instancesQuery.error}
+            onRetry={() => void instancesQuery.refetch()}
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
-            icon={<Boxes className="h-5 w-5" />}
+            icon={<Boxes />}
             title={
               instancesQuery.data?.length
                 ? t("common.noResults")
@@ -219,11 +256,11 @@ export function InstancesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("instances.colInstance")}</TableHead>
+                <TableHead className="pl-4">{t("instances.colInstance")}</TableHead>
                 <TableHead>{t("instances.colPlugin")}</TableHead>
                 <TableHead>{t("instances.colConfigStatus")}</TableHead>
                 <TableHead>{t("instances.colUpdated")}</TableHead>
-                <TableHead className="text-right">
+                <TableHead className="pr-4 text-right">
                   {t("instances.colActions")}
                 </TableHead>
               </TableRow>
@@ -233,15 +270,15 @@ export function InstancesPage() {
                 <TableRow
                   key={inst.id}
                   className={cn(
-                    inst.needs_config_fix && "bg-warning/8 hover:bg-warning/12",
+                    inst.needs_config_fix && "bg-warning-subtle/40 hover:bg-warning-subtle/60",
                   )}
                 >
-                  <TableCell>
-                    <div className="space-y-0.5">
-                      <div className="font-medium text-sm">{inst.identifier}</div>
-                      <div className="text-[11px] font-mono text-muted-foreground">
+                  <TableCell className="pl-4">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium">{inst.identifier}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
                         {inst.id}
-                      </div>
+                      </span>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -249,7 +286,7 @@ export function InstancesPage() {
                       <span className="font-mono text-xs">{inst.plugin_name}</span>
                       <RoleBadge role={inst.plugin_role} />
                       {!inst.registered && (
-                        <Badge variant="warning" className="text-[10px] px-1.5 py-0">
+                        <Badge variant="warning">
                           {t("plugins.unregisteredBadge")}
                         </Badge>
                       )}
@@ -257,70 +294,75 @@ export function InstancesPage() {
                   </TableCell>
                   <TableCell>
                     {inst.needs_config_fix ? (
-                      <div className="space-y-1">
+                      <div className="flex flex-col gap-1">
                         <Badge variant="warning">
-                          <AlertTriangle className="h-3 w-3" />
+                          <AlertTriangle />
                           {t("instances.needsFixBadge")}
                         </Badge>
                         {inst.config_errors.map((err, i) => (
-                          <div
+                          <span
                             key={i}
-                            className="text-[11px] text-destructive font-mono"
+                            className="font-mono text-[11px] text-destructive"
                           >
                             {err}
-                          </div>
+                          </span>
                         ))}
                       </div>
                     ) : (
-                      <Badge variant="success">
-                        <CheckCircle2 className="h-3 w-3" />
-                        {t("instances.okBadge")}
-                      </Badge>
+                      <span className="text-xs text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                  <TableCell className="text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(
                       inst.updated_at,
                       i18n.language === "en" ? "en-US" : "zh-CN",
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="pr-4">
                     <div className="flex items-center justify-end gap-1">
                       {inst.has_ui && inst.ui_url && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          title={t("instances.pluginUi")}
-                          aria-label={t("instances.pluginUi")}
-                          onClick={
-                            isMockMode()
-                              ? () =>
-                                  toast.info(
-                                    t("plugins.uiMockHint", {
-                                      url: inst.ui_url,
-                                    }),
-                                  )
-                              : undefined
-                          }
-                          asChild={!isMockMode()}
-                        >
-                          {isMockMode() ? (
-                            <ExternalLink className="h-4 w-4" />
-                          ) : (
-                            <a
-                              href={inst.ui_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </a>
-                          )}
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              isMockMode() ? (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("instances.pluginUi")}
+                                  onClick={() =>
+                                    toast.add({
+                                      title: t("plugins.uiMockHint", {
+                                        url: inst.ui_url,
+                                      }),
+                                      type: "info",
+                                    })
+                                  }
+                                />
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("instances.pluginUi")}
+                                  nativeButton={false}
+                                  render={
+                                    <a
+                                      href={inst.ui_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    />
+                                  }
+                                />
+                              )
+                            }
+                          >
+                            <ExternalLink />
+                          </TooltipTrigger>
+                          <TooltipContent>{t("instances.pluginUi")}</TooltipContent>
+                        </Tooltip>
                       )}
                       <Button
                         variant={inst.needs_config_fix ? "warning" : "outline"}
                         size="sm"
-                        className="h-7 px-2.5 text-xs"
                         disabled={!inst.registered}
                         title={
                           inst.registered
@@ -329,17 +371,24 @@ export function InstancesPage() {
                         }
                         onClick={() => inst.registered && setEditingInstance(inst)}
                       >
-                        <Settings2 className="h-3.5 w-3.5" />
+                        <Settings2 data-icon="inline-start" />
                         {t("instances.editConfig")}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("common.delete")}
-                        onClick={() => setDeletingInstance(inst)}
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("common.delete")}
+                              onClick={() => setDeletingInstance(inst)}
+                            />
+                          }
+                        >
+                          <Trash2 className="text-muted-foreground hover:text-destructive" />
+                        </TooltipTrigger>
+                        <TooltipContent>{t("common.delete")}</TooltipContent>
+                      </Tooltip>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -357,7 +406,9 @@ export function InstancesPage() {
 
       <InstanceConfigDialog
         instance={editingInstance}
-        plugin={editingInstance ? pluginMap[editingInstance.plugin_name] : undefined}
+        plugin={
+          editingInstance ? pluginMap[editingInstance.plugin_name] : undefined
+        }
         onClose={() => setEditingInstance(null)}
       />
 
@@ -408,67 +459,76 @@ function CreateInstanceDialog({
     if (open) form.reset({ plugin_name: "", identifier: "" });
   }, [open, form]);
 
+  const pluginItems = plugins.map((p) => ({
+    value: p.name,
+    label: p.name,
+  }));
+
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       await createInst.mutateAsync(values);
-      toast.success(t("instances.created"));
+      toast.add({ title: t("instances.created"), type: "success" });
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("common.error"));
+      toast.add({
+        title: err instanceof Error ? err.message : t("common.error"),
+        type: "error",
+      });
     }
   });
 
+  const pluginErr = form.formState.errors.plugin_name;
+  const idErr = form.formState.errors.identifier;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("instances.createTitle")}</DialogTitle>
           <DialogDescription>{t("instances.createDesc")}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>{t("instances.selectPlugin")}</Label>
-            <Select
-              value={form.watch("plugin_name")}
-              onValueChange={(v) =>
-                form.setValue("plugin_name", v, { shouldValidate: true })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue
-                  placeholder={t("instances.selectPluginPlaceholder")}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {plugins.map((p) => (
-                  <SelectItem key={p.name} value={p.name}>
-                    <span className="font-mono text-xs">{p.name}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {form.formState.errors.plugin_name && (
-              <p className="text-xs text-destructive">
-                {form.formState.errors.plugin_name.message}
-              </p>
-            )}
-          </div>
+        <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
+          <FieldGroup className="gap-4">
+            <Field data-invalid={Boolean(pluginErr) || undefined}>
+              <FieldLabel>{t("instances.selectPlugin")}</FieldLabel>
+              <Select
+                items={pluginItems}
+                value={form.watch("plugin_name") || null}
+                onValueChange={(v) =>
+                  form.setValue("plugin_name", v ?? "", { shouldValidate: true })
+                }
+              >
+                <SelectTrigger aria-invalid={Boolean(pluginErr) || undefined}>
+                  <SelectValue
+                    placeholder={t("instances.selectPluginPlaceholder")}
+                  />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {pluginItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        <span className="font-mono text-xs">{item.label}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {pluginErr && <FieldError>{pluginErr.message}</FieldError>}
+            </Field>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="inst-identifier">
-              {t("instances.identifierLabel")}
-            </Label>
-            <Input
-              id="inst-identifier"
-              placeholder={t("instances.identifierPlaceholder")}
-              {...form.register("identifier")}
-            />
-            {form.formState.errors.identifier && (
-              <p className="text-xs text-destructive">
-                {form.formState.errors.identifier.message}
-              </p>
-            )}
-          </div>
+            <Field data-invalid={Boolean(idErr) || undefined}>
+              <FieldLabel htmlFor="inst-identifier">
+                {t("instances.identifierLabel")}
+              </FieldLabel>
+              <Input
+                id="inst-identifier"
+                aria-invalid={Boolean(idErr) || undefined}
+                placeholder={t("instances.identifierPlaceholder")}
+                {...form.register("identifier")}
+              />
+              {idErr && <FieldError>{idErr.message}</FieldError>}
+            </Field>
+          </FieldGroup>
 
           <DialogFooter>
             <Button
@@ -479,6 +539,7 @@ function CreateInstanceDialog({
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={createInst.isPending}>
+              {createInst.isPending && <Spinner data-icon="inline-start" />}
               {t("common.create")}
             </Button>
           </DialogFooter>
@@ -518,21 +579,24 @@ function InstanceConfigDialog({
         payload: (draft as Record<string, unknown>) ?? {},
       });
       if (res.instance.needs_config_fix) {
-        toast.warning(res.instance.config_errors.join("; "));
+        toast.add({
+          title: res.instance.config_errors.join("; "),
+          type: "warning",
+        });
       } else {
-        toast.success(t("instances.configFixed"));
+        toast.add({ title: t("instances.configFixed"), type: "success" });
         onClose();
       }
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   return (
     <Dialog open={Boolean(instance)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-mono text-base">
+          <DialogTitle className="font-mono text-sm">
             {t("instances.configTitle", {
               plugin: instance?.plugin_name ?? "",
               identifier: instance?.identifier ?? "",
@@ -543,35 +607,36 @@ function InstanceConfigDialog({
 
         {instance?.needs_config_fix && instance.config_errors.length > 0 && (
           <Alert variant="warning">
-            <AlertTriangle className="h-4 w-4 text-warning" />
-            <div className="space-y-1 text-xs">
-              <div className="font-medium">
-                {t("instances.configErrorsTitle")}
-              </div>
-              <ul className="list-disc pl-4 font-mono">
+            <AlertTriangle />
+            <AlertTitle>{t("instances.configErrorsTitle")}</AlertTitle>
+            <AlertDescription>
+              <ul className="list-disc pl-4 font-mono text-xs">
                 {instance.config_errors.map((err, i) => (
                   <li key={i}>{err}</li>
                 ))}
               </ul>
-            </div>
+            </AlertDescription>
           </Alert>
         )}
 
         {cfgQuery.isLoading ? (
           <LoadingState className="py-8" />
         ) : cfgQuery.isError ? (
-          <ErrorState error={cfgQuery.error} onRetry={() => void cfgQuery.refetch()} />
+          <ErrorState
+            error={cfgQuery.error}
+            onRetry={() => void cfgQuery.refetch()}
+          />
         ) : plugin && plugin.instance_config_schema ? (
-          <div className="py-2">
+          <ScrollArea className="max-h-[60vh] pr-3">
             <JsonSchemaForm
               schema={plugin.instance_config_schema}
               value={draft}
               onChange={setDraft}
               setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
             />
-          </div>
+          </ScrollArea>
         ) : (
-          <p className="text-sm text-muted-foreground py-6 text-center">
+          <p className="py-6 text-center text-sm text-muted-foreground">
             {t("plugins.unregisteredConfigDisabled")}
           </p>
         )}
@@ -584,6 +649,7 @@ function InstanceConfigDialog({
             onClick={() => void handleSave()}
             disabled={saveCfg.isPending || cfgQuery.isLoading}
           >
+            {saveCfg.isPending && <Spinner data-icon="inline-start" />}
             {t("common.save")}
           </Button>
         </DialogFooter>
