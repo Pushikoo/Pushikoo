@@ -130,7 +130,7 @@ export function LoginPage() {
 
       <div className="page-enter flex w-full max-w-sm flex-col gap-5">
         <div className="flex flex-col items-center gap-2.5 text-center">
-          <BrandMark className="size-10 rounded-lg [&_svg]:size-5" />
+          <BrandMark className="size-11" />
           <div className="flex items-center gap-2">
             <span className="text-lg font-semibold tracking-tight">
               {t("app.name")}

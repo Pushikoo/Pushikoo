@@ -1,6 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#18181b"/>
-  <path d="M9 11h10l-3-3m7 13H13l3 3" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="10" cy="21" r="2" fill="#38bdf8"/>
-  <circle cx="22" cy="11" r="2" fill="#a78bfa"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .bg { fill: #0E6F73; }
+    .fg { stroke: #FFFFFF; }
+    .fg-fill { fill: #FFFFFF; stroke: #FFFFFF; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #3FB6B0; }
+      .fg { stroke: #0B1216; }
+      .fg-fill { fill: #0B1216; stroke: #0B1216; }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="15"/>
+  <path class="fg" d="M20 51V15" fill="none" stroke-width="8" stroke-linecap="round"/>
+  <path class="fg-fill" d="M30 14.5 L46 24.4 a2.6 2.6 0 0 1 0 4.4 L30 38.7 Z" stroke-width="5" stroke-linejoin="round"/>
 </svg>
