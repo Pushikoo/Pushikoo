@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  AlertCircle,
   ArrowRight,
+  CheckCircle2,
   GitBranch,
   History,
   Pencil,
@@ -31,6 +33,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { RoleBadge } from "@/components/common/StatusBadges";
 import { PipelineEditor } from "@/components/pipeline/PipelineEditor";
 import { validatePipelineOrder } from "@/components/pipeline/pipelineValidation";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -398,7 +401,7 @@ function FlowEditorDialog({
   );
 }
 
-function ExecuteFlowDialog({
+export function ExecuteFlowDialog({
   flow,
   instanceMap,
   onClose,
@@ -415,22 +418,50 @@ function ExecuteFlowDialog({
     if (flow) setSelected([...flow.nodes]);
   }, [flow]);
 
+  const orderedSelected = useMemo(
+    () => (flow ? flow.nodes.filter((id) => selected.includes(id)) : []),
+    [flow, selected],
+  );
+
+  const subsetValidation = useMemo(
+    () => validatePipelineOrder(orderedSelected, instanceMap),
+    [orderedSelected, instanceMap],
+  );
+
   const toggle = (id: string) => {
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   };
 
+  const statusMessage = subsetValidation.valid
+    ? t("flows.executeSubsetValid", {
+        getters: subsetValidation.counts.getter,
+        processers: subsetValidation.counts.processer,
+        pushers: subsetValidation.counts.pusher,
+      })
+    : subsetValidation.code === "empty"
+      ? t("flows.executeSubsetEmpty")
+      : subsetValidation.code === "missingGetter"
+        ? t("flows.executeSubsetMissingGetter")
+        : subsetValidation.code === "missingPusher"
+          ? t("flows.executeSubsetMissingPusher")
+          : subsetValidation.code === "unknownInstance"
+            ? t("flows.validation.unknownInstance", {
+                id: subsetValidation.unknownId,
+              })
+            : t(`flows.validation.${subsetValidation.code}`);
+
   const handleRun = async () => {
     if (!flow) return;
-    if (selected.length === 0) {
-      toast.error(t("flows.executeSelectAtLeastOne"));
+    if (!subsetValidation.valid) {
+      toast.error(statusMessage);
       return;
     }
     try {
       await executeFlow.mutateAsync({
         flowId: flow.id,
-        includeNodes: selected,
+        includeNodes: orderedSelected,
       });
       toast.success(t("flows.executeStarted"));
       onClose();
@@ -507,6 +538,23 @@ function ExecuteFlowDialog({
                 );
               })}
             </div>
+
+            <div
+              role="status"
+              className={cn(
+                "flex items-start gap-2 rounded-md border px-3 py-2 text-xs",
+                subsetValidation.valid
+                  ? "border-success/30 bg-success/8 text-foreground"
+                  : "border-destructive/30 bg-destructive/8 text-destructive",
+              )}
+            >
+              {subsetValidation.valid ? (
+                <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+              )}
+              <span>{statusMessage}</span>
+            </div>
           </div>
         )}
 
@@ -516,7 +564,7 @@ function ExecuteFlowDialog({
           </Button>
           <Button
             onClick={() => void handleRun()}
-            disabled={selected.length === 0 || executeFlow.isPending}
+            disabled={!subsetValidation.valid || executeFlow.isPending}
           >
             <Play className="h-3.5 w-3.5" />
             {t("flows.executeButton")}

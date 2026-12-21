@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
@@ -6,17 +7,40 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/common/StateViews";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useSessionQuery } from "@/api/hooks";
-import { LoginPage } from "@/pages/LoginPage";
-import { OverviewPage } from "@/pages/OverviewPage";
-import { PluginsPage } from "@/pages/PluginsPage";
-import { InstancesPage } from "@/pages/InstancesPage";
-import { FlowsPage } from "@/pages/FlowsPage";
-import { CronsPage } from "@/pages/CronsPage";
-import { ExecutionsPage } from "@/pages/ExecutionsPage";
-import { MessagesPage } from "@/pages/MessagesPage";
-import { AlertsPage } from "@/pages/AlertsPage";
-import { FilesPage } from "@/pages/FilesPage";
-import { SystemPage } from "@/pages/SystemPage";
+
+const LoginPage = lazy(() =>
+  import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
+);
+const OverviewPage = lazy(() =>
+  import("@/pages/OverviewPage").then((m) => ({ default: m.OverviewPage })),
+);
+const PluginsPage = lazy(() =>
+  import("@/pages/PluginsPage").then((m) => ({ default: m.PluginsPage })),
+);
+const InstancesPage = lazy(() =>
+  import("@/pages/InstancesPage").then((m) => ({ default: m.InstancesPage })),
+);
+const FlowsPage = lazy(() =>
+  import("@/pages/FlowsPage").then((m) => ({ default: m.FlowsPage })),
+);
+const CronsPage = lazy(() =>
+  import("@/pages/CronsPage").then((m) => ({ default: m.CronsPage })),
+);
+const ExecutionsPage = lazy(() =>
+  import("@/pages/ExecutionsPage").then((m) => ({ default: m.ExecutionsPage })),
+);
+const MessagesPage = lazy(() =>
+  import("@/pages/MessagesPage").then((m) => ({ default: m.MessagesPage })),
+);
+const AlertsPage = lazy(() =>
+  import("@/pages/AlertsPage").then((m) => ({ default: m.AlertsPage })),
+);
+const FilesPage = lazy(() =>
+  import("@/pages/FilesPage").then((m) => ({ default: m.FilesPage })),
+);
+const SystemPage = lazy(() =>
+  import("@/pages/SystemPage").then((m) => ({ default: m.SystemPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +51,14 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function PageFallback() {
+  return (
+    <div className="min-h-[40vh] flex items-center justify-center">
+      <LoadingState />
+    </div>
+  );
+}
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const sessionQuery = useSessionQuery();
@@ -56,28 +88,30 @@ export function App() {
       <ThemeProvider>
         <TooltipProvider>
           <BrowserRouter basename={basename}>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route
-                element={
-                  <AuthGuard>
-                    <AppLayout />
-                  </AuthGuard>
-                }
-              >
-                <Route index element={<OverviewPage />} />
-                <Route path="plugins" element={<PluginsPage />} />
-                <Route path="instances" element={<InstancesPage />} />
-                <Route path="flows" element={<FlowsPage />} />
-                <Route path="crons" element={<CronsPage />} />
-                <Route path="executions" element={<ExecutionsPage />} />
-                <Route path="messages" element={<MessagesPage />} />
-                <Route path="alerts" element={<AlertsPage />} />
-                <Route path="files" element={<FilesPage />} />
-                <Route path="system" element={<SystemPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
+            <Suspense fallback={<PageFallback />}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route
+                  element={
+                    <AuthGuard>
+                      <AppLayout />
+                    </AuthGuard>
+                  }
+                >
+                  <Route index element={<OverviewPage />} />
+                  <Route path="plugins" element={<PluginsPage />} />
+                  <Route path="instances" element={<InstancesPage />} />
+                  <Route path="flows" element={<FlowsPage />} />
+                  <Route path="crons" element={<CronsPage />} />
+                  <Route path="executions" element={<ExecutionsPage />} />
+                  <Route path="messages" element={<MessagesPage />} />
+                  <Route path="alerts" element={<AlertsPage />} />
+                  <Route path="files" element={<FilesPage />} />
+                  <Route path="system" element={<SystemPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </Suspense>
           </BrowserRouter>
           <ThemedToaster />
         </TooltipProvider>

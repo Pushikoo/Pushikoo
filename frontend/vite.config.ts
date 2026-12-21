@@ -22,6 +22,37 @@ export default defineConfig(({ mode }) => {
       outDir,
       emptyOutDir: true,
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("cronstrue")) return "vendor-cron";
+            if (id.includes("markdown-it")) return "vendor-markdown";
+            if (id.includes("@dnd-kit")) return "vendor-dnd";
+            if (id.includes("@radix-ui")) return "vendor-radix";
+            if (id.includes("@tanstack")) return "vendor-query";
+            if (
+              id.includes("react-hook-form") ||
+              id.includes("@hookform") ||
+              id.includes("/zod/") ||
+              id.includes("\\zod\\")
+            ) {
+              return "vendor-forms";
+            }
+            if (id.includes("i18next")) return "vendor-i18n";
+            if (id.includes("lucide-react")) return "vendor-icons";
+            if (
+              id.includes("react-router") ||
+              id.includes("react-dom") ||
+              id.includes("/react/") ||
+              id.includes("\\react\\")
+            ) {
+              return "vendor-react";
+            }
+            return undefined;
+          },
+        },
+      },
     },
     server: {
       port: 3000,
