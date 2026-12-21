@@ -15,7 +15,7 @@ services:
     build:
       context: ../..
       dockerfile: backend/Dockerfile
-      args: {BUILD_FRONTEND: "false"}
+      args: {BUILD_FRONTEND: "true"}
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:${DB_PASS:?}@db/postgres
       INTERNAL_URL: http://host:8000

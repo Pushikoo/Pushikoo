@@ -4,10 +4,12 @@ on:
     branches: [rewrite]
     paths:
       - "backend/**"
+      - "frontend/**"
       - ".github/workflows/backend-rewrite.yml"
   pull_request:
     paths:
       - "backend/**"
+      - "frontend/**"
       - ".github/workflows/backend-rewrite.yml"
 permissions:
   contents: read
@@ -32,7 +34,7 @@ jobs:
       - run: uv run --locked pytest -q
       - run: uv run --locked python scripts/export_openapi.py --check
       - name: Build backend image
-        run: docker build -f backend/Dockerfile .
+        run: docker build --build-arg BUILD_FRONTEND=true -f backend/Dockerfile .
         working-directory: .
       - name: End-to-end against three published example plugins
         timeout-minutes: 8

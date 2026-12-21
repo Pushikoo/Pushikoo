@@ -1,0 +1,29 @@
+name: Rewrite frontend
+on:
+  push:
+    branches: [rewrite]
+    paths: ["frontend/**", "backend/openapi.json", ".github/workflows/frontend-rewrite.yml"]
+  pull_request:
+    paths: ["frontend/**", "backend/openapi.json", ".github/workflows/frontend-rewrite.yml"]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm api:check
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
