@@ -1,0 +1,352 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+
+class APIModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
+
+
+class ErrorOut(APIModel):
+    code: str
+    message: str
+    retryable: bool = False
+    action_url: HttpUrl | None = None
+
+
+class SecretAwareConfig(APIModel):
+    data: dict[str, Any]
+    set_secret_paths: list[str] = Field(default_factory=list)
+    schema_errors: list[str] = Field(default_factory=list)
+
+
+class PluginManifest(APIModel):
+    name: str
+    version: str
+    role: Literal["getter", "processer", "pusher"]
+    config_schema: dict[str, Any]
+    instance_config_schema: dict[str, Any]
+    ui: bool = False
+    default_timeout_seconds: float = Field(gt=0)
+
+
+class InFlightCall(APIModel):
+    call_id: str
+    instance_id: str
+    operation: str
+    deadline: datetime
+
+
+class PluginInfo(APIModel):
+    name: str
+    version: str
+    protocol: int
+    host_protocol: int
+    role: Literal["getter", "processer", "pusher"]
+    status: Literal["online", "offline", "unknown", "incompatible"]
+    url: str
+    nonce: str
+    has_ui: bool
+    ui_url: str | None
+    default_timeout_seconds: float
+    last_heartbeat_at: datetime | None
+    in_flight_calls: list[dict[str, Any]] = Field(default_factory=list)
+    duplicate_instance: bool
+    instance_count: int
+    config_schema: dict[str, Any]
+    instance_config_schema: dict[str, Any]
+    registered_at: datetime
+
+
+class PluginConfigInput(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+
+class InstanceOut(APIModel):
+    id: UUID
+    plugin_name: str
+    plugin_role: Literal["getter", "processer", "pusher"]
+    identifier: str
+    needs_config_fix: bool
+    config_errors: list[str]
+    has_ui: bool
+    ui_url: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class InstanceCreate(BaseModel):
+    plugin_name: str
+    identifier: str
+
+
+class FlowOut(APIModel):
+    id: UUID
+    name: str
+    nodes: list[UUID]
+    image_mode: Literal["degrade", "strict"]
+    baseline_completed_getter_ids: list[UUID] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
+class FlowCreate(BaseModel):
+    name: str = ""
+    nodes: list[UUID] = Field(min_length=1)
+    image_mode: Literal["degrade", "strict"] = "degrade"
+
+
+class FlowUpdate(BaseModel):
+    name: str | None = None
+    nodes: list[UUID] | None = Field(default=None, min_length=1)
+    image_mode: Literal["degrade", "strict"] | None = None
+
+
+class CronOut(APIModel):
+    id: UUID
+    flow_id: UUID
+    expression: str
+    enabled: bool
+    timezone: str
+    last_run_at: datetime | None
+    created_at: datetime
+
+
+class CronCreate(BaseModel):
+    flow_id: UUID
+    expression: str = Field(min_length=1)
+    enabled: bool = True
+
+
+class CronUpdate(BaseModel):
+    expression: str | None = Field(default=None, min_length=1)
+    enabled: bool | None = None
+
+
+class NodeExecutionOut(APIModel):
+    id: UUID
+    node_index: int
+    instance_id: UUID
+    instance_label: str
+    role: Literal["getter", "processer", "pusher"]
+    status: str
+    started_at: datetime
+    finished_at: datetime | None
+    duration_ms: int | None
+    items_in: int
+    items_out: int
+    message: str | None
+    error_message: str | None
+    retryable: bool
+
+
+class FlowRunOut(APIModel):
+    id: UUID
+    flow_id: UUID | None
+    flow_name: str
+    kind: Literal["scheduled", "manual", "retry"]
+    status: str
+    parent_run_id: UUID | None
+    is_baseline: bool
+    push_dry_run: bool
+    node_executions: list[NodeExecutionOut] = Field(default_factory=list)
+    item_counts: dict[str, int] = Field(default_factory=dict)
+    started_at: datetime | None
+    finished_at: datetime | None
+    duration_ms: int | None = None
+    created_at: datetime
+
+
+class NodeSnapshotOut(APIModel):
+    node_index: int
+    instance_id: UUID
+    instance_label: str
+    role: Literal["getter", "processer", "pusher"]
+    status: str
+    recorded_at: datetime
+    duration_ms: int
+    title: str | None
+    body: str | None
+    reason: str | None = None
+    error: str | None = None
+
+
+class FlowItemOut(APIModel):
+    id: UUID
+    run_id: UUID
+    flow_id: UUID | None
+    message_id: UUID | None
+    preview_title: str
+    preview_excerpt: str
+    status: str
+    current_node_id: UUID | None
+    current_node_label: str | None
+    last_error: str | None
+    retryable: bool
+    push_dry_run: bool
+    retried_by_run_id: UUID | None
+    snapshots: list[NodeSnapshotOut] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
+class RunIdOut(APIModel):
+    run_id: UUID
+
+
+class ManualSendInput(BaseModel):
+    pusher_ids: list[UUID] = Field(min_length=1)
+    message_ids: list[UUID] | None = None
+    item_ids: list[UUID] | None = None
+
+
+class ExecuteInput(BaseModel):
+    include_nodes: list[UUID] | None = None
+
+
+class MessageOut(APIModel):
+    id: UUID
+    source_id: str
+    covers: list[str]
+    getter_plugin: str
+    getter_instance_id: UUID
+    getter_instance_label: str
+    ts: datetime
+    title: str | None
+    author: dict[str, Any] | None
+    urls: list[str]
+    body: str
+    extra: dict[str, Any]
+    created_at: datetime
+
+
+class FileOut(APIModel):
+    id: UUID
+    filename: str
+    mime: str
+    size: int
+    width: int | None
+    height: int | None
+    blob_sha256: str
+    status: Literal["pending", "attached"]
+    call_id: str | None
+    ref_count: int
+    preview_url: str
+    public_url: str | None
+    created_at: datetime
+
+
+class AlertDeliveryOut(APIModel):
+    id: UUID
+    recipient_instance_id: UUID
+    recipient_label: str
+    status: Literal["pending", "sent", "failed"]
+    attempts: int
+    next_retry_at: datetime | None
+    sent_at: datetime | None
+    last_error: str | None
+
+
+class AlertOut(APIModel):
+    id: UUID
+    kind: str
+    title: str
+    message: str
+    plugin_name: str | None
+    instance_id: UUID | None
+    action_url: str | None
+    created_at: datetime
+    deliveries: list[AlertDeliveryOut] = Field(default_factory=list)
+
+
+class AlertRecipientCreate(BaseModel):
+    instance_id: UUID
+
+
+class AlertRecipientOut(APIModel):
+    instance_id: UUID
+    plugin_name: str
+    identifier: str
+    added_at: datetime
+
+
+class SystemPolicy(APIModel):
+    article_max_days: int = Field(ge=0)
+    getter_list_retry_delays: list[int] = Field(min_length=0)
+    getter_fetch_retries: int = Field(ge=0)
+    run_on_startup: bool
+    flow_timeout_seconds: int = Field(gt=0)
+    warning_retry_max_hours: int = Field(gt=0)
+
+
+class SystemSettingsOut(APIModel):
+    proxy: dict[str, str]
+    policy: SystemPolicy
+    timezone: str
+    public_base_url: str
+    push_dry_run: bool
+    capabilities: dict[str, Any]
+
+
+class SystemSettingsInput(BaseModel):
+    proxy: dict[str, str] | None = None
+    policy: SystemPolicy | None = None
+    timezone: str | None = None
+    public_base_url: str | None = None
+    push_dry_run: bool | None = None
+
+
+class AuthSessionOut(APIModel):
+    token: str
+    user: dict[str, str]
+
+
+class TokenLoginInput(BaseModel):
+    token: str = Field(min_length=1)
+
+
+class HostRegistration(BaseModel):
+    join_secret: str = Field(min_length=1, json_schema_extra={"writeOnly": True})
+    protocol: int
+    nonce: str = Field(min_length=1)
+    url: HttpUrl
+    manifest: PluginManifest
+
+
+class HostCapabilities(APIModel):
+    host_version: str
+    protocol: Literal[1]
+    host_boot_id: str
+    markdown: Literal["pushikoo-md-1"]
+    max_upload_bytes: int
+    public_url_enabled: bool
+    ui_proxy_enabled: bool
+
+
+class HostRegistrationOut(APIModel):
+    session_token: str
+    host: HostCapabilities
+
+
+class ProtocolIncompatibleOut(ErrorOut):
+    code: Literal["protocol_incompatible"]
+    retryable: Literal[False]
+    host_protocol: Literal[1]
+
+
+class HostHeartbeat(BaseModel):
+    nonce: str
+    calls: list[InFlightCall] = Field(default_factory=list)
+
+
+class HostHeartbeatOut(APIModel):
+    host_boot_id: str
+
+
+class UploadedFile(APIModel):
+    id: UUID
+    uri: str

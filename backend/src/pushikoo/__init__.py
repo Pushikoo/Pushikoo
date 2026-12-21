@@ -1,1 +1,1 @@
-# Pushikoo - A message synchronization framework.
+"""Pushikoo host backend."""

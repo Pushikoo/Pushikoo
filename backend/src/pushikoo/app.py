@@ -1,212 +1,150 @@
-import os
-import re
-import sqlite3
-import sys
-from contextlib import closing, suppress
-from datetime import datetime, timezone
-from importlib.resources import as_file, files
-from pathlib import Path
-from typing import Optional
+import logging
+import time
+from contextlib import asynccontextmanager
+from uuid import uuid4
 
-import uvicorn
-from alembic import command
-from alembic.config import Config
-from alembic.migration import MigrationContext
-from alembic.script import ScriptDirectory
-from loguru import logger
-from sqlalchemy import inspect
-from sqlalchemy.engine import Engine
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from itsdangerous import URLSafeTimedSerializer
+from starlette.middleware.sessions import SessionMiddleware
 
-from pushikoo.api import app
-from pushikoo.db import engine as app_engine
-from pushikoo.service.adapter import AdapterInstanceService, AdapterService
-from pushikoo.service.refresh import CronService, FlowInstanceService
-from pushikoo.util.env import is_running_from_source
-from pushikoo.util.setting import DATA_DIR, settings
+from .database import database
+from .host_api import host
+from .routes import api
+from .schemas import ErrorOut
+from .settings import Settings
 
 
-def _get_version() -> str | None:
-    """Get version from package metadata."""
-    try:
-        from importlib.metadata import version
+class JSONFormatter(logging.Formatter):
+    """Log request metadata only; never serialize credentials or request bodies."""
 
-        return version("pushikoo")
-    except Exception:
-        return None
-
-
-def _activate_venv() -> None:
-    """
-    Simulate virtual environment activation by modifying PATH.
-
-    This ensures that commands installed in the venv's Scripts (Windows) or bin (Unix)
-    directory can be executed as bare commands (e.g., 'pip' instead of 'python -m pip').
-    """
-    # sys.prefix points to the venv root when running inside a venv
-    venv_root = Path(sys.prefix)
-
-    # Determine the scripts directory based on the platform
-    if sys.platform == "win32":
-        scripts_dir = venv_root / "Scripts"
-    else:
-        scripts_dir = venv_root / "bin"
-
-    if not scripts_dir.exists():
-        return
-
-    scripts_path = str(scripts_dir)
-    current_path = os.environ.get("PATH", "")
-
-    # Only add if not already at the front of PATH
-    if not current_path.startswith(scripts_path):
-        os.environ["PATH"] = scripts_path + os.pathsep + current_path
-
-    # Set VIRTUAL_ENV environment variable (standard for activated venvs)
-    os.environ["VIRTUAL_ENV"] = str(venv_root)
-
-
-_MIGRATION_BACKUP_PATTERN = re.compile(
-    r"^pushikoo-\d{8}T\d{12}Z-[A-Za-z0-9_.-]+\.db$"
-)
-
-
-def _backup_sqlite_database(
-    database_path: Path, current_revision: str | None, head_revision: str
-) -> Path:
-    backup_dir = DATA_DIR / "backup"
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    revision = current_revision or "none"
-    backup_path = backup_dir / f"pushikoo-{timestamp}-{revision}.db"
-    backup_complete = False
-
-    try:
-        backup_dir.mkdir(parents=True, exist_ok=True)
-        with (
-            closing(sqlite3.connect(database_path)) as source,
-            closing(sqlite3.connect(backup_path)) as destination,
-        ):
-            source.backup(destination)
-        backup_complete = True
-
-        backups = sorted(
-            (
-                path
-                for path in backup_dir.iterdir()
-                if path.is_file()
-                and _MIGRATION_BACKUP_PATTERN.fullmatch(path.name)
-            ),
-            key=lambda path: path.name,
-            reverse=True,
+    def format(self, record):
+        return __import__("json").dumps(
+            {
+                "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+                "level": record.levelname.lower(),
+                "logger": record.name,
+                "message": record.getMessage(),
+            },
+            ensure_ascii=False,
         )
-        for old_backup in backups[5:]:
-            old_backup.unlink()
-    except Exception:
-        if not backup_complete:
-            with suppress(OSError):
-                backup_path.unlink(missing_ok=True)
-        logger.exception(
-            "Failed to prepare SQLite backup before migration {} -> {}: {}",
-            revision,
-            head_revision,
-            backup_path,
-        )
-        raise
 
-    logger.info(
-        "Backed up SQLite database before migration {} -> {}: {}",
-        revision,
-        head_revision,
-        backup_path,
+
+def configure_logging(level="INFO"):
+    handler = logging.StreamHandler()
+    handler.setFormatter(JSONFormatter())
+    root = logging.getLogger()
+    root.handlers[:] = [handler]
+    root.setLevel(level)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    settings: Settings = app.state.settings
+    engine, sessions = database(settings)
+    app.state.engine, app.state.sessions = engine, sessions
+    app.state.boot_id = str(uuid4())
+    # A deliberate command is available for migration; app startup never silently changes schema.
+    yield
+    await engine.dispose()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    configure_logging()
+    app = FastAPI(
+        title="Pushikoo",
+        version="1.0.0",
+        description="Asynchronous Pushikoo host API",
+        lifespan=lifespan,
     )
-    return backup_path
-
-
-def db_upgrade_to_head(engine: Optional[Engine] = None) -> None:
-    eng = engine or app_engine
-    cfg = Config()
-    scripts = files("pushikoo") / "alembic"
-    with as_file(scripts) as script_path:
-        cfg.set_main_option("script_location", str(script_path))
-        script_directory = ScriptDirectory.from_config(cfg)
-        head_revision = script_directory.get_current_head()
-
-        database = eng.url.database
-        is_memory_database = database in (None, "", ":memory:") or (
-            isinstance(database, str) and "mode=memory" in database
-        )
-        database_path = Path(database) if database and not is_memory_database else None
-        database_existed = database_path is not None and database_path.is_file()
-
-        with eng.connect() as connection:
-            migration_context = MigrationContext.configure(connection)
-            current_revision = migration_context.get_current_revision()
-            has_tables = bool(inspect(connection).get_table_names())
-
-        has_pending_migrations = current_revision is None or any(
-            script_directory.iterate_revisions(head_revision, current_revision)
-        )
-        if (
-            eng.dialect.name == "sqlite"
-            and database_existed
-            and database_path is not None
-            and has_pending_migrations
-            and (current_revision is not None or has_tables)
-        ):
-            _backup_sqlite_database(database_path, current_revision, head_revision)
-
-        with eng.connect() as connection:
-            cfg.attributes["connection"] = connection
-            command.upgrade(cfg, "head")
-
-
-def _init_log():
-    if settings.ENVIRONMENT != "local":
-        logger.remove()
-        logger.add(
-            sys.stdout,
-            level="INFO",
-        )
-    logger.add(
-        "data/log/app.log",
-        rotation="100 MB",
-        retention="14 days",
-        compression="zip",
-        enqueue=True,
-        encoding="utf-8",
+    app.state.settings = settings
+    app.state.signer = URLSafeTimedSerializer(
+        settings.session_secret.get_secret_value(), salt="pushikoo-session-v1"
+    )
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.session_secret.get_secret_value(),
+        session_cookie="pushikoo_oidc",
+        same_site="lax",
+        https_only=settings.base_host.scheme == "https",
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.origin],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
-
-def main() -> None:
-    _activate_venv()
-    _init_log()
-
-    if version := _get_version():
-        logger.info(f"Pushikoo v{version} started")
-    else:
-        logger.info("Pushikoo started")
-
-    if settings.ENVIRONMENT == "local" and not is_running_from_source():
-        logger.warning(
-            "\n================================== ⚠️ LOCAL MODE ⚠️ ==================================\n"
-            "Application is running in LOCAL mode. This mode disables production-level security "
-            "checks and should NEVER be used in a production environment. If this instance is"
-            " intended for production, please set environment $ENVIRONMENT=production or edit your"
-            " .env file."
-            "\n=======================================================================================\n"
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):
+        request.state.request_id = request.headers.get("X-Request-ID") or str(uuid4())
+        started = time.monotonic()
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        logging.getLogger("pushikoo.http").info(
+            "%s %s %d %.1fms",
+            request.method,
+            request.url.path,
+            response.status_code,
+            (time.monotonic() - started) * 1000,
         )
-        exit(1)
+        return response
 
-    db_upgrade_to_head()
-    AdapterService.ensure_load_adapter()
-    AdapterInstanceService.ensure_load_all_instances()
-    FlowInstanceService.recover()
-    CronService.init()
+    app.include_router(api)
+    app.include_router(host)
 
-    uvicorn.run(app, host=settings.API_HOST, port=settings.API_PORT)
-    CronService.close()
-    logger.info("Pushikoo shutdown")
-    os._exit(0)
+    @app.exception_handler(HTTPException)
+    async def http_errors(request: Request, exc: HTTPException):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=ErrorOut(
+                code=f"http_{exc.status_code}", message=str(exc.detail), retryable=False
+            ).model_dump(),
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_errors(request: Request, exc: RequestValidationError):
+        return JSONResponse(
+            status_code=422,
+            content=ErrorOut(
+                code="invalid_request", message="Request validation failed", retryable=False
+            ).model_dump(),
+        )
+
+    @app.exception_handler(Exception)
+    async def safe_errors(request: Request, exc):
+        logging.getLogger("pushikoo.error").exception("request failed")
+        return JSONResponse(
+            status_code=500,
+            content=ErrorOut(
+                code="internal_error", message="Internal server error", retryable=False
+            ).model_dump(),
+        )
+
+    @app.get("/healthz", tags=["operations"])
+    async def ready():
+        return {"status": "ok", "boot_id": app.state.boot_id}
+
+    # Final image may supply web-dist; no frontend source is part of milestone A.
+    if settings.static_dir.is_dir() and (settings.static_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="web")
+    return app
 
 
-if __name__ == "__main__":
-    main()
+app = create_app()
+
+
+def main():
+    import uvicorn
+
+    uvicorn.run(
+        "pushikoo.app:app",
+        host=app.state.settings.api_host,
+        port=app.state.settings.api_port,
+        workers=1,
+    )
