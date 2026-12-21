@@ -1,5 +1,6 @@
 import React from "react";
-import { Loader2, AlertCircle, Inbox } from "lucide-react";
+import { Loader2, AlertCircle, Inbox, Construction } from "lucide-react";
+import { isNotImplementedError, getErrorMessage } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
@@ -107,15 +108,41 @@ export function EmptyState({
 export function ErrorState({
   title,
   message,
+  error,
   onRetry,
   className,
 }: {
   title?: string;
   message?: string;
+  error?: unknown;
   onRetry?: () => void;
   className?: string;
 }) {
   const { t } = useTranslation();
+  const notImplemented = isNotImplementedError(error);
+
+  if (notImplemented) {
+    return (
+      <div
+        className={cn(
+          "flex flex-col items-center justify-center gap-2 py-14 px-6 text-center",
+          className,
+        )}
+        role="status"
+      >
+        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-info/12 text-info mb-1">
+          <Construction className="h-5 w-5" />
+        </div>
+        <h3 className="text-sm font-medium text-foreground">
+          {t("common.notImplementedTitle")}
+        </h3>
+        <p className="text-xs text-muted-foreground max-w-sm">
+          {t("common.notImplementedHint")}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -131,7 +158,7 @@ export function ErrorState({
         {title ?? t("common.error")}
       </h3>
       <p className="text-xs text-muted-foreground max-w-sm">
-        {message ?? t("common.errorHint")}
+        {message ?? (error ? getErrorMessage(error, t("common.errorHint")) : t("common.errorHint"))}
       </p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry} className="mt-3">

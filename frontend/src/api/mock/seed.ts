@@ -1087,6 +1087,7 @@ export function createInitialMockState(): MockState {
       status: "uncertain",
       parent_run_id: null,
       is_baseline: false,
+      push_dry_run: false,
       node_executions: [
         {
           id: "ne-904-1",
@@ -1102,6 +1103,7 @@ export function createInitialMockState(): MockState {
           items_out: 1,
           message: "list: 12 IDs, new: 1",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-904-2",
@@ -1117,6 +1119,7 @@ export function createInitialMockState(): MockState {
           items_out: 0,
           message: "list: 8 IDs, new: 0",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-904-3",
@@ -1132,6 +1135,7 @@ export function createInitialMockState(): MockState {
           items_out: 2,
           message: "fetch: 2 messages, 1 image uploaded",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-904-4",
@@ -1147,6 +1151,7 @@ export function createInitialMockState(): MockState {
           items_out: 2,
           message: "1 message dropped by rule",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-904-5",
@@ -1179,6 +1184,7 @@ export function createInitialMockState(): MockState {
       status: "failed",
       parent_run_id: null,
       is_baseline: false,
+      push_dry_run: false,
       node_executions: [
         {
           id: "ne-903-1",
@@ -1194,6 +1200,7 @@ export function createInitialMockState(): MockState {
           items_out: 0,
           message: "no new commits",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-903-2",
@@ -1209,6 +1216,7 @@ export function createInitialMockState(): MockState {
           items_out: 1,
           message: "fetched 1 album",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-903-3",
@@ -1224,6 +1232,7 @@ export function createInitialMockState(): MockState {
           items_out: 1,
           message: "passed unchanged",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-903-4",
@@ -1239,6 +1248,7 @@ export function createInitialMockState(): MockState {
           items_out: 1,
           message: "sent to group 123456789",
           error_message: null,
+          retryable: false,
         },
         {
           id: "ne-903-5",
@@ -1271,6 +1281,7 @@ export function createInitialMockState(): MockState {
       status: "completed",
       parent_run_id: null,
       is_baseline: true,
+      push_dry_run: false,
       node_executions: [
         {
           id: "ne-902-1",
@@ -1286,6 +1297,7 @@ export function createInitialMockState(): MockState {
           items_out: 0,
           message: "marked 11 existing IDs as read",
           error_message: null,
+          retryable: false,
         },
       ],
       item_counts: {},
@@ -1309,6 +1321,7 @@ export function createInitialMockState(): MockState {
       current_node_label: "pushikoo-pusher-onebot / AmiyaToLangwo",
       last_error: "Timeout waiting for OneBot response (deadline exceeded)",
       retryable: false,
+      push_dry_run: false,
       retried_by_run_id: null,
       snapshots: [
         {
@@ -1361,6 +1374,7 @@ export function createInitialMockState(): MockState {
       current_node_label: "pushikoo-processer-re / common",
       last_error: null,
       retryable: false,
+      push_dry_run: false,
       retried_by_run_id: null,
       snapshots: [
         {
@@ -1402,6 +1416,7 @@ export function createInitialMockState(): MockState {
       current_node_label: "pushikoo-pusher-onebot / AmiyaToLangwo",
       last_error: null,
       retryable: false,
+      push_dry_run: false,
       retried_by_run_id: null,
       snapshots: [
         {
@@ -1442,6 +1457,7 @@ export function createInitialMockState(): MockState {
       current_node_label: "pushikoo-pusher-email / emergency",
       last_error: "SMTP 535 Authentication failed",
       retryable: true,
+      push_dry_run: false,
       retried_by_run_id: null,
       snapshots: [
         {
@@ -1682,6 +1698,7 @@ export function createInitialMockState(): MockState {
     },
     timezone: "Asia/Shanghai",
     public_base_url: "https://pushikoo.example.com",
+    push_dry_run: false,
     capabilities: {
       host_version: "1.0.0-alpha",
       protocol: 1,

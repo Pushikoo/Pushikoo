@@ -237,8 +237,9 @@ export function createMockApiClient(): PushikooApiClient {
       ) as Record<string, unknown>;
       state.instanceConfigs[instanceId] = merged;
       const cfg = buildSecretConfig(merged, plugin.instance_config_schema);
-      inst.needs_config_fix = cfg.schema_errors.length > 0;
-      inst.config_errors = cfg.schema_errors;
+      const errors = cfg.schema_errors ?? [];
+      inst.needs_config_fix = errors.length > 0;
+      inst.config_errors = errors;
       inst.updated_at = new Date().toISOString();
       return { instance: deepClone(inst), config: cfg };
     },
@@ -297,6 +298,7 @@ export function createMockApiClient(): PushikooApiClient {
         status: "completed",
         parent_run_id: null,
         is_baseline: false,
+        push_dry_run: state.system.push_dry_run,
         node_executions: nodesToRun.map((nodeId, idx) => {
           const inst = state.instances.find((i) => i.id === nodeId);
           return {
@@ -315,6 +317,7 @@ export function createMockApiClient(): PushikooApiClient {
             items_out: 1,
             message: "mock manual run completed",
             error_message: null,
+            retryable: false,
           };
         }),
         item_counts: { done: 1 },
@@ -401,11 +404,12 @@ export function createMockApiClient(): PushikooApiClient {
       const run: FlowRun = {
         id: makeId("run"),
         flow_id: item.flow_id,
-        flow_name: flow?.name ?? item.flow_id,
+        flow_name: flow?.name ?? item.flow_id ?? "unknown",
         kind: "retry",
         status: "completed",
         parent_run_id: item.run_id,
         is_baseline: false,
+        push_dry_run: state.system.push_dry_run,
         node_executions: [
           {
             id: makeId("ne"),
@@ -421,6 +425,7 @@ export function createMockApiClient(): PushikooApiClient {
             items_out: 1,
             message: "retry succeeded",
             error_message: null,
+            retryable: false,
           },
         ],
         item_counts: { done: 1 },
@@ -482,6 +487,7 @@ export function createMockApiClient(): PushikooApiClient {
         status: "completed",
         parent_run_id: null,
         is_baseline: false,
+        push_dry_run: state.system.push_dry_run,
         node_executions: input.pusher_ids.map((pid, idx) => {
           const inst = state.instances.find((i) => i.id === pid);
           return {
@@ -500,6 +506,7 @@ export function createMockApiClient(): PushikooApiClient {
             items_out: count,
             message: `sent ${count} item(s)`,
             error_message: null,
+            retryable: false,
           };
         }),
         item_counts: { done: count },
@@ -632,6 +639,7 @@ export function createMockApiClient(): PushikooApiClient {
         policy: deepClone(patch.policy),
         timezone: patch.timezone,
         public_base_url: patch.public_base_url.trim(),
+        push_dry_run: patch.push_dry_run,
         capabilities: {
           ...state.system.capabilities,
           public_url_enabled: Boolean(patch.public_base_url.trim()),

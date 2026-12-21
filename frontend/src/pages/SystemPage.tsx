@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { isNotImplementedError } from "@/api/errors";
 import {
   usePruneExecutionsMutation,
   useSaveSystemSettingsMutation,
@@ -76,6 +77,7 @@ export function SystemPage() {
     flow_timeout_seconds: z.coerce.number().int().min(30).max(7200),
     warning_retry_max_hours: z.coerce.number().int().min(1).max(168),
     run_on_startup: z.boolean(),
+    push_dry_run: z.boolean(),
     timezone: z.string().min(1),
     public_base_url: z
       .string()
@@ -100,6 +102,7 @@ export function SystemPage() {
       flow_timeout_seconds: 600,
       warning_retry_max_hours: 24,
       run_on_startup: false,
+      push_dry_run: false,
       timezone: "Asia/Shanghai",
       public_base_url: "",
     },
@@ -118,6 +121,7 @@ export function SystemPage() {
         flow_timeout_seconds: s.policy.flow_timeout_seconds,
         warning_retry_max_hours: s.policy.warning_retry_max_hours,
         run_on_startup: s.policy.run_on_startup,
+        push_dry_run: s.push_dry_run,
         timezone: s.timezone,
         public_base_url: s.public_base_url,
       });
@@ -146,10 +150,15 @@ export function SystemPage() {
         },
         timezone: values.timezone,
         public_base_url: values.public_base_url.trim(),
+        push_dry_run: values.push_dry_run,
       });
       toast.success(t("system.saved"));
-    } catch {
-      toast.error(t("common.error"));
+    } catch (err) {
+      toast.error(
+        isNotImplementedError(err)
+          ? t("common.notImplementedTitle")
+          : t("common.error"),
+      );
     }
   });
 
@@ -158,14 +167,23 @@ export function SystemPage() {
       const res = await pruneMut.mutateAsync();
       toast.success(t("system.pruneSuccess", { count: res.pruned_count }));
       setPruneOpen(false);
-    } catch {
-      toast.error(t("common.error"));
+    } catch (err) {
+      toast.error(
+        isNotImplementedError(err)
+          ? t("common.notImplementedTitle")
+          : t("common.error"),
+      );
     }
   };
 
   if (sysQuery.isLoading) return <LoadingState />;
   if (sysQuery.isError || !sysQuery.data) {
-    return <ErrorState onRetry={() => void sysQuery.refetch()} />;
+    return (
+      <ErrorState
+        error={sysQuery.error}
+        onRetry={() => void sysQuery.refetch()}
+      />
+    );
   }
 
   const caps = sysQuery.data.capabilities;
@@ -361,6 +379,25 @@ export function SystemPage() {
                 id="run_on_startup"
                 checked={form.watch("run_on_startup")}
                 onCheckedChange={(v) => form.setValue("run_on_startup", v)}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
+              <div className="space-y-0.5">
+                <Label
+                  htmlFor="push_dry_run"
+                  className="text-sm font-medium cursor-pointer"
+                >
+                  {t("system.pushDryRun")}
+                </Label>
+                <p className="text-[11px] text-muted-foreground">
+                  {t("system.pushDryRunDesc")}
+                </p>
+              </div>
+              <Switch
+                id="push_dry_run"
+                checked={form.watch("push_dry_run")}
+                onCheckedChange={(v) => form.setValue("push_dry_run", v)}
               />
             </div>
           </CardContent>

@@ -114,7 +114,7 @@ export function AlertsPage() {
             </Card>
           ) : alertsQuery.isError ? (
             <Card>
-              <ErrorState onRetry={() => void alertsQuery.refetch()} />
+              <ErrorState error={alertsQuery.error} onRetry={() => void alertsQuery.refetch()} />
             </Card>
           ) : (alertsQuery.data ?? []).length === 0 ? (
             <Card>

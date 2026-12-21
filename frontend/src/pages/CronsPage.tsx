@@ -115,7 +115,7 @@ export function CronsPage() {
         {cronsQuery.isLoading || flowsQuery.isLoading ? (
           <LoadingState />
         ) : cronsQuery.isError ? (
-          <ErrorState onRetry={() => void cronsQuery.refetch()} />
+          <ErrorState error={cronsQuery.error} onRetry={() => void cronsQuery.refetch()} />
         ) : (cronsQuery.data ?? []).length === 0 ? (
           <EmptyState
             icon={<Clock className="h-5 w-5" />}

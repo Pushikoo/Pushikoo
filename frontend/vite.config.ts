@@ -58,6 +58,7 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       proxy: {
         "/api": { target: backendUrl, changeOrigin: true },
+        "/host": { target: backendUrl, changeOrigin: true },
         // Use regex boundaries so /flows and /files SPA routes are never hijacked
         "^/f/": { target: backendUrl, changeOrigin: true },
         "^/plugins/[^/]+/ui(?:/|$)": { target: backendUrl, changeOrigin: true },

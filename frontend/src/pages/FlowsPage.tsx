@@ -117,7 +117,7 @@ export function FlowsPage() {
         {flowsQuery.isLoading || instancesQuery.isLoading ? (
           <LoadingState />
         ) : flowsQuery.isError ? (
-          <ErrorState onRetry={() => void flowsQuery.refetch()} />
+          <ErrorState error={flowsQuery.error} onRetry={() => void flowsQuery.refetch()} />
         ) : (flowsQuery.data ?? []).length === 0 ? (
           <EmptyState
             icon={<GitBranch className="h-5 w-5" />}

@@ -272,7 +272,7 @@ export function ExecutionsPage() {
             {runsQuery.isLoading ? (
               <LoadingState />
             ) : runsQuery.isError ? (
-              <ErrorState onRetry={() => void runsQuery.refetch()} />
+              <ErrorState error={runsQuery.error} onRetry={() => void runsQuery.refetch()} />
             ) : (runsQuery.data ?? []).length === 0 ? (
               <EmptyState
                 icon={<Activity className="h-5 w-5" />}
@@ -372,7 +372,7 @@ export function ExecutionsPage() {
             {itemsQuery.isLoading ? (
               <LoadingState />
             ) : itemsQuery.isError ? (
-              <ErrorState onRetry={() => void itemsQuery.refetch()} />
+              <ErrorState error={itemsQuery.error} onRetry={() => void itemsQuery.refetch()} />
             ) : (itemsQuery.data ?? []).length === 0 ? (
               <EmptyState
                 icon={<Activity className="h-5 w-5" />}

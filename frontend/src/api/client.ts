@@ -18,6 +18,7 @@ import type {
   SystemSettings,
 } from "./types";
 import { createMockApiClient, resolveMockFileUrl } from "./mock/mockClient";
+import { createHttpApiClient } from "./httpClient";
 
 /**
  * Centralized API client contract.
@@ -102,18 +103,19 @@ export interface PushikooApiClient {
   pruneExecutions(): Promise<{ pruned_count: number }>;
 }
 
-const API_MODE = import.meta.env.VITE_API_MODE || "mock";
+const API_MODE = import.meta.env.VITE_API_MODE || "http";
 
 let clientInstance: PushikooApiClient | null = null;
 
 export function isMockMode(): boolean {
-  return API_MODE !== "http";
+  return API_MODE === "mock";
 }
 
 export function getApiClient(): PushikooApiClient {
   if (!clientInstance) {
-    // Phase 2 will plug in createHttpApiClient(import.meta.env.VITE_API_BASE_URL)
-    clientInstance = createMockApiClient();
+    clientInstance = isMockMode()
+      ? createMockApiClient()
+      : createHttpApiClient(import.meta.env.VITE_API_BASE_URL);
   }
   return clientInstance;
 }

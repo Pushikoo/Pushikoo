@@ -133,7 +133,7 @@ export function FilesPage() {
         </Card>
       ) : filesQuery.isError ? (
         <Card>
-          <ErrorState onRetry={() => void filesQuery.refetch()} />
+          <ErrorState error={filesQuery.error} onRetry={() => void filesQuery.refetch()} />
         </Card>
       ) : files.length === 0 ? (
         <Card>

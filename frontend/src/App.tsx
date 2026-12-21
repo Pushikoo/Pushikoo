@@ -1,12 +1,13 @@
-import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/common/StateViews";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { useSessionQuery } from "@/api/hooks";
+import { queryKeys, useSessionQuery } from "@/api/hooks";
+import { ApiError, setUnauthorizedHandler } from "@/api/errors";
 
 const LoginPage = lazy(() =>
   import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
@@ -46,11 +47,31 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 15_000,
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (error instanceof ApiError && [401, 403, 404, 501].includes(error.status)) {
+          return false;
+        }
+        return failureCount < 1;
+      },
       refetchOnWindowFocus: false,
     },
   },
 });
+
+function UnauthorizedRedirectBridge() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      qc.setQueryData(queryKeys.session, null);
+      navigate("/login", { replace: true });
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [navigate, qc]);
+
+  return null;
+}
 
 function PageFallback() {
   return (
@@ -88,6 +109,7 @@ export function App() {
       <ThemeProvider>
         <TooltipProvider>
           <BrowserRouter basename={basename}>
+            <UnauthorizedRedirectBridge />
             <Suspense fallback={<PageFallback />}>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />

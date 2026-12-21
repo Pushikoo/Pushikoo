@@ -132,7 +132,7 @@ export function MessagesPage() {
         {messagesQuery.isLoading ? (
           <LoadingState />
         ) : messagesQuery.isError ? (
-          <ErrorState onRetry={() => void messagesQuery.refetch()} />
+          <ErrorState error={messagesQuery.error} onRetry={() => void messagesQuery.refetch()} />
         ) : messages.length === 0 ? (
           <EmptyState
             icon={<MessageSquareText className="h-5 w-5" />}

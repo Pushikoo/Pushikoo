@@ -202,7 +202,7 @@ export function InstancesPage() {
         {instancesQuery.isLoading ? (
           <LoadingState />
         ) : instancesQuery.isError ? (
-          <ErrorState onRetry={() => void instancesQuery.refetch()} />
+          <ErrorState error={instancesQuery.error} onRetry={() => void instancesQuery.refetch()} />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<Boxes className="h-5 w-5" />}
@@ -547,7 +547,7 @@ function InstanceConfigDialog({
         {cfgQuery.isLoading ? (
           <LoadingState className="py-8" />
         ) : cfgQuery.isError ? (
-          <ErrorState onRetry={() => void cfgQuery.refetch()} />
+          <ErrorState error={cfgQuery.error} onRetry={() => void cfgQuery.refetch()} />
         ) : plugin ? (
           <div className="py-2">
             <JsonSchemaForm

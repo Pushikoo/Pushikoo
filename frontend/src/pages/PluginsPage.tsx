@@ -161,7 +161,7 @@ export function PluginsPage() {
         {pluginsQuery.isLoading ? (
           <LoadingState />
         ) : pluginsQuery.isError ? (
-          <ErrorState onRetry={() => void pluginsQuery.refetch()} />
+          <ErrorState error={pluginsQuery.error} onRetry={() => void pluginsQuery.refetch()} />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<Puzzle className="h-5 w-5" />}
@@ -407,7 +407,7 @@ function PluginConfigDialog({
         {cfgQuery.isLoading ? (
           <LoadingState className="py-8" />
         ) : cfgQuery.isError ? (
-          <ErrorState onRetry={() => void cfgQuery.refetch()} />
+          <ErrorState error={cfgQuery.error} onRetry={() => void cfgQuery.refetch()} />
         ) : !hasProps ? (
           <p className="text-sm text-muted-foreground py-6 text-center">
             {t("plugins.noConfigFields")}
