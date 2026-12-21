@@ -739,6 +739,8 @@ export interface components {
         AlertDeliveryOut: {
             /** Attempts */
             attempts: number;
+            /** Dry Run */
+            dry_run: boolean;
             /**
              * Id
              * Format: uuid
@@ -748,6 +750,10 @@ export interface components {
             last_error: string | null;
             /** Next Retry At */
             next_retry_at: string | null;
+            /** Preview */
+            preview: {
+                [key: string]: unknown;
+            }[] | null;
             /**
              * Recipient Instance Id
              * Format: uuid
@@ -1122,11 +1128,8 @@ export interface components {
             markdown: "pushikoo-md-1";
             /** Max Upload Bytes */
             max_upload_bytes: number;
-            /**
-             * Protocol
-             * @constant
-             */
-            protocol: 1;
+            /** Protocol Version */
+            protocol_version: string;
             /** Public Url Enabled */
             public_url_enabled: boolean;
             /** Ui Proxy Enabled */
@@ -1151,8 +1154,8 @@ export interface components {
             manifest: components["schemas"]["PluginManifest"];
             /** Nonce */
             nonce: string;
-            /** Protocol */
-            protocol: number;
+            /** Protocol Version */
+            protocol_version: string;
             /**
              * Url
              * Format: uri
@@ -1197,6 +1200,8 @@ export interface components {
         InstanceOut: {
             /** Config Errors */
             config_errors: string[];
+            /** Config Version */
+            config_version: number;
             /**
              * Created At
              * Format: date-time
@@ -1211,6 +1216,8 @@ export interface components {
             id: string;
             /** Identifier */
             identifier: string;
+            /** Migration Pending */
+            migration_pending: boolean;
             /** Needs Config Fix */
             needs_config_fix: boolean;
             /** Plugin Name */
@@ -1258,6 +1265,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Details */
+            details: string[];
             /** Extra */
             extra: {
                 [key: string]: unknown;
@@ -1338,6 +1347,8 @@ export interface components {
         NodeSnapshotOut: {
             /** Body */
             body: string | null;
+            /** Details */
+            details?: string[];
             /** Duration Ms */
             duration_ms: number;
             /** Error */
@@ -1383,14 +1394,16 @@ export interface components {
             config_schema: {
                 [key: string]: unknown;
             } | null;
+            /** Config Version */
+            config_version: number;
             /** Default Timeout Seconds */
             default_timeout_seconds: number | null;
             /** Duplicate Instance */
             duplicate_instance: boolean;
             /** Has Ui */
             has_ui: boolean;
-            /** Host Protocol */
-            host_protocol: number;
+            /** Host Protocol Version */
+            host_protocol_version: string;
             /** In Flight Calls */
             in_flight_calls?: components["schemas"]["InFlightCall"][];
             /** Instance Config Schema */
@@ -1401,14 +1414,18 @@ export interface components {
             instance_count: number;
             /** Last Heartbeat At */
             last_heartbeat_at: string | null;
+            /** Manifest Config Version */
+            manifest_config_version: number | null;
+            /** Migration Pending */
+            migration_pending: boolean;
             /** Name */
             name: string;
             /** Needs Config Fix */
             needs_config_fix: boolean;
             /** Nonce */
             nonce: string | null;
-            /** Protocol */
-            protocol: number | null;
+            /** Protocol Version */
+            protocol_version: string | null;
             /** Registered */
             registered: boolean;
             /** Registered At */
@@ -1436,6 +1453,8 @@ export interface components {
             config_schema: {
                 [key: string]: unknown;
             };
+            /** Config Version */
+            config_version: number;
             /** Default Timeout Seconds */
             default_timeout_seconds: number;
             /** Instance Config Schema */
@@ -1463,13 +1482,10 @@ export interface components {
              * @constant
              */
             code: "protocol_incompatible";
-            /**
-             * Host Protocol
-             * @constant
-             */
-            host_protocol: 1;
             /** Message */
             message: string;
+            /** Protocol Version */
+            protocol_version: string;
             /**
              * Retryable
              * @constant
@@ -1487,6 +1503,8 @@ export interface components {
             attempts: number;
             /** Call Id */
             call_id: string | null;
+            /** Dry Run */
+            dry_run: boolean;
             /** Finished At */
             finished_at: string | null;
             /**
@@ -1509,6 +1527,10 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             } | null;
+            /** Preview */
+            preview: {
+                [key: string]: unknown;
+            }[] | null;
             /** Retryable */
             retryable: boolean;
             /** Started At */
@@ -1534,10 +1556,14 @@ export interface components {
         };
         /** SecretAwareConfig */
         SecretAwareConfig: {
+            /** Config Version */
+            config_version: number;
             /** Data */
             data: {
                 [key: string]: unknown;
             };
+            /** Migration Pending */
+            migration_pending: boolean;
             /** Schema Errors */
             schema_errors?: string[];
             /** Set Secret Paths */

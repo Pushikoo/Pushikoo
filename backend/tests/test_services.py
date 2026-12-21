@@ -15,7 +15,7 @@ from pushikoo.rpc import now
 
 
 async def test_registry_boot_nonce_calls_and_schema_change(lab):
-    await lab.register("getter", protocol=2, status=409)
+    await lab.register("getter", protocol="2.0.0", status=409)
     assert (await lab.api("plugins"))[0]["status"] == "incompatible"
     boot = (await lab.register("getter"))["host"]["host_boot_id"]
     i = await lab.instance("getter")
@@ -225,9 +225,13 @@ async def test_alert_action_and_dry_run(lab):
 
     lab.responses["/getter/list"] = login
     await lab.run()
+    async with lab.state.sessions() as db:
+        delivery_id = await db.scalar(select(AlertDelivery.id))
+    await alerts.notify(lab.state, delivery_id)
     (a,) = await lab.api("alerts")
     assert a["kind"] == "action_required" and a["action_url"] == "https://example.org/login"
-    assert a["deliveries"][0]["status"] == "dry_run"
+    delivery = a["deliveries"][0]
+    assert delivery["status"] == "dry_run" and delivery["preview"]
     await lab.dry(False)
     await alerts.dispatch_due(lab.state)
     assert not lab.sent()
@@ -265,7 +269,8 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     assert await lab.api("alerts")
     url = f"alerts/{a.id}/deliveries/{key}/retry"
     lab.responses.clear()
-    assert (await lab.api(url, {}))["deliveries"][0]["status"] == "sent"
+    retried = (await lab.api(url, {}))["deliveries"][0]
+    assert retried["status"] == "sent" and retried["preview"]
     await lab.api(url, {}, expect=409)
     await alerts.cleanup(lab.state)
     assert not await lab.api("alerts")
@@ -281,5 +286,6 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
         row.status = "failed"
     await lab.dry(True)
     await alerts.notify(lab.state, key, True)
-    assert (await lab.api("alerts"))[0]["deliveries"][0]["status"] == "dry_run"
+    dry = (await lab.api("alerts"))[0]["deliveries"][0]
+    assert dry["status"] == "dry_run" and dry["preview"]
     assert len(lab.sent()) == 2

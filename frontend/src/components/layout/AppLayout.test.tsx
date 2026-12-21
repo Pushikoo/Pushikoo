@@ -27,7 +27,7 @@ describe("AppLayout dry-run banner", () => {
         push_dry_run: true,
         capabilities: {
           host_version: "1.0.0",
-          protocol: 1,
+          protocol_version: "1.0.0",
           host_boot_id: "b-1",
           markdown: "pushikoo-md-1",
           max_upload_bytes: 52_428_800,

@@ -67,6 +67,8 @@ export function createMockApiClient(): PushikooApiClient {
     const redacted = redactWriteOnlyFields(raw, schema, schema);
     const errors = validateAgainstSchema(raw, schema, schema);
     return {
+      config_version: 1,
+      migration_pending: false,
       data: (redacted.data as Record<string, unknown>) ?? {},
       set_secret_paths: redacted.setSecretPaths,
       schema_errors: errors,
@@ -202,6 +204,8 @@ export function createMockApiClient(): PushikooApiClient {
         registered: plugin.registered,
         needs_config_fix: errors.length > 0,
         config_errors: errors,
+        config_version: plugin.manifest_config_version ?? 1,
+        migration_pending: false,
         has_ui: plugin.has_ui,
         ui_url: plugin.has_ui ? `/plugins/${plugin.name}/ui/instances/${id}/` : null,
         created_at: nowIso,

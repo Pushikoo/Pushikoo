@@ -182,6 +182,7 @@ def build_plan(db: sqlite3.Connection) -> Plan:
                 role=ROLES[name],
                 status="unknown",
                 config=document(configs.pop(name, None)),
+                config_version=1,
             )
         )
 
@@ -242,6 +243,7 @@ def build_plan(db: sqlite3.Connection) -> Plan:
                 plugin_name=package,
                 identifier=identifier,
                 config=document(configs.pop(key, None)),
+                config_version=1,
             )
         )
     plan.count("instance_configs", saved, unused=idle, orphan=len(configs))

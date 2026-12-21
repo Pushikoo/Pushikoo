@@ -443,7 +443,7 @@ export function SystemPage() {
                   {t("system.capProtocol")}
                 </dt>
                 <dd className="font-mono font-medium mt-0.5">
-                  v{caps.protocol}
+                  v{caps.protocol_version}
                 </dd>
               </div>
               <div>

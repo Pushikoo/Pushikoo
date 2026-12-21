@@ -52,6 +52,7 @@ async def test_unregistered(migrated_database):
             "name": p.name,
             "version": "1",
             "role": "getter",
+            "config_version": 1,
             "ui": False,
             "default_timeout_seconds": 10,
             "config_schema": {
@@ -69,7 +70,7 @@ async def test_unregistered(migrated_database):
             "/host/register",
             json={
                 "join_secret": join,
-                "protocol": 1,
+                "protocol_version": "1.0.0",
                 "nonce": "boot",
                 "url": "http://plugin:8000",
                 "manifest": manifest,

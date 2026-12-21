@@ -16,6 +16,7 @@ from .schemas import (
     SavedInstance,
     SecretAwareConfig,
 )
+from .version import PROTOCOL_VERSION
 
 conflict = {409: {"model": ErrorOut, "description": "Plugin not registered, or resource in use"}}
 plugins = APIRouter(prefix="/plugins", tags=["plugins"], responses=conflict)
@@ -37,6 +38,7 @@ def instance_out(row, plugin):
             "has_ui": bool(ui(plugin)),
             "ui_url": f"{ui(plugin)}instances/{row.id}/" if ui(plugin) else None,
             "needs_config_fix": row.needs_config_fix or plugin.needs_config_fix,
+            "migration_pending": row.migration_pending or plugin.migration_pending,
             "config_errors": (plugin.config_errors or []) + (row.config_errors or []),
         }
     )
@@ -55,7 +57,8 @@ async def list_plugins(db: AsyncSession = Depends(session)) -> list[PluginInfo]:
                 {
                     **vars(row),
                     "registered": row.manifest is not None,
-                    "host_protocol": 1,
+                    "host_protocol_version": PROTOCOL_VERSION,
+                    "manifest_config_version": m.get("config_version"),
                     "has_ui": bool(ui(row)),
                     "ui_url": ui(row),
                     "instance_count": count,
@@ -78,7 +81,8 @@ async def get_plugin_config(
     plugin_name: str, db: AsyncSession = Depends(session)
 ) -> SecretAwareConfig:
     row = await db.get(Plugin, plugin_name)
-    return mask(row, require_manifest(row)["config_schema"])
+    manifest = require_manifest(row)
+    return mask(row, manifest["config_schema"], target_version=manifest["config_version"])
 
 
 @plugins.put("/{plugin_name}/config")
@@ -86,7 +90,10 @@ async def save_plugin_config(
     plugin_name: str, payload: PluginConfigInput, db: AsyncSession = Depends(session)
 ) -> SecretAwareConfig:
     row = await db.get(Plugin, plugin_name, with_for_update=True)
-    out = save_config(row, require_manifest(row)["config_schema"], payload.model_dump())
+    manifest = require_manifest(row)
+    out = save_config(
+        row, manifest["config_schema"], payload.model_dump(), manifest["config_version"]
+    )
     await db.commit()
     return out
 
@@ -132,7 +139,12 @@ async def create_instance(
 ) -> InstanceOut:
     plugin = await db.get(Plugin, payload.plugin_name, with_for_update=True)
     schema = require_manifest(plugin)["instance_config_schema"]
-    row = Instance(**payload.model_dump(), config={})
+    row = Instance(
+        **payload.model_dump(),
+        config={},
+        config_version=plugin.manifest["config_version"],
+        migration_pending=False,
+    )
     validate_config(row, schema)
     db.add(row)
     await db.commit()
@@ -165,7 +177,8 @@ async def get_instance_config(
     instance_id: UUID, db: AsyncSession = Depends(session)
 ) -> SecretAwareConfig:
     row, plugin = await get_instance(db, instance_id)
-    return mask(row, require_manifest(plugin)["instance_config_schema"])
+    manifest = require_manifest(plugin)
+    return mask(row, manifest["instance_config_schema"], target_version=manifest["config_version"])
 
 
 @instances.put("/{instance_id}/config")
@@ -173,7 +186,10 @@ async def save_instance_config(
     instance_id: UUID, payload: PluginConfigInput, db: AsyncSession = Depends(session)
 ) -> SavedInstance:
     row, plugin = await get_instance(db, instance_id, True)
-    out = save_config(row, require_manifest(plugin)["instance_config_schema"], payload.model_dump())
+    manifest = require_manifest(plugin)
+    out = save_config(
+        row, manifest["instance_config_schema"], payload.model_dump(), manifest["config_version"]
+    )
     await db.commit()
     await db.refresh(row)
     return SavedInstance(instance=instance_out(row, plugin), config=out)

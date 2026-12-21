@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import httpx
-from pushikoo_sdk import models as wire
 from pydantic import TypeAdapter
 from sqlalchemy import select, update
 
+from . import wire
 from .files import describe
 from .markdown import file_ids
 from .models import Instance, Plugin, SystemSettings
@@ -51,7 +51,7 @@ def digest(token):
     return sha256(token.encode()).hexdigest()
 
 
-async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None):
+async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None, dry_run=False):
     async with state.sessions() as db:
         row = (
             await db.execute(select(Instance, Plugin).join(Plugin).where(Instance.id == iid))
@@ -67,6 +67,8 @@ async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None
             or digest(token) != plugin.session_token_hash
         ):
             raise Fault("Plugin unavailable", "plugin_offline")
+        if plugin.migration_pending or instance.migration_pending:
+            raise Fault("Configuration migration pending", "config_invalid", retryable=True)
         if plugin.needs_config_fix or instance.needs_config_fix:
             raise Fault("Configuration needs repair", "config_invalid")
         if not operation.startswith("/" + plugin.role + "/"):
@@ -87,6 +89,7 @@ async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None
             "instance_config": instance.config,
             "proxy": proxy or None,
             "public_ui_url": ui,
+            "timezone": policy.timezone,
         }
         payload = {"context": context}
         if ids is not None:
@@ -94,6 +97,8 @@ async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None
         if message is not None:
             payload["message"] = message
             context["files"] = await describe(state, db, file_ids(message["body"]), policy)
+        if operation == "/pusher/push":
+            payload["dry_run"] = dry_run
         return plugin.name, plugin.url + operation, token, payload, timeout
 
 
@@ -121,15 +126,15 @@ def validate(operation, data, ids):
         if "result" not in data:
             raise ValueError
         return TypeAdapter(wire.ProcessResponse).validate_python(data)
-    if data["result"] != "ok":
-        raise ValueError
-    return None
+    return [part.model_dump(mode="json") for part in wire.Pushed.model_validate(data).preview]
 
 
 async def send(state, operation, prepared):
     name, url, token, payload, timeout = prepared
     key = payload["context"]["call_id"]
-    pushing = operation == "/pusher/push"
+    if state.tokens.get(name) != token:
+        raise Fault("Registration changed", "plugin_offline")
+    pushing = operation == "/pusher/push" and not payload.get("dry_run", False)
     state.starts[key] = now().isoformat()
     state.calls[key] = (name, set(payload["context"].get("files", {})))
     try:
@@ -153,6 +158,36 @@ async def send(state, operation, prepared):
     finally:
         state.calls.pop(key, None)
         state.starts.pop(key, None)
+
+
+async def migrate_config(state, name, url, token, timeout_seconds, *, scope, from_version, config):
+    """Call the context-free migration endpoint without logging its secret document."""
+    if state.tokens.get(name) != token:
+        raise Fault("Registration changed", "plugin_offline", retryable=True)
+    try:
+        async with asyncio.timeout(timeout_seconds):
+            response = await state.http.post(
+                url + "/config/migrate",
+                json={"scope": scope, "from_version": from_version, "config": config},
+                headers={"Authorization": "Bearer " + token},
+                timeout=timeout_seconds,
+            )
+        if response.status_code == 401:
+            raise Fault("Plugin session is not ready", "plugin_offline", retryable=True)
+        if response.status_code != 200:
+            try:
+                error = wire.Error.model_validate_json(response.content)
+            except ValueError:
+                raise Fault("Invalid plugin migration response") from None
+            raise Fault.error(error)
+        data = response.json()
+        if not isinstance(data, dict) or not isinstance(data.get("config"), dict):
+            raise Fault("Invalid plugin migration response")
+        return data["config"]
+    except (httpx.TimeoutException, TimeoutError) as exc:
+        raise Fault("Plugin migration timed out", retryable=True) from exc
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        raise Fault("Invalid or unavailable plugin migration response") from exc
 
 
 async def call(state, iid, operation, delays=(), **kwargs):

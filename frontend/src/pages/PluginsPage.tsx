@@ -242,8 +242,8 @@ export function PluginsPage() {
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-warning" />
                           <span>
                             {t("plugins.incompatibleAlert", {
-                              plugin: plugin.protocol,
-                              host: plugin.host_protocol,
+                              plugin: plugin.protocol_version,
+                              host: plugin.host_protocol_version,
                             })}
                           </span>
                         </div>
@@ -262,9 +262,9 @@ export function PluginsPage() {
                         {plugin.version ? `v${plugin.version}` : "—"}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        {plugin.protocol != null
+                        {plugin.protocol_version != null
                           ? t("plugins.protocolVersion", {
-                              version: plugin.protocol,
+                              version: plugin.protocol_version,
                             })
                           : t("plugins.unregisteredBadge")}
                       </div>

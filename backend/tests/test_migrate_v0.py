@@ -112,7 +112,15 @@ async def test_preview_and_import(export, target, migrated_database, tmp_path):
         assert p.config == PLUGINS.get(p.name, {})
         assert p.status == "unknown" and p.secret_paths == []
         assert all(
-            x is None for x in (p.manifest, p.version, p.protocol, p.url, p.nonce, p.registered_at)
+            x is None
+            for x in (
+                p.manifest,
+                p.version,
+                p.protocol_version,
+                p.url,
+                p.nonce,
+                p.registered_at,
+            )
         )
     assert {p.name for p in plugins if p.role == "getter"} == {
         "pushikoo-getter-arkann",
@@ -213,6 +221,7 @@ async def test_first_registration_and_redaction(export, target, migrated_databas
             "name": DING,
             "role": "pusher",
             "version": "1",
+            "config_version": 1,
             "ui": False,
             "default_timeout_seconds": 60,
             "config_schema": {
@@ -234,7 +243,7 @@ async def test_first_registration_and_redaction(export, target, migrated_databas
             "/host/register",
             json={
                 "join_secret": join,
-                "protocol": 1,
+                "protocol_version": "1.0.0",
                 "nonce": "first",
                 "url": "http://plugin:8000",
                 "manifest": manifest,

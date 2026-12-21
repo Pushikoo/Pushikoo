@@ -60,6 +60,8 @@ def choice(values, name):
 class ConfigFields:
     # Full unredacted document, plus paths captured at last write to survive schema changes.
     config: Mapped[Object]
+    config_version: Mapped[int] = mapped_column(server_default="1")
+    migration_pending: Mapped[bool] = mapped_column(server_default=sa.false())
     secret_paths: Mapped[Strings]
     config_errors: Mapped[Strings]
     needs_config_fix: Mapped[bool] = mapped_column(server_default=sa.false())
@@ -70,7 +72,7 @@ class Plugin(ConfigFields, Base):
     name: Mapped[str] = mapped_column(primary_key=True)
     version: Mapped[str | None]
     role: Mapped[Role] = mapped_column(choice(Role, "role"))
-    protocol: Mapped[int | None]
+    protocol_version: Mapped[str | None]
     manifest: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     url: Mapped[str | None]
     nonce: Mapped[str | None]
@@ -216,6 +218,7 @@ class Message(Base):
     author: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     urls: Mapped[Strings]
     body: Mapped[str]
+    details: Mapped[Strings]
     extra: Mapped[Object]
     created_at: Mapped[Created]
 
@@ -311,7 +314,7 @@ class PushDelivery(Base):
     __table_args__ = (
         sa.UniqueConstraint("item_id", "node_index"),
         sa.CheckConstraint(
-            "status <> 'dry_run' OR (attempts = 0 AND call_id IS NULL AND payload IS NOT NULL)",
+            "status <> 'dry_run' OR (attempts = 0 AND payload IS NOT NULL AND preview IS NOT NULL)",
             name="dry_run_no_call",
         ),
     )
@@ -321,6 +324,8 @@ class PushDelivery(Base):
     instance_id: Mapped[UUID]
     instance_label: Mapped[str]
     payload: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    preview: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True))
+    dry_run: Mapped[bool] = mapped_column(server_default=sa.false())
     status: Mapped[PushStatus] = mapped_column(
         choice(PushStatus, "status"), server_default="pending", index=True
     )
@@ -424,5 +429,7 @@ class AlertDelivery(Base):
     lease_id: Mapped[UUID | None]
     sent_at: Mapped[datetime | None]
     last_error: Mapped[str | None]
+    preview: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True))
+    dry_run: Mapped[bool] = mapped_column(server_default=sa.false())
     created_at: Mapped[Created]
     updated_at: Mapped[Updated]

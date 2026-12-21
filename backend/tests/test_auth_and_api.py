@@ -37,11 +37,12 @@ async def add_plugin(app, schema):
                 name="pushikoo-example",
                 version="1.2.3",
                 role="pusher",
-                protocol=1,
+                protocol_version="1.0.0",
                 manifest={
                     "name": "pushikoo-example",
                     "version": "1.2.3",
                     "role": "pusher",
+                    "config_version": 1,
                     "config_schema": schema,
                     "instance_config_schema": {
                         "type": "object",

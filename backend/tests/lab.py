@@ -32,11 +32,14 @@ class Lab:
     async def transport(self, request):
         path = request.url.path
         data = json.loads(request.content)
-        assert request.headers["authorization"] == "Bearer " + self.tokens[request.url.host]
+        expected = self.state.tokens.get(request.url.host) or self.tokens.get(request.url.host)
+        assert request.headers["authorization"] == "Bearer " + expected
         self.calls.append((path, data))
         if path in self.responses:
             return await self.responses[path](data)
-        if path == "/getter/list":
+        if path == "/config/migrate":
+            value = {"config": data["config"]}
+        elif path == "/getter/list":
             value = self.ids
         elif path == "/getter/fetch":
             value = {"results": [fetched(data["ids"])]}
@@ -46,11 +49,18 @@ class Lab:
                 "message": {**data["message"], "body": data["message"]["body"] + " processed"},
             }
         else:
-            value = {"result": "ok"}
+            value = {
+                "result": "ok",
+                "preview": [{"type": "text", "text": data["message"]["body"]}],
+            }
         return httpx.Response(200, json=value)
 
     def sent(self):
-        return [data for path, data in self.calls if path == "/pusher/push"]
+        return [
+            data
+            for path, data in self.calls
+            if path == "/pusher/push" and not data.get("dry_run", False)
+        ]
 
     async def api(self, path, data=None, method=None, expect=None):
         response = await self.c.request(
@@ -68,7 +78,8 @@ class Lab:
         role,
         name=None,
         *,
-        protocol=1,
+        protocol="1.0.0",
+        config_version=1,
         nonce="a",
         ui=True,
         config=None,
@@ -79,7 +90,7 @@ class Lab:
         res = await self.c.post(
             "/host/register",
             json={
-                "protocol": protocol,
+                "protocol_version": protocol,
                 "join_secret": self.secret,
                 "url": f"http://{name}:8000",
                 "nonce": nonce,
@@ -87,6 +98,7 @@ class Lab:
                     "name": name,
                     "role": role,
                     "version": "1",
+                    "config_version": config_version,
                     "ui": ui,
                     "default_timeout_seconds": 2,
                     "config_schema": config or {"type": "object"},

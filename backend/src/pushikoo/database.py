@@ -7,7 +7,9 @@ from .settings import Settings
 
 
 def database(settings: Settings):
-    engine = create_async_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
+    engine = create_async_engine(
+        settings.database_url.get_secret_value(), pool_pre_ping=True, hide_parameters=True
+    )
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 

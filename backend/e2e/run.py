@@ -18,11 +18,14 @@ ENV = {
     "TOKENS": json.dumps([ADMIN]),
 }
 PROJECT = "pushikoo-e2e-" + secrets.token_hex(5)
+COMPOSE_FILES = ["-f", "compose.yaml"]
+if override := os.getenv("PUSHIKOO_E2E_COMPOSE_OVERRIDE"):
+    COMPOSE_FILES.extend(("-f", override))
 
 
 def compose(*args):
     return subprocess.run(
-        ["docker", "compose", "-p", PROJECT, "-f", "compose.yaml", *args],
+        ["docker", "compose", "-p", PROJECT, *COMPOSE_FILES, *args],
         env=ENV,
         cwd=ROOT,
         check=True,
@@ -101,11 +104,16 @@ def exercise(client):
     finish(key)
     assert api("messages")[0]["covers"] == ["new", "new2"]
     delivery = items(key)[0]["deliveries"][0]
-    assert delivery["status"] == "sent"
+    assert delivery["status"] == "sent" and delivery["preview"]
+    assert delivery["dry_run"] is False
     event = wait(lambda: records())[0]
     assert event["call_id"] == delivery["call_id"] and "B mock post" in event["markdown"]
     assert {r["mime"] for r in event["files"]} == {"image/png", "text/plain"}
-    assert all(r["size"] > 0 and r["id"] in event["markdown"] for r in event["files"])
+    assert all(r["size"] > 0 for r in event["files"])
+    assert all(
+        r["id"] in event["markdown"] for r in event["files"] if r["mime"].startswith("image/")
+    )
+    assert "posts.txt" in event["markdown"]
     assert finish(start("drop"))["item_counts"] == {"dropped": 1}
     print(
         "PASS baseline, increment, covers, replace, drop, image and attachment receipts", flush=True
@@ -114,10 +122,15 @@ def exercise(client):
     key = start("simulated")
     finish(key)
     delivery = items(key)[0]["deliveries"][0]
-    assert delivery["status"] == "dry_run" and delivery["payload"]["source_id"] == "simulated"
+    assert (
+        delivery["status"] == "dry_run"
+        and delivery["dry_run"] is True
+        and delivery["payload"]["source_id"] == "simulated"
+        and delivery["preview"]
+    )
     api("system/settings", "PATCH", {"push_dry_run": False})
     assert len(records()) == 1
-    print("PASS dry run", flush=True)
+    print("PASS dry-run rendering preview", flush=True)
     # Stop the host with a persisted item waiting for processing, not merely between runs.
     compose("pause", "processer")
     try:

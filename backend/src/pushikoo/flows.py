@@ -4,7 +4,6 @@ from collections import defaultdict
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from pushikoo_sdk.models import Message as Payload
 from sqlalchemy import any_, bindparam, delete, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
@@ -26,6 +25,7 @@ from .models import (
     SystemSettings,
 )
 from .schemas import FlowItemOut, FlowOut, FlowRunOut, NodeSnapshotOut
+from .wire import Message as Payload
 
 
 async def need(db, model, key, *, lock=False):
@@ -367,8 +367,11 @@ def item_view(item, run, snaps, targets):
         deliveries=targets,
         snapshots=[
             NodeSnapshotOut(
-                **vars(s), body=(s.payload or {}).get("body"), title=(s.payload or {}).get("title")
+                **vars(snapshot),
+                body=(snapshot.payload or {}).get("body"),
+                title=(snapshot.payload or {}).get("title"),
+                details=(snapshot.payload or {}).get("details", []),
             )
-            for s in snaps
+            for snapshot in snaps
         ],
     )

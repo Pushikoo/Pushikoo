@@ -7,6 +7,10 @@
             "title": "Attempts",
             "type": "integer"
           },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -34,6 +38,21 @@
               }
             ],
             "title": "Next Retry At"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
           },
           "recipient_instance_id": {
             "format": "uuid",
@@ -75,7 +94,9 @@
           "attempts",
           "next_retry_at",
           "sent_at",
-          "last_error"
+          "last_error",
+          "preview",
+          "dry_run"
         ],
         "title": "AlertDeliveryOut",
         "type": "object"
@@ -1016,10 +1037,10 @@
             "title": "Max Upload Bytes",
             "type": "integer"
           },
-          "protocol": {
-            "const": 1,
-            "title": "Protocol",
-            "type": "integer"
+          "protocol_version": {
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$",
+            "title": "Protocol Version",
+            "type": "string"
           },
           "public_url_enabled": {
             "title": "Public Url Enabled",
@@ -1032,7 +1053,7 @@
         },
         "required": [
           "host_version",
-          "protocol",
+          "protocol_version",
           "host_boot_id",
           "markdown",
           "max_upload_bytes",
@@ -1093,9 +1114,10 @@
             "title": "Nonce",
             "type": "string"
           },
-          "protocol": {
-            "title": "Protocol",
-            "type": "integer"
+          "protocol_version": {
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$",
+            "title": "Protocol Version",
+            "type": "string"
           },
           "url": {
             "format": "uri",
@@ -1107,7 +1129,7 @@
         },
         "required": [
           "join_secret",
-          "protocol",
+          "protocol_version",
           "nonce",
           "url",
           "manifest"
@@ -1202,6 +1224,10 @@
             "title": "Config Errors",
             "type": "array"
           },
+          "config_version": {
+            "title": "Config Version",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1219,6 +1245,10 @@
           "identifier": {
             "title": "Identifier",
             "type": "string"
+          },
+          "migration_pending": {
+            "title": "Migration Pending",
+            "type": "boolean"
           },
           "needs_config_fix": {
             "title": "Needs Config Fix",
@@ -1259,6 +1289,8 @@
           }
         },
         "required": [
+          "config_version",
+          "migration_pending",
           "registered",
           "id",
           "plugin_name",
@@ -1378,6 +1410,13 @@
             "title": "Created At",
             "type": "string"
           },
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Details",
+            "type": "array"
+          },
           "extra": {
             "additionalProperties": true,
             "title": "Extra",
@@ -1441,6 +1480,7 @@
           "author",
           "urls",
           "body",
+          "details",
           "extra",
           "created_at"
         ],
@@ -1583,6 +1623,13 @@
             ],
             "title": "Body"
           },
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Details",
+            "type": "array"
+          },
           "duration_ms": {
             "title": "Duration Ms",
             "type": "integer"
@@ -1700,6 +1747,10 @@
             ],
             "title": "Config Schema"
           },
+          "config_version": {
+            "title": "Config Version",
+            "type": "integer"
+          },
           "default_timeout_seconds": {
             "anyOf": [
               {
@@ -1719,9 +1770,10 @@
             "title": "Has Ui",
             "type": "boolean"
           },
-          "host_protocol": {
-            "title": "Host Protocol",
-            "type": "integer"
+          "host_protocol_version": {
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$",
+            "title": "Host Protocol Version",
+            "type": "string"
           },
           "in_flight_calls": {
             "items": {
@@ -1758,6 +1810,21 @@
             ],
             "title": "Last Heartbeat At"
           },
+          "manifest_config_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest Config Version"
+          },
+          "migration_pending": {
+            "title": "Migration Pending",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1777,16 +1844,17 @@
             ],
             "title": "Nonce"
           },
-          "protocol": {
+          "protocol_version": {
             "anyOf": [
               {
-                "type": "integer"
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Protocol"
+            "title": "Protocol Version"
           },
           "registered": {
             "title": "Registered",
@@ -1861,8 +1929,11 @@
           "name",
           "registered",
           "version",
-          "protocol",
-          "host_protocol",
+          "protocol_version",
+          "host_protocol_version",
+          "config_version",
+          "manifest_config_version",
+          "migration_pending",
           "role",
           "status",
           "url",
@@ -1888,6 +1959,11 @@
             "additionalProperties": true,
             "title": "Config Schema",
             "type": "object"
+          },
+          "config_version": {
+            "minimum": 1.0,
+            "title": "Config Version",
+            "type": "integer"
           },
           "default_timeout_seconds": {
             "exclusiveMinimum": 0.0,
@@ -1924,6 +2000,7 @@
           }
         },
         "required": [
+          "config_version",
           "name",
           "version",
           "role",
@@ -1956,13 +2033,13 @@
             "title": "Code",
             "type": "string"
           },
-          "host_protocol": {
-            "const": 1,
-            "title": "Host Protocol",
-            "type": "integer"
-          },
           "message": {
             "title": "Message",
+            "type": "string"
+          },
+          "protocol_version": {
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$",
+            "title": "Protocol Version",
             "type": "string"
           },
           "retryable": {
@@ -1975,7 +2052,7 @@
           "code",
           "message",
           "retryable",
-          "host_protocol"
+          "protocol_version"
         ],
         "title": "ProtocolIncompatibleOut",
         "type": "object"
@@ -2009,6 +2086,10 @@
               }
             ],
             "title": "Call Id"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
           },
           "finished_at": {
             "anyOf": [
@@ -2063,6 +2144,21 @@
             ],
             "title": "Payload"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
           "retryable": {
             "title": "Retryable",
             "type": "boolean"
@@ -2100,6 +2196,8 @@
           "instance_label",
           "status",
           "payload",
+          "preview",
+          "dry_run",
           "call_id",
           "attempts",
           "retryable",
@@ -2142,10 +2240,18 @@
       },
       "SecretAwareConfig": {
         "properties": {
+          "config_version": {
+            "title": "Config Version",
+            "type": "integer"
+          },
           "data": {
             "additionalProperties": true,
             "title": "Data",
             "type": "object"
+          },
+          "migration_pending": {
+            "title": "Migration Pending",
+            "type": "boolean"
           },
           "schema_errors": {
             "items": {
@@ -2163,6 +2269,8 @@
           }
         },
         "required": [
+          "config_version",
+          "migration_pending",
           "data"
         ],
         "title": "SecretAwareConfig",

@@ -122,7 +122,16 @@ def pointers(row, schema):
     return paths
 
 
-def mask(row, schema):
+def mask(row, schema, *, target_version=None):
+    # Old, possibly imported keys are not classifiable under the new schema.
+    # Do not expose the previous document while migration/repair is outstanding.
+    if target_version is not None and row.config_version < target_version:
+        return SecretAwareConfig(
+            data={},
+            schema_errors=row.config_errors or [],
+            config_version=row.config_version,
+            migration_pending=row.migration_pending,
+        )
     data = deepcopy(row.config)
     populated = []
     for p in sorted(pointers(row, schema), key=len, reverse=True):
@@ -138,21 +147,29 @@ def mask(row, schema):
         else:
             parent.pop(p[-1], None)
     return SecretAwareConfig(
-        data=data, set_secret_paths=sorted(populated), schema_errors=row.config_errors or []
+        data=data,
+        set_secret_paths=sorted(populated),
+        schema_errors=row.config_errors or [],
+        config_version=row.config_version,
+        migration_pending=row.migration_pending,
     )
 
 
-def validate_config(row, schema):
+def document_errors(config, schema):
     try:
         errors = list(
             Draft202012Validator(
                 schema, registry=Registry(), format_checker=FormatChecker()
-            ).iter_errors(row.config)
+            ).iter_errors(config)
         )
     except (Unresolvable, RecursionError):
         raise HTTPException(422, "Invalid schema reference") from None
-    row.config_errors = [f"{e.json_path}: {e.validator}" for e in errors]
-    row.needs_config_fix = bool(errors)
+    return [f"{e.json_path}: {e.validator}" for e in errors]
+
+
+def validate_config(row, schema):
+    row.config_errors = document_errors(row.config, schema)
+    row.needs_config_fix = bool(row.config_errors)
     row.secret_paths = mask(row, schema).set_secret_paths
 
 
@@ -164,7 +181,7 @@ def declared(root, schema, key):
     return schema.get("properties", {}).get(key)
 
 
-def save_config(row, schema, incoming):
+def save_config(row, schema, incoming, version):
     data = deepcopy(incoming)
     for path in pointers(row, schema):
         if not path:
@@ -201,6 +218,8 @@ def save_config(row, schema, incoming):
         if isinstance(parent, dict) and parent.get(path[-1]) is None:
             parent.pop(path[-1], None)
     row.config = data
+    row.config_version = version
+    row.migration_pending = False
     validate_config(row, schema)
     if row.config_errors:
         raise HTTPException(422, "; ".join(row.config_errors))

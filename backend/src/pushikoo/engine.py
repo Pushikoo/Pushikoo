@@ -5,10 +5,9 @@ import logging
 from datetime import timedelta
 from uuid import UUID, uuid4
 
-from pushikoo_sdk import models as wire
 from sqlalchemy import func, select, update
 
-from . import alerts, rpc
+from . import alerts, rpc, wire
 from .downloads import DownloadFailure
 from .files import attach
 from .markdown import file_ids, normalize
@@ -247,20 +246,20 @@ async def process(state, run, index, item, policy):
         return False, failure
 
 
-async def mark_delivery(state, run, index, item, node, key, start, preflight_error):
-    """Linearize dispatch with the system switch, after waiting for the instance lock."""
+async def begin_delivery(state, run, index, item, node, key, start):
+    """Pin the message and delivery mode after waiting for the instance lock."""
     async with state.sessions.begin() as db:
         dry = await db.scalar(select(SystemSettings.push_dry_run).with_for_update(read=True))
         current = await db.get(FlowItem, item.id, with_for_update=True)
         latched = await db.scalar(select(FlowRun.push_dry_run).where(FlowRun.id == run.id))
         dry = dry or latched or current.push_dry_run
-        d = await db.scalar(
+        delivery = await db.scalar(
             select(PushDelivery).where(
                 PushDelivery.item_id == item.id, PushDelivery.node_index == index
             )
         )
-        if not d:
-            d = PushDelivery(
+        if not delivery:
+            delivery = PushDelivery(
                 id=uuid4(),
                 item_id=item.id,
                 instance_id=UUID(node["instance_id"]),
@@ -268,46 +267,22 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
                 node_index=index,
                 attempts=0,
             )
-            db.add(d)
-        # A replay has already pinned the message as it was at this position.
-        if d.payload is None:
-            d.payload = current.payload
-        d.started_at = start
+            db.add(delivery)
+        if delivery.payload is None:
+            delivery.payload = current.payload
         if dry:
             current.push_dry_run = True
-            current.cursor = index + 1
-            d.status = "dry_run"
-            d.finished_at = now()
-            d.call_id = None
-            attempt = d.attempts + 1
-            d.attempts = 0
-            d.last_error = None
-            d.retryable = False
-            snapshot(db, run, index, current, "dry_run", start, attempt=attempt, payload=d.payload)
-            return None
-        if preflight_error:
-            current.cursor = index + 1
-            d.status = "failed"
-            d.last_error = str(preflight_error)
-            d.finished_at = now()
-            d.retryable = False
-            snapshot(
-                db,
-                run,
-                index,
-                current,
-                "failed",
-                start,
-                error=d.last_error,
-                attempt=d.attempts + 1,
-                payload=d.payload,
-            )
-            await alerts.report(db, preflight_error, node)
-            return False
-        d.call_id = key
-        d.attempts += 1
-        d.status = "sending"
-        return d.id
+        delivery.dry_run = dry
+        delivery.preview = None
+        delivery.started_at = start
+        delivery.finished_at = None
+        delivery.call_id = key
+        delivery.last_error = None
+        delivery.retryable = False
+        delivery.status = "sending"
+        if not dry:
+            delivery.attempts += 1
+        return delivery.id, dry
 
 
 async def push(state, run, index, item):
@@ -327,33 +302,32 @@ async def push(state, run, index, item):
         while True:
             start = now()
             key = str(uuid4())
+            delivery, dry = await begin_delivery(state, run, index, item, node, key, start)
             failure = None
+            preview = None
             try:
                 prepared = await rpc.prepare(
-                    state, iid, "/pusher/push", message=payload, call_id=key
+                    state,
+                    iid,
+                    "/pusher/push",
+                    message=payload,
+                    call_id=key,
+                    dry_run=dry,
                 )
+                preview = await rpc.send(state, "/pusher/push", prepared)
             except (Fault, ValueError) as exc:
                 failure = exc if isinstance(exc, Fault) else Fault("Invalid files")
-            delivery = await mark_delivery(state, run, index, item, node, key, start, failure)
-            if delivery is None:
-                return True, None
-            if delivery is False:
-                return False, failure
-            try:
-                await rpc.send(state, "/pusher/push", prepared)
-            except Fault as exc:
-                failure = exc
             async with state.sessions.begin() as db:
                 current = await db.get(FlowItem, item.id)
-                d = await db.get(PushDelivery, delivery)
-                d.finished_at = now()
-                d.last_error = str(failure) if failure else None
-                d.retryable = bool(failure and failure.retryable)
-                # Only an explicit retryable rejection is safe to replay. A lost ACK is not.
-                retry = d.retryable and not failure.uncertain and d.attempts < 3
+                record = await db.get(PushDelivery, delivery)
+                record.finished_at = now()
+                record.last_error = str(failure) if failure else None
+                record.retryable = bool(failure and failure.retryable and not dry)
+                retry = bool(record.retryable and not failure.uncertain and record.attempts < 3)
+                attempt = max(1, record.attempts)
                 if failure:
                     outcome = "uncertain" if failure.uncertain else "failed"
-                    d.status = "pending" if retry else outcome
+                    record.status = "pending" if retry else outcome
                     snapshot(
                         db,
                         run,
@@ -363,8 +337,8 @@ async def push(state, run, index, item):
                         start,
                         key,
                         error=str(failure),
-                        attempt=d.attempts,
-                        payload=d.payload,
+                        attempt=attempt,
+                        payload=record.payload,
                     )
                     if not retry:
                         await alerts.report(
@@ -374,23 +348,24 @@ async def push(state, run, index, item):
                             "push_uncertain" if failure.uncertain else "node_failed",
                         )
                 else:
-                    d.status = "sent"
+                    record.preview = preview
+                    record.status = "dry_run" if dry else "sent"
                     snapshot(
                         db,
                         run,
                         index,
                         current,
-                        "ok",
+                        "dry_run" if dry else "ok",
                         start,
                         key,
-                        attempt=d.attempts,
-                        payload=d.payload,
+                        attempt=attempt,
+                        payload=record.payload,
                     )
                 if not retry:
                     current.cursor = index + 1
             if not retry:
                 return not failure, failure
-            await asyncio.sleep(d.attempts)
+            await asyncio.sleep(record.attempts)
 
 
 async def downstream(state, run, index, policy):
@@ -539,35 +514,44 @@ async def interrupted(db, run, reason):
             .where(FlowItem.run_id == run.id, PushDelivery.status == "sending")
         )
     )
-    for d in inflight:
-        d.status = "uncertain"
-        d.last_error = reason
-        d.finished_at = now()
-        item = await db.get(FlowItem, d.item_id)
-        item.cursor = d.node_index + 1
+    for delivery in inflight:
+        outcome = "failed" if delivery.dry_run else "uncertain"
+        delivery.status = outcome
+        delivery.last_error = reason
+        delivery.finished_at = now()
+        item = await db.get(FlowItem, delivery.item_id)
+        item.cursor = delivery.node_index + 1
         if item.cursor >= len(run.nodes):
-            item.status = "uncertain"
+            item.status = outcome
             item.last_error = reason
             item.retryable = False
         snapshot(
             db,
             run,
-            d.node_index,
+            delivery.node_index,
             item,
-            "uncertain",
-            d.started_at or now(),
-            d.call_id,
+            outcome,
+            delivery.started_at or now(),
+            delivery.call_id,
             error=reason,
-            attempt=max(1, d.attempts),
-            payload=d.payload,
+            attempt=max(1, delivery.attempts),
+            payload=delivery.payload,
         )
-        await alerts.issue(db, "push_uncertain", reason, iid=d.instance_id)
+        await alerts.issue(
+            db,
+            "node_failed" if delivery.dry_run else "push_uncertain",
+            reason,
+            iid=delivery.instance_id,
+        )
+    execution_status = (
+        "uncertain"
+        if any(not delivery.dry_run for delivery in inflight)
+        else ("failed" if inflight else "skipped")
+    )
     await db.execute(
         update(NodeExecution)
         .where(NodeExecution.run_id == run.id, NodeExecution.status == "running")
-        .values(
-            status="uncertain" if inflight else "skipped", error_message=reason, finished_at=now()
-        )
+        .values(status=execution_status, error_message=reason, finished_at=now())
     )
 
 
@@ -611,7 +595,7 @@ async def execute(state, key, *, recover=False):
                 has_input |= node["role"] == "getter" or (
                     first_pending is not None and idx >= first_pending
                 )
-                if has_input and not (run.push_dry_run and node["role"] == "pusher"):
+                if has_input:
                     pending.add(node["plugin_name"])
             async with asyncio.timeout(state.settings.recovery_wait_seconds):
                 while not pending.issubset(state.tokens):

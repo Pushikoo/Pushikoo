@@ -15,6 +15,7 @@ from .states import (
     RunStatus,
     SnapshotStatus,
 )
+from .version import ProtocolVersion
 
 
 class APIModel(BaseModel):
@@ -29,12 +30,15 @@ class ErrorOut(APIModel):
 
 
 class SecretAwareConfig(APIModel):
+    config_version: int
+    migration_pending: bool
     data: dict[str, Any]
     set_secret_paths: list[str] = Field(default_factory=list)
     schema_errors: list[str] = Field(default_factory=list)
 
 
 class PluginManifest(APIModel):
+    config_version: StrictInt = Field(ge=1)
     name: str = Field(min_length=1)
     version: str = Field(min_length=1)
     role: Literal["getter", "processer", "pusher"]
@@ -60,8 +64,11 @@ class PluginInfo(APIModel):
     name: str
     registered: bool
     version: str | None
-    protocol: int | None
-    host_protocol: int
+    protocol_version: ProtocolVersion | None
+    host_protocol_version: ProtocolVersion
+    config_version: int
+    manifest_config_version: int | None
+    migration_pending: bool
     role: Literal["getter", "processer", "pusher"]
     status: Literal["online", "offline", "unknown", "incompatible"]
     url: str | None
@@ -85,6 +92,8 @@ class PluginConfigInput(BaseModel):
 
 
 class InstanceOut(APIModel):
+    config_version: int
+    migration_pending: bool
     registered: bool
     id: UUID
     plugin_name: str
@@ -196,6 +205,7 @@ class NodeSnapshotOut(APIModel):
     duration_ms: int
     title: str | None
     body: str | None
+    details: list[str] = Field(default_factory=list)
     reason: str | None = None
     error: str | None = None
 
@@ -207,6 +217,8 @@ class PushDeliveryOut(APIModel):
     instance_label: str
     status: PushStatus
     payload: dict[str, Any] | None
+    preview: list[dict[str, Any]] | None
+    dry_run: bool
     call_id: str | None
     attempts: int
     retryable: bool
@@ -266,6 +278,7 @@ class MessageOut(APIModel):
     author: MessageAuthor | None
     urls: list[str]
     body: str
+    details: list[str]
     extra: dict[str, Any]
     created_at: datetime
 
@@ -295,6 +308,8 @@ class AlertDeliveryOut(APIModel):
     next_retry_at: datetime | None
     sent_at: datetime | None
     last_error: str | None
+    preview: list[dict[str, Any]] | None
+    dry_run: bool
 
 
 class AlertOut(APIModel):
@@ -369,7 +384,7 @@ class TokenLoginInput(BaseModel):
 
 class HostRegistration(BaseModel):
     join_secret: str = Field(min_length=1, json_schema_extra={"writeOnly": True})
-    protocol: StrictInt
+    protocol_version: ProtocolVersion
     nonce: str = Field(min_length=1)
     url: HttpUrl
     manifest: PluginManifest
@@ -377,7 +392,7 @@ class HostRegistration(BaseModel):
 
 class HostCapabilities(APIModel):
     host_version: str
-    protocol: Literal[1]
+    protocol_version: ProtocolVersion
     host_boot_id: str
     markdown: Literal["pushikoo-md-1"]
     max_upload_bytes: int
@@ -393,7 +408,7 @@ class HostRegistrationOut(APIModel):
 class ProtocolIncompatibleOut(ErrorOut):
     code: Literal["protocol_incompatible"]
     retryable: Literal[False]
-    host_protocol: Literal[1]
+    protocol_version: ProtocolVersion
 
 
 class HostHeartbeat(BaseModel):

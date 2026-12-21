@@ -69,7 +69,13 @@ async def test_pusher_explicit_retryable_not_status_code(lab):
     async def retry(data):
         if len(lab.sent()) == 1:
             return httpx.Response(400, json={"code": "busy", "message": "wait", "retryable": True})
-        return httpx.Response(200, json={"result": "ok"})
+        return httpx.Response(
+            200,
+            json={
+                "result": "ok",
+                "preview": [{"type": "text", "text": data["message"]["body"]}],
+            },
+        )
 
     lab.responses["/pusher/push"] = retry
     (item,) = await lab.items(await lab.run("x"))
@@ -82,6 +88,7 @@ async def test_pusher_explicit_retryable_not_status_code(lab):
     lab.responses["/pusher/push"] = stop
     (item,) = await lab.items(await lab.run("y"))
     assert item["status"] == "failed" and item["deliveries"][0]["attempts"] == 1
+    lab.responses.clear()
     await lab.dry(True)
     run = await lab.api("flows/items/" + item["id"] + "/retry", {})
     assert (await lab.finish(run["id"]))["status"] == "completed" and len(lab.sent()) == 3

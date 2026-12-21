@@ -10,8 +10,9 @@ const unregisteredPlugin: PluginInfo = {
   name: "pushikoo-legacy-getter",
   registered: false,
   version: null,
-  protocol: null,
-  host_protocol: 1,
+  protocol_version: null,
+  host_protocol_version: "1.0.0",
+  manifest_config_version: 1,
   role: "getter",
   status: "unknown",
   url: null,
@@ -28,6 +29,8 @@ const unregisteredPlugin: PluginInfo = {
   registered_at: null,
   needs_config_fix: false,
   config_errors: [],
+  config_version: 1,
+  migration_pending: false,
 };
 
 describe("PluginsPage unregistered plugin", () => {

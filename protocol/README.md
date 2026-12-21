@@ -31,9 +31,10 @@ manifest 必填正整数 `config_version`，从 1 起，同时覆盖插件和实
 HTTP 503 仅表示插件正在 drain（错误码 `draining`）；是否重试以错误体中的 `code` 和 `retryable` 为准，不能只根据 HTTP 状态码判断。SDK 的映射：可重试错误 502、不可重试 400、鉴权 401。
 
 - 插件只实现一个角色。`GET /manifest` 用于对照注册数据，正式数据以注册为准。`GET /health` 就绪时返回 `{"status":"ok"}`。
-- `context` 里的 ID 是不透明字符串，`deadline`、`message.ts` 为带时区的 RFC 3339 时间。`proxy` 是按协议名索引的代理 URL 字典或 null；`public_ui_url` 是带末尾斜杠的页面根地址或 null。涉及输入消息的请求必须有 `context.files`，无引用时为 `{}`。
+- `context` 里的 ID 是不透明字符串，`deadline`、`message.ts` 为带时区的 RFC 3339 时间。`timezone` 是主程序当前系统设置中的 IANA 时区，供插件按用户时区渲染；设置变化后的下一次调用立即使用新值。`proxy` 是按协议名索引的代理 URL 字典或 null；`public_ui_url` 是带末尾斜杠的页面根地址或 null。涉及输入消息的请求必须有 `context.files`，无引用时为 `{}`。
 - `list` 直接返回 ID 数组。宿主按 `(流程, getter 实例, 来源 ID)` 去重，每个流程内的 getter 第一次只建基线。`fetch` 必须可冷调用；`results` 的每个 message 满足 `id == message.source_id`，`covers` 含该 ID。所有 covers 及 gone/error 的单个 ID **不重不漏地覆盖请求 IDs**，被聚合的其他 ID 不另列。该跨对象约束由工具补充验证。整批失败走 HTTP 错误；部分失败用 HTTP 200，单项 `{"id":"…","status":"error","error":{"code":"…","message":"…","retryable":true}}`。
-- processer 返回 `{"result":"message","message":…}` 或 `{"result":"drop","reason":"…"}`。pusher 成功返回 `{"result":"ok"}`。各 pusher 单独记结果；超时标不确定，不自动重发。`call_id` 仅供追踪和短时去重。
+- Message 的可选 `details: string[]` 只用于按顺序展示补充信息（如地区），会随消息、节点快照和 API 一起持久化；它不代替正文或 `extra`。
+- processer 返回 `{"result":"message","message":…}` 或 `{"result":"drop","reason":"…"}`。pusher 先渲染且不得修改 FlowItem 消息：请求的 `dry_run` 为 true 时只跳过发送，否则发送同一份渲染结果；两种成功响应都返回 `{"result":"ok","preview":[…]}`。preview 按实际顺序包含 `PreviewText {type,text}` 与 `PreviewImage {type,uri,alt?}`，图片 URI 只允许完整 HTTP(S) 或合法的 `pushikoo://files/<uuid>`，拒绝 `file:`、`data:` 和其他 scheme。主程序把真实与空跑预览都存入投递记录。真实发送超时标不确定且不自动重发；空跑渲染失败记为空跑投递失败。`call_id` 仅供追踪和短时去重。
 - 要人工处理时返回 `code: action_required`，`action_url` 可省略、为 null 或为完整 HTTP(S) 地址。无链接仍由主程序告警；插件无主动发告警接口。
 - 上传用 `multipart/form-data`，文本字段 `call_id` 和二进制字段 `file`。201 返回 `id` 和对应的 `uri`。文件关联当前调用；并非知道文件 UUID 就可在输出中引用。下载通过 `internal_url` 取原始字节。公开签名地址是另一种可选访问方式，不是插件协议端点。
 
@@ -48,7 +49,7 @@ docker build -f conformance/Dockerfile -t pushikoo-conformance:p1 .
 docker run --rm pushikoo-conformance:p1 --self-test
 ```
 
-[GitHub Actions](../.github/workflows/protocol.yml) 仅在 `rewrite` 的 push 和 pull request 事件上运行前四项。自测在回环地址动态分配端口，分别启动一个独立 FastAPI 假插件（getter、processer、pusher）和内存宿主。它走真实 HTTP，不使用 SDK，覆盖注册、心跳、401、冷 fetch、聚合、部分失败、文件往返、处理/丢弃和推送。假插件只在启动时发一次心跳，不用于长时间运行。
+[GitHub Actions](../.github/workflows/protocol.yml) 仅在 `rewrite` 的 push 和 pull request 事件上运行前四项。自测在回环地址动态分配端口，分别启动一个独立 FastAPI 假插件（getter、processer、pusher）和内存宿主。它走真实 HTTP，不使用 SDK，覆盖注册、心跳、401、冷 fetch、聚合、部分失败、文件往返、处理/丢弃、空跑渲染预览和真实推送预览。假插件只在启动时发一次心跳，不用于长时间运行。
 
 ### 对接被测插件
 
@@ -67,7 +68,7 @@ uv run --project conformance --locked uvicorn fake:factory --factory --app-dir c
 - 工具会对两个 scope 调用 `/config/migrate` 并检查幂等性。除当前版本外，fixture 可以用 `"migrations":[{"scope":"instance","from_version":1,"config":{"legacy":42},"expected":{"current":42}}]` 增加旧版样本，`expected` 可省略。不要使用生产配置。
 - 先启动工具，默认等待注册 60 秒（`--wait` 可改）。插件必须用与命令行目标一致的 URL 注册。工具只向指定地址发送调用。收到 manifest 后检查两份配置 Schema、样例配置、请求及实际返回值；校验非成功响应的错误体，业务调用本身未成功仍退出非零。`--self-test` 才会自动管理假插件生命周期。
 - 私有测试配置通过仓库外 `--fixture /path/to/fixture.json` 传入，例如 `{"config":{},"instance_config":{},"ids":["a"]}`。还可以传 `instance_id`、`proxy` 和无文件引用的 `message`。不传消息时提供一个带库内附件的规范化样例。提供非空 `ids` 会在 list 之前测试冷 fetch；若列表为空且未提供 ID，工具不会把未测 fetch 算作成功。
-- **真实 pusher 需要显式加 `--allow-push`，并配置测试目标**；这会真正发出一条消息。不要使用生产接收人。假插件的 pusher 只保存到进程内存。
+- pusher 总会先执行无副作用渲染，因此不加 `--allow-push` 也会用 `dry_run: true` 检查有序 preview。**真实 pusher 只有显式加 `--allow-push` 才会再用 `dry_run: false` 发送**，并且必须配置测试目标；不要使用生产接收人。假插件的 pusher 只保存真实调用到进程内存。
 - 容器网络示意：在已有隔离测试网络 `testnet` 上运行 `docker run --rm --network testnet --name checker -e PUSHIKOO_JOIN_SECRET pushikoo-conformance:p1 http://plugin:8000 --bind 0.0.0.0 --host-url http://checker:8090`。被测插件在同一网络中以 `plugin` 为服务名，将 `PUSHIKOO_URL` 设为 `http://checker:8090`。不要将模拟宿主暴露到公网。
 - `conformance/contract.py` 直接读取两份 OpenAPI，不维护第二套传输模型。远程 Schema 引用不会被联网加载。`host.py` 仅模拟单插件、当前调用文件归属及内存存取，不实现生产调度、持久化、告警、公网签名或真实外站图片下载。协议探测是对本次可达分支的检查，不代表所有业务路径都已覆盖。
 

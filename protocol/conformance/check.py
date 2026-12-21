@@ -136,6 +136,7 @@ class Probe:
             "instance_config": self.fixture.get("instance_config", {}),
             "proxy": self.fixture.get("proxy"),
             "public_ui_url": None,
+            "timezone": self.fixture.get("timezone", "Asia/Shanghai"),
         }
         if files is not None:
             context["files"] = files
@@ -263,12 +264,16 @@ class Probe:
                 message, files = self.sample()
             if role == "processer":
                 self.call("/processer/process", files=files, message=message)
-            elif allow_push:
-                self.call("/pusher/push", files=files, message=message)
             else:
-                raise Violation(
-                    "Use a test destination and --allow-push to exercise a pusher"
+                dry = self.call(
+                    "/pusher/push", files=files, message=message, dry_run=True
                 )
+                if dry["result"] != "ok":
+                    raise Violation("Expected a dry-run preview")
+                if allow_push:
+                    self.call(
+                        "/pusher/push", files=files, message=message, dry_run=False
+                    )
         if self.host.failures:
             raise Violation(self.host.failures[0])
         print(f"PASS {role} conformance")

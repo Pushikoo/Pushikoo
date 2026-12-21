@@ -3,7 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from pushikoo_sdk.markdown import escape
-from sqlalchemy import delete, exists, null, or_, select, update
+from sqlalchemy import delete, exists, or_, select, update
 
 from .models import (
     Alert,
@@ -30,14 +30,15 @@ async def issue(db, kind, message, *, plugin=None, iid=None, action_url=None):
     db.add(alert)
     await db.flush()
     dry = await db.scalar(select(SystemSettings.push_dry_run).with_for_update(read=True))
-    for i in await db.scalars(select(Instance).join(AlertRecipient)):
+    for instance in await db.scalars(select(Instance).join(AlertRecipient)):
         db.add(
             AlertDelivery(
                 alert_id=alert.id,
-                recipient_instance_id=i.id,
-                recipient_label=f"{i.plugin_name}.{i.identifier}",
-                status="dry_run" if dry else "pending",
-                next_retry_at=null() if dry else now(),
+                recipient_instance_id=instance.id,
+                recipient_label=f"{instance.plugin_name}.{instance.identifier}",
+                status="pending",
+                dry_run=dry,
+                next_retry_at=now(),
             )
         )
     return alert
@@ -78,88 +79,104 @@ async def freeze_pending(db, state):
                 AlertDelivery.lease_id.not_in(list(state.sending_alerts)),
             ),
         )
-        .values(status="dry_run", next_retry_at=None, lease_id=None, lease_until=None)
+        .values(dry_run=True)
     )
 
 
 async def claim(state, key, manual=False):
     async with state.sessions.begin() as db:
         dry = await db.scalar(select(SystemSettings.push_dry_run).with_for_update(read=True))
-        d = await db.get(AlertDelivery, key, with_for_update=True)
-        if not d or d.status in ("sent", "dry_run") or (d.lease_until and d.lease_until > now()):
+        delivery = await db.get(AlertDelivery, key, with_for_update=True)
+        if (
+            not delivery
+            or delivery.status in ("sent", "dry_run")
+            or (delivery.lease_until and delivery.lease_until > now())
+        ):
             return None
-        if not manual and (d.status != "pending" or d.next_retry_at > now()):
+        if not manual and (delivery.status != "pending" or delivery.next_retry_at > now()):
             return None
-        if dry:
-            d.status = "dry_run"
-            d.next_retry_at = d.lease_id = d.lease_until = None
-            return None
-        d.status = "pending"
-        d.lease_id = uuid4()
-        d.lease_until = now() + timedelta(minutes=5)
-        return d
+        delivery.dry_run = delivery.dry_run or dry
+        delivery.status = "pending"
+        delivery.lease_id = uuid4()
+        delivery.lease_until = now() + timedelta(minutes=5)
+        return delivery
 
 
 async def notify(state, key, manual=False):
-    d = await claim(state, key, manual)
-    if not d:
+    delivery = await claim(state, key, manual)
+    if not delivery:
         return
-    iid = d.recipient_instance_id
+    iid = delivery.recipient_instance_id
     lock = state.locks[iid]
     error = None
+    preview = None
     terminal = False
     try:
         await asyncio.wait_for(lock.acquire(), timeout=60)
         try:
             async with state.sessions() as db:
-                a = await db.get(Alert, d.alert_id)
-                if not a or not await db.get(AlertRecipient, iid):
+                alert = await db.get(Alert, delivery.alert_id)
+                current = await db.get(AlertDelivery, key)
+                if (
+                    not alert
+                    or not current
+                    or current.lease_id != delivery.lease_id
+                    or not await db.get(AlertRecipient, iid)
+                ):
                     raise Fault("Recipient removed")
-                body = escape(a.message)
-                if a.action_url:
-                    body += "\n\n<" + a.action_url + ">"
-                msg = {
-                    "source_id": str(a.id),
-                    "title": a.title,
+                dry_run = current.dry_run
+                body = escape(alert.message)
+                if alert.action_url:
+                    body += "\n\n<" + alert.action_url + ">"
+                message = {
+                    "source_id": str(alert.id),
+                    "title": alert.title,
                     "body": body,
-                    "ts": a.created_at.isoformat(),
+                    "ts": alert.created_at.isoformat(),
                 }
-            prepared = await prepare(state, iid, "/pusher/push", message=msg)
+            prepared = await prepare(
+                state,
+                iid,
+                "/pusher/push",
+                message=message,
+                dry_run=dry_run,
+            )
             async with state.sessions.begin() as db:
                 dry = await db.scalar(
                     select(SystemSettings.push_dry_run).with_for_update(read=True)
                 )
                 row = await db.get(AlertDelivery, key, with_for_update=True)
-                if not row or row.lease_id != d.lease_id:
+                if not row or row.lease_id != delivery.lease_id:
                     return
-                if dry:
-                    row.status = "dry_run"
-                    row.lease_id = row.lease_until = row.next_retry_at = None
-                    return
+                if dry or row.dry_run:
+                    row.dry_run = True
+                    prepared[3]["dry_run"] = True
                 row.lease_until = now() + timedelta(seconds=prepared[-1] + 60)
-                state.sending_alerts.add(d.lease_id)
-            await send(state, "/pusher/push", prepared)
+                state.sending_alerts.add(delivery.lease_id)
+            preview = await send(state, "/pusher/push", prepared)
         finally:
             lock.release()
-    except (TimeoutError, Fault, ValueError) as ex:
-        error = str(ex) or "Recipient lock timeout"
-        terminal = isinstance(ex, Fault) and not ex.retryable and ex.code != "plugin_offline"
+    except (TimeoutError, Fault, ValueError) as exc:
+        error = str(exc) or "Recipient lock timeout"
+        terminal = isinstance(exc, Fault) and not exc.retryable and exc.code != "plugin_offline"
     finally:
-        state.sending_alerts.discard(d.lease_id)
+        state.sending_alerts.discard(delivery.lease_id)
     async with state.sessions.begin() as db:
         policy = await db.get(SystemSettings, 1)
         row = await db.get(AlertDelivery, key, with_for_update=True)
-        if not row or row.lease_id != d.lease_id:
+        if not row or row.lease_id != delivery.lease_id:
             return
         row.lease_id = row.lease_until = None
         row.last_error = error
-        row.attempts += 1
+        row.preview = preview
+        if not row.dry_run:
+            row.attempts += 1
         if error is None:
-            row.status = "sent"
-            row.sent_at = now()
+            row.status = "dry_run" if row.dry_run else "sent"
+            row.sent_at = None if row.dry_run else now()
             row.next_retry_at = None
-        elif policy.push_dry_run:
-            row.status = "dry_run"
+        elif row.dry_run:
+            row.status = "failed"
             row.next_retry_at = None
         elif terminal or now() - row.created_at >= timedelta(hours=policy.warning_retry_max_hours):
             row.status = "failed"

@@ -4,16 +4,26 @@ import secrets
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, Security, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Form,
+    HTTPException,
+    Request,
+    Security,
+    UploadFile,
+)
 from fastapi import File as Upload
 from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from semver import Version
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import alerts, files
-from .configuration import check_schema, validate_config
+from . import alerts, files, migrations
+from .configuration import check_schema
 from .database import session
 from .models import Instance, Plugin, SystemSettings
 from .schemas import (
@@ -25,6 +35,7 @@ from .schemas import (
     ProtocolIncompatibleOut,
     UploadedFile,
 )
+from .version import PROTOCOL_VERSION
 
 host = APIRouter(prefix="/host", tags=["plugin host"], responses={422: {"model": ErrorOut}})
 _bearer = HTTPBearer(auto_error=False)
@@ -63,7 +74,10 @@ async def session_token(
     responses={401: {"model": ErrorOut}, 409: {"model": ProtocolIncompatibleOut}},
 )
 async def register(
-    request: Request, payload: HostRegistration, db: AsyncSession = Depends(session)
+    request: Request,
+    payload: HostRegistration,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(session),
 ):
     state = request.app.state
     secret = state.settings.pushikoo_join_secret
@@ -84,9 +98,9 @@ async def register(
     row = await db.get(Plugin, m.name, with_for_update=True)
     if row.role != m.role:
         raise HTTPException(422, "Plugin role mismatch")
-    if payload.protocol != 1:
+    if Version.parse(payload.protocol_version).major != Version.parse(PROTOCOL_VERSION).major:
         row.status = "incompatible"
-        row.protocol = payload.protocol
+        row.protocol_version = payload.protocol_version
         row.session_token_hash = None
         await db.commit()
         state.tokens.pop(m.name, None)
@@ -96,7 +110,7 @@ async def register(
                 code="protocol_incompatible",
                 message="Protocol mismatch",
                 retryable=False,
-                host_protocol=1,
+                protocol_version=PROTOCOL_VERSION,
             ),
         )
     for schema in (m.config_schema, m.instance_config_schema):
@@ -109,10 +123,10 @@ async def register(
         and (now - row.last_heartbeat_at).total_seconds() < 15
     )
     row.version = m.version
-    row.protocol = payload.protocol
+    row.protocol_version = payload.protocol_version
     row.url = str(payload.url).rstrip("/")
     row.nonce = payload.nonce
-    row.manifest = m.model_dump()
+    row.manifest = m.model_dump(mode="json")
     row.status = "online"
     row.registered_at = row.last_heartbeat_at = now
     row.in_flight_calls = []
@@ -121,24 +135,23 @@ async def register(
     row.session_token_hash = hashlib.sha256(token.encode()).hexdigest()
     if row.duplicate_instance:
         await alerts.issue(db, "duplicate_instance", "Duplicate plugin boot nonce", plugin=row.name)
-    validate_config(row, m.config_schema)
-    invalid = row.needs_config_fix
+    invalid = migrations.stage(row, m.config_schema, m.config_version)
     for inst in await db.scalars(
         select(Instance).where(Instance.plugin_name == m.name).with_for_update()
     ):
-        validate_config(inst, m.instance_config_schema)
-        invalid |= inst.needs_config_fix
+        invalid |= migrations.stage(inst, m.instance_config_schema, m.config_version)
     if invalid:
         await alerts.issue(db, "config_invalid", "Configuration needs repair", plugin=row.name)
     settings = await db.get(SystemSettings, 1)
     await db.commit()
     state.tokens[m.name] = token
     state.registration.set()
+    background_tasks.add_task(migrations.run, state, m.name, token)
     return {
         "session_token": token,
         "host": {
             "host_version": "1.0.0.dev0",
-            "protocol": 1,
+            "protocol_version": PROTOCOL_VERSION,
             "host_boot_id": state.boot_id,
             "markdown": "pushikoo-md-1",
             "max_upload_bytes": state.settings.max_upload_bytes,

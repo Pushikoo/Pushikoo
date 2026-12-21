@@ -174,8 +174,13 @@ def plugin(role, base, host, secret):
                     info["internal_url"], headers=headers
                 )
                 response.raise_for_status()
-            app.state.last_message = payload["message"]
-            return {"result": "ok"}
+            message = payload["message"]
+            if not payload.get("dry_run", False):
+                app.state.last_message = message
+            return {
+                "result": "ok",
+                "preview": [{"type": "text", "text": message["body"]}],
+            }
 
     return app
 

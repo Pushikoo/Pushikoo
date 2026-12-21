@@ -54,6 +54,7 @@ from .schemas import (
     SystemSettingsOut,
 )
 from .states import FileStatus, ItemStatus, RunKind, RunStatus
+from .version import PROTOCOL_VERSION
 
 
 def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
@@ -76,7 +77,7 @@ def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
         push_dry_run=row.push_dry_run,
         capabilities={
             "host_version": "1.0.0.dev0",
-            "protocol": 1,
+            "protocol_version": PROTOCOL_VERSION,
             "host_boot_id": getattr(request.app.state, "boot_id", "not-started"),
             "markdown": "pushikoo-md-1",
             "max_upload_bytes": request.app.state.settings.max_upload_bytes,

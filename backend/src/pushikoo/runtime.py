@@ -105,6 +105,7 @@ async def start(state):
     state.delivering = set()
     state.sending_alerts = set()
     state.locks = defaultdict(asyncio.Lock)
+    state.migration_locks = defaultdict(asyncio.Lock)
     state.cron_lock = asyncio.Lock()
     state.tasks = set()
 
