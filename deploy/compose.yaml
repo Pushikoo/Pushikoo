@@ -1,0 +1,144 @@
+name: pushikoo
+
+x-plugin-env: &plugin-env
+  PUSHIKOO_URL: http://pushikoo:8000
+  PUSHIKOO_JOIN_SECRET: ${PUSHIKOO_JOIN_SECRET:?set the join secret}
+
+x-plugin: &plugin
+  restart: unless-stopped
+  depends_on:
+    pushikoo: {condition: service_healthy}
+  logging: &logs
+    driver: local
+    options: {max-size: 10m, max-file: '3'}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      POSTGRES_USER: pushikoo
+      POSTGRES_DB: pushikoo
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?use a URL-safe password}
+    command: [postgres, -c, log_min_error_statement=panic, -c, log_parameter_max_length_on_error=0]
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT:?set an absolute path}/postgres
+        target: /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, pushikoo, -d, pushikoo]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  pushikoo:
+    image: pushikoo-local:rewrite
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      args: {BUILD_FRONTEND: 'true'}
+    restart: unless-stopped
+    logging: *logs
+    depends_on:
+      postgres: {condition: service_healthy}
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${HOST_PORT:-8000}:8000'
+    environment:
+      DATABASE_URL: postgresql+asyncpg://pushikoo:${PG_PASSWORD:?}@postgres:5432/pushikoo
+      INTERNAL_URL: http://pushikoo:8000
+      PUSHIKOO_JOIN_SECRET: ${PUSHIKOO_JOIN_SECRET:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      SECRET_TOKENS: '${SECRET_TOKENS:?}'
+      BASE_HOST: ${BASE_HOST:?use the browser origin}
+      SSO_CLIENT_ID: ${SSO_CLIENT_ID:-}
+      SSO_CLIENT_SECRET: ${SSO_CLIENT_SECRET:-}
+      SSO_ISSUER_URL: ${SSO_ISSUER_URL:-}
+      ADMIN_USERS: '${ADMIN_USERS:-[]}'
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT:?}/files
+        target: /data/files
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  weibo:
+    <<: *plugin
+    image: ghcr.io/evative7cloud/pushikoo-weibo-getter:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://weibo:8000"}
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT:?}/plugins/pushikoo-weibo-getter
+        target: /data
+
+  bilibili:
+    <<: *plugin
+    image: ghcr.io/evative7cloud/pushikoo-getter-bilibili:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://bilibili:8000"}
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT:?}/plugins/pushikoo-getter-bilibili
+        target: /data
+
+  arkann:
+    <<: *plugin
+    image: ghcr.io/evative7cloud/pushikoo-getter-arkann:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://arkann:8000"}
+
+  endfieldann:
+    <<: *plugin
+    image: ghcr.io/evative7cloud/pushikoo-getter-endfieldann:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://endfieldann:8000"}
+
+  github:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-getter-gh:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://github:8000"}
+
+  ncm:
+    <<: *plugin
+    image: ghcr.io/evative7cloud/pushikoo-getter-ncm:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://ncm:8000"}
+
+  re:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-processer-re:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://re:8000"}
+
+  onebot:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-pusher-onebot:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://onebot:8000"}
+
+  dingtalk:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-pusher-dingtalk:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://dingtalk:8000"}
+
+  email:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-pusher-email:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://email:8000"}
+
+  aliyunsms:
+    <<: *plugin
+    image: ghcr.io/evative7cloud/pushikoo-evative7cloud-aliyunsms-alert:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://aliyunsms:8000"}
+
+  testgetter:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testgetter:8000"}
+
+  testprocesser:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testprocesser:8000"}
+
+  testpusher:
+    <<: *plugin
+    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:rewrite
+    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testpusher:8000"}
