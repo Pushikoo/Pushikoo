@@ -4,7 +4,7 @@ from secrets import compare_digest, token_urlsafe
 from threading import Event
 from uuid import uuid4
 
-from contract import Violation, check, check_manifest
+from contract import DOCS, Violation, check, check_manifest
 from fastapi import FastAPI, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -64,9 +64,12 @@ class Host:
                 str(body.get("join_secret", "")).encode(), self.secret.encode()
             ):
                 return failure(path, 401, "unauthorized")
-            if type(body.get("protocol")) is int and body["protocol"] != 1:
-                return failure(path, 409, "protocol_incompatible", host_protocol=1)
             check("host", path, body)
+            version = DOCS["host"]["info"]["version"]
+            if body["protocol_version"].split(".")[0] != version.split(".")[0]:
+                return failure(
+                    path, 409, "protocol_incompatible", protocol_version=version
+                )
             if body["url"].rstrip("/") != self.target:
                 raise Violation("Unexpected plugin URL")
             check_manifest(body["manifest"])
@@ -79,7 +82,7 @@ class Host:
                     "session_token": self.token,
                     "host": {
                         "host_version": "1.0.0",
-                        "protocol": 1,
+                        "protocol_version": version,
                         "host_boot_id": self.boot,
                         "markdown": "pushikoo-md-1",
                         "max_upload_bytes": LIMIT,

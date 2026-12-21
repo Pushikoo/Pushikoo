@@ -15,6 +15,7 @@ def plugin(role, base, host, secret):
         "name": "pushikoo-example-" + role,
         "version": "1.0.0",
         "role": role,
+        "config_version": 2,
         "config_schema": {"type": "object", "properties": {}},
         "instance_config_schema": {"type": "object", "properties": {}},
         "ui": False,
@@ -33,14 +34,14 @@ def plugin(role, base, host, secret):
                 json={
                     "join_secret": secret,
                     "nonce": nonce,
-                    "protocol": 1,
+                    "protocol_version": "1.1.0",
                     "url": base,
                     "manifest": manifest,
                 },
             )
             response.raise_for_status()
             registration = response.json()
-            if registration["host"]["protocol"] != 1:
+            if registration["host"]["protocol_version"].split(".")[0] != "1":
                 raise ValueError("Incompatible protocol")
             headers["Authorization"] = "Bearer " + registration["session_token"]
             heartbeat = await client.post(
@@ -85,6 +86,13 @@ def plugin(role, base, host, secret):
     @app.get("/health")
     async def health():
         return {"status": "ok"}
+
+    @app.post("/config/migrate")
+    async def migrate(payload: dict):
+        config = payload["config"].copy()
+        if payload["from_version"] == 1 and "legacy" in config:
+            config["current"] = config.pop("legacy")
+        return {"config": config}
 
     if role == "getter":
 

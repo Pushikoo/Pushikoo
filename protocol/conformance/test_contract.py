@@ -14,6 +14,7 @@ def manifest():
     return {
         "name": "example",
         "role": "getter",
+        "config_version": 1,
         "version": "1",
         "ui": False,
         "default_timeout_seconds": 1,
@@ -170,12 +171,40 @@ def test_scoped_files():
         inspect_message({"body": "![a](https://example.org/a)"}, set(), normalized=True)
 
 
+@pytest.mark.parametrize("bad", [0, -1, None, "1", True])
+def test_config_version_required_positive(bad):
+    with pytest.raises(Violation):
+        check_manifest({**manifest(), "config_version": bad})
+    data = manifest()
+    data.pop("config_version")
+    with pytest.raises(Violation):
+        check_manifest(data)
+
+
+def test_migrate_contract():
+    path = "/config/migrate"
+    for scope in ("instance", "plugin"):
+        check(
+            "plugin",
+            path,
+            {"scope": scope, "from_version": 1, "config": {}, "extra_future": True},
+        )
+    for scope, version in [("bad", 1), ("plugin", 0)]:
+        with pytest.raises(Violation):
+            check(
+                "plugin", path, {"scope": scope, "from_version": version, "config": {}}
+            )
+    with pytest.raises(Violation):
+        check("plugin", path, {"config": []}, 200)
+    check("plugin", path, {"code": "busy", "message": "wait", "retryable": True}, 502)
+
+
 def test_registration_and_files():
     host = Host("http://plugin:8000", secrets.token_urlsafe())
     body = {
         "join_secret": host.secret,
         "manifest": manifest(),
-        "protocol": 1,
+        "protocol_version": "1.17.2-beta.2+build.1",
         "nonce": "n",
         "url": host.target,
     }
@@ -189,13 +218,21 @@ def test_registration_and_files():
             return client.post("/host/register", json={**body, **kwargs})
 
         assert register(join_secret="").status_code == 401
-        incompatible = register(protocol=2)
+        incompatible = register(protocol_version="2.0.0")
         assert incompatible.status_code == 409
         assert incompatible.json()["code"] == "protocol_incompatible"
         assert register(manifest={}).status_code == 422
-        assert register(protocol="1").status_code == 422
+        assert incompatible.json()["protocol_version"] == "1.0.0"
+        for invalid in (1, "1", "01.0.0", "1.0.0-01", "1.2", "1.0.0+a..b"):
+            assert register(protocol_version=invalid).status_code == 422
+        legacy = {**body, "protocol": 1}
+        legacy.pop("protocol_version")
+        assert client.post("/host/register", json=legacy).status_code == 422
         first = register().json()
-        assert first["host"]["protocol"] == 1
+        assert (
+            first["host"]["protocol_version"] == "1.0.0"
+            and "protocol" not in first["host"]
+        )
         second = register().json()
         client.headers["Authorization"] = "Bearer " + first["session_token"]
         beat = {"nonce": "n", "calls": []}

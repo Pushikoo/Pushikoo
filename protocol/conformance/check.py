@@ -181,6 +181,38 @@ class Probe:
         }
         return message, files
 
+    def check_migration(self, manifest, scope, key):
+        revision = manifest["config_version"]
+        schema = manifest[key + "_schema"]
+        current = self.fixture.get(key, {})
+        validate(schema, current, key)
+        # Configuration is private. Do not surface values or validation error paths.
+        cases = [{"from_version": revision, "config": current}]
+        cases.extend(
+            c for c in self.fixture.get("migrations", []) if c["scope"] == scope
+        )
+        for case in cases:
+            payload = {
+                "scope": scope,
+                "from_version": case["from_version"],
+                "config": case["config"],
+            }
+            try:
+                migrated = self.exchange("/config/migrate", payload)["config"]
+                validate(schema, migrated, key)
+                repeated = self.exchange(
+                    "/config/migrate", {**payload, "config": migrated}
+                )["config"]
+                validate(schema, repeated, key)
+                if repeated != migrated or (
+                    "expected" in case and case["expected"] != migrated
+                ):
+                    raise Violation("Migration result mismatch")
+            except Violation:
+                raise Violation(
+                    f"{scope} migration: invalid response, configuration or idempotence"
+                ) from None
+
     def run(self, allow_push=False):
         # Registration can finish just before the plugin starts listening.
         for attempt in range(50):
@@ -200,6 +232,7 @@ class Probe:
                 "name",
                 "version",
                 "role",
+                "config_version",
                 "config_schema",
                 "instance_config_schema",
                 "ui",
@@ -207,8 +240,8 @@ class Probe:
             )
         ):
             raise Violation("Registered and inspected manifests differ")
-        for key in ("config", "instance_config"):
-            validate(manifest[key + "_schema"], self.fixture.get(key, {}), key)
+        for scope, key in [("plugin", "config"), ("instance", "instance_config")]:
+            self.check_migration(manifest, scope, key)
         role = manifest["role"]
         if role == "getter":
             ids = self.fixture.get("ids")
@@ -252,7 +285,23 @@ def self_test():
                 serve(plugin(role, target, base, host.secret), ps),
                 httpx.Client(base_url=target, trust_env=False) as client,
             ):
-                probe = Probe(host, base, client, {"ids": ["a"]})
+                probe = Probe(
+                    host,
+                    base,
+                    client,
+                    {
+                        "ids": ["a"],
+                        "migrations": [
+                            {
+                                "scope": scope,
+                                "from_version": 1,
+                                "config": {"legacy": 42},
+                                "expected": {"current": 42},
+                            }
+                            for scope in ("plugin", "instance")
+                        ],
+                    },
+                )
                 probe.run(allow_push=True)
                 if role == "processer":
                     message, _ = probe.sample()
