@@ -243,7 +243,11 @@ export function describeCron(expression: string, locale: string): string {
   const parsed = parseCronExpression(expression);
   if (!parsed.valid || !parsed.fields) return "";
 
-  const cronLocale = locale.startsWith("zh") ? "zh_CN" : "en";
+  const cronLocale = locale.startsWith("zh")
+    ? "zh_CN"
+    : locale.startsWith("ja")
+      ? "ja"
+      : "en";
   try {
     return cronstrue.toString(expression.trim(), {
       locale: cronLocale,

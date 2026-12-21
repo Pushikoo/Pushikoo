@@ -55,7 +55,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatBytes, formatDateTime } from "@/lib/utils";
+import { formatBytes, formatDateTime, getIntlLocale } from "@/lib/utils";
 
 function FilesGridSkeleton() {
   return (
@@ -305,7 +305,7 @@ export function FilesPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(
                       file.created_at,
-                      i18n.language === "en" ? "en-US" : "zh-CN",
+                      getIntlLocale(i18n.language),
                     )}
                   </TableCell>
                   <TableCell className="pr-4">

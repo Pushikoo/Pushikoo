@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDateTime, formatDurationMs } from "@/lib/utils";
+import { formatDateTime, formatDurationMs, getIntlLocale } from "@/lib/utils";
 
 function OverviewSkeleton() {
   return (
@@ -337,7 +337,7 @@ export function OverviewPage() {
                       <span className="font-mono text-xs text-muted-foreground tabular-nums">
                         {formatDateTime(
                           run.started_at,
-                          i18n.language === "en" ? "en-US" : "zh-CN",
+                          getIntlLocale(i18n.language),
                         )}
                         {"  "}
                         {formatDurationMs(run.duration_ms)}

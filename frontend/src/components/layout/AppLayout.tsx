@@ -356,7 +356,11 @@ export function AppLayout() {
               >
                 <Languages data-icon="inline-start" />
                 <span className="hidden sm:inline">
-                  {i18n.language === "en" ? "EN" : "中文"}
+                  {i18n.language === "en"
+                    ? "EN"
+                    : i18n.language === "ja"
+                      ? "日本語"
+                      : "中文"}
                 </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -366,6 +370,12 @@ export function AppLayout() {
                     className={i18n.language === "zh" ? "font-semibold" : undefined}
                   >
                     简体中文
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setAppLocale("ja")}
+                    className={i18n.language === "ja" ? "font-semibold" : undefined}
+                  >
+                    日本語
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setAppLocale("en")}

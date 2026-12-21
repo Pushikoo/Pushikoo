@@ -55,7 +55,7 @@ const NAV_COMMANDS = [
 ] as const;
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { setTheme } = useTheme();
   const [hasOpened, setHasOpened] = useState(open);
@@ -204,16 +204,34 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>{t("app.themeSystem")}</span>
             </CommandItem>
             <CommandItem
-              value="language switch 切换语言 中文 English"
+              value="language zh 简体中文 中文"
               onSelect={() => {
-                setAppLocale(i18n.language === "en" ? "zh" : "en");
+                setAppLocale("zh");
                 onOpenChange(false);
               }}
             >
               <Languages />
-              <span>
-                {i18n.language === "en" ? "切换到简体中文" : "Switch to English"}
-              </span>
+              <span>简体中文</span>
+            </CommandItem>
+            <CommandItem
+              value="language ja 日本語 日语"
+              onSelect={() => {
+                setAppLocale("ja");
+                onOpenChange(false);
+              }}
+            >
+              <Languages />
+              <span>日本語</span>
+            </CommandItem>
+            <CommandItem
+              value="language en English 英文"
+              onSelect={() => {
+                setAppLocale("en");
+                onOpenChange(false);
+              }}
+            >
+              <Languages />
+              <span>English</span>
             </CommandItem>
           </CommandGroup>
         </CommandList>

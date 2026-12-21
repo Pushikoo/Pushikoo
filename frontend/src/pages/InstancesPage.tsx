@@ -82,7 +82,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime, getIntlLocale } from "@/lib/utils";
 
 export function InstancesPage() {
   const { t, i18n } = useTranslation();
@@ -301,7 +301,7 @@ export function InstancesPage() {
                   <TableCell className="text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(
                       inst.updated_at,
-                      i18n.language === "en" ? "en-US" : "zh-CN",
+                      getIntlLocale(i18n.language),
                     )}
                   </TableCell>
                   <TableCell className="pr-4">

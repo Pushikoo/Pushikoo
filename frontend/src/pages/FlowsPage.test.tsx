@@ -107,4 +107,30 @@ describe("ExecuteFlowDialog subset validation", () => {
     await user.click(screen.getByRole("button", { name: "全选" }));
     expect(runButton).toBeEnabled();
   });
+
+  it("rejects subset whose first node is not a getter and warns on trailing nodes after last pusher", async () => {
+    const user = userEvent.setup();
+    const freeFlow: Flow = {
+      ...flow,
+      nodes: ["g-1", "s-1", "p-1"],
+    };
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <ExecuteFlowDialog flow={freeFlow} instanceMap={instanceMap} onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+
+    const runButton = screen.getByRole("button", { name: "开始运行" });
+    // Trailing processer after pusher stays valid with a warning
+    expect(runButton).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent("不会产生效果");
+
+    // Unchecking the first node (getter) disables run because first node is now a pusher
+    await user.click(screen.getByText("pushikoo-getter-arkann / arkann-1"));
+    expect(runButton).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("至少需要勾选 1 个 Getter 实例");
+  });
 });

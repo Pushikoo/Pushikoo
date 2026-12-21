@@ -59,7 +59,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, getIntlLocale } from "@/lib/utils";
 
 export function CronsPage() {
   const { t, i18n } = useTranslation();
@@ -182,7 +182,7 @@ export function CronsPage() {
                       {next
                         ? formatDateTime(
                             next.toISOString(),
-                            i18n.language === "en" ? "en-US" : "zh-CN",
+                            getIntlLocale(i18n.language),
                             timezone,
                           )
                         : "—"}

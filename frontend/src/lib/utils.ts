@@ -20,6 +20,13 @@ export function formatDurationMs(ms: number | null | undefined): string {
   return `${min}m ${sec}s`;
 }
 
+export function getIntlLocale(lang?: string): string {
+  if (!lang) return "zh-CN";
+  if (lang.startsWith("ja")) return "ja-JP";
+  if (lang.startsWith("en")) return "en-US";
+  return "zh-CN";
+}
+
 export function formatDateTime(
   iso: string | null | undefined,
   locale = "zh-CN",

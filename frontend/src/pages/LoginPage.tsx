@@ -32,6 +32,13 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -75,14 +82,40 @@ export function LoginPage() {
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
       <div className="fixed top-4 right-4 flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setAppLocale(i18n.language === "en" ? "zh" : "en")}
-        >
-          <Languages data-icon="inline-start" />
-          {i18n.language === "en" ? "中文" : "EN"}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" size="sm" />}
+          >
+            <Languages data-icon="inline-start" />
+            {i18n.language === "en"
+              ? "EN"
+              : i18n.language === "ja"
+                ? "日本語"
+                : "中文"}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() => setAppLocale("zh")}
+                className={i18n.language === "zh" ? "font-semibold" : undefined}
+              >
+                简体中文
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setAppLocale("ja")}
+                className={i18n.language === "ja" ? "font-semibold" : undefined}
+              >
+                日本語
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setAppLocale("en")}
+                className={i18n.language === "en" ? "font-semibold" : undefined}
+              >
+                English
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button
           variant="ghost"
           size="icon-sm"

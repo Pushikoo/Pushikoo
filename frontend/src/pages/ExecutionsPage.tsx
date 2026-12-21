@@ -91,7 +91,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn, formatDateTime, formatDurationMs } from "@/lib/utils";
+import { cn, formatDateTime, formatDurationMs, getIntlLocale } from "@/lib/utils";
 
 const RUN_STATUSES: FlowRunStatus[] = [
   "waiting",
@@ -399,7 +399,7 @@ export function ExecutionsPage() {
                         <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(
                             run.started_at,
-                            i18n.language === "en" ? "en-US" : "zh-CN",
+                            getIntlLocale(i18n.language),
                           )}
                         </TableCell>
                         <TableCell className="pr-4 text-right">
@@ -516,7 +516,7 @@ export function ExecutionsPage() {
                       <TableCell className="font-mono text-xs text-muted-foreground tabular-nums whitespace-nowrap">
                         {formatDateTime(
                           item.updated_at,
-                          i18n.language === "en" ? "en-US" : "zh-CN",
+                          getIntlLocale(i18n.language),
                         )}
                       </TableCell>
                       <TableCell className="pr-4 whitespace-nowrap">
@@ -704,7 +704,7 @@ function RunDetailSheet({
                 {"  "}
                 {formatDateTime(
                   run.started_at,
-                  i18n.language === "en" ? "en-US" : "zh-CN",
+                  getIntlLocale(i18n.language),
                 )}
                 {"  "}
                 {t("executions.durationLabel", {

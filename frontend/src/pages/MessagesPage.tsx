@@ -57,7 +57,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, getIntlLocale } from "@/lib/utils";
 
 export function MessagesPage() {
   const { t, i18n } = useTranslation();
@@ -229,7 +229,7 @@ export function MessagesPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(
                       msg.ts,
-                      i18n.language === "en" ? "en-US" : "zh-CN",
+                      getIntlLocale(i18n.language),
                     )}
                   </TableCell>
                   <TableCell className="pr-4">
@@ -320,7 +320,7 @@ function MessageDetailDialog({
               <span className="font-mono text-xs">
                 {formatDateTime(
                   message.ts,
-                  i18n.language === "en" ? "en-US" : "zh-CN",
+                  getIntlLocale(i18n.language),
                 )}
               </span>
             </DialogDescription>

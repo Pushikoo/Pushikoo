@@ -69,7 +69,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { cn, formatRelativeTime, getIntlLocale } from "@/lib/utils";
 
 export function PluginsPage() {
   const { t, i18n } = useTranslation();
@@ -340,7 +340,7 @@ export function PluginsPage() {
                   <TableCell className="text-xs text-muted-foreground tabular-nums">
                     {formatRelativeTime(
                       plugin.last_heartbeat_at,
-                      i18n.language === "en" ? "en-US" : "zh-CN",
+                      getIntlLocale(i18n.language),
                     )}
                   </TableCell>
                   <TableCell className="pr-4 whitespace-nowrap">

@@ -39,7 +39,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, getIntlLocale } from "@/lib/utils";
 
 export function AlertsPage() {
   const { t, i18n } = useTranslation();
@@ -163,7 +163,7 @@ export function AlertsPage() {
                           <span>
                             {formatDateTime(
                               alert.created_at,
-                              i18n.language === "en" ? "en-US" : "zh-CN",
+                              getIntlLocale(i18n.language),
                             )}
                           </span>
                           {alert.plugin_name && <span>{alert.plugin_name}</span>}
@@ -241,9 +241,7 @@ export function AlertsPage() {
                                     {t("alerts.sentAt", {
                                       time: formatDateTime(
                                         del.sent_at,
-                                        i18n.language === "en"
-                                          ? "en-US"
-                                          : "zh-CN",
+                                        getIntlLocale(i18n.language),
                                       ),
                                     })}
                                   </span>
@@ -253,9 +251,7 @@ export function AlertsPage() {
                                     {t("alerts.nextRetry", {
                                       time: formatDateTime(
                                         del.next_retry_at,
-                                        i18n.language === "en"
-                                          ? "en-US"
-                                          : "zh-CN",
+                                        getIntlLocale(i18n.language),
                                       ),
                                     })}
                                   </span>

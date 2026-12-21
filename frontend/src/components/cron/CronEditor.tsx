@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, getIntlLocale } from "@/lib/utils";
 import {
   describeCron,
   getNextCronRuns,
@@ -134,7 +134,7 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
                       <span>
                         {formatDateTime(
                           dt.toISOString(),
-                          i18n.language === "en" ? "en-US" : "zh-CN",
+                          getIntlLocale(i18n.language),
                           timezone,
                         )}
                       </span>

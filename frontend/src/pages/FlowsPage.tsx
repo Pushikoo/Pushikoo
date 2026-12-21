@@ -519,23 +519,27 @@ export function ExecuteFlowDialog({
     );
   };
 
-  const statusMessage = subsetValidation.valid
-    ? t("flows.executeSubsetValid", {
-        getters: subsetValidation.counts.getter,
-        processers: subsetValidation.counts.processer,
-        pushers: subsetValidation.counts.pusher,
-      })
-    : subsetValidation.code === "empty"
+  const statusMessage = !subsetValidation.valid
+    ? subsetValidation.code === "empty"
       ? t("flows.executeSubsetEmpty")
       : subsetValidation.code === "missingGetter"
         ? t("flows.executeSubsetMissingGetter")
-        : subsetValidation.code === "missingPusher"
-          ? t("flows.executeSubsetMissingPusher")
-          : subsetValidation.code === "unknownInstance"
-            ? t("flows.validation.unknownInstance", {
+        : subsetValidation.code === "firstNodeNotGetter"
+          ? t("flows.executeSubsetFirstNotGetter")
+          : subsetValidation.code === "missingPusher"
+            ? t("flows.executeSubsetMissingPusher")
+            : t("flows.validation.unknownInstance", {
                 id: subsetValidation.unknownId,
               })
-            : t(`flows.validation.${subsetValidation.code}`);
+    : subsetValidation.warning === "trailingNodesAfterPusher"
+      ? t("flows.trailingNodesWarning", {
+          count: subsetValidation.trailingCount,
+        })
+      : t("flows.executeSubsetValid", {
+          getters: subsetValidation.counts.getter,
+          processers: subsetValidation.counts.processer,
+          pushers: subsetValidation.counts.pusher,
+        });
 
   const handleRun = async () => {
     if (!flow) return;
@@ -624,20 +628,34 @@ export function ExecuteFlowDialog({
             </ScrollArea>
 
             <Alert
-              variant={subsetValidation.valid ? "default" : "destructive"}
+              variant={
+                !subsetValidation.valid
+                  ? "destructive"
+                  : subsetValidation.warning
+                    ? "warning"
+                    : "default"
+              }
               className={cn(
                 "py-2",
-                subsetValidation.valid && "border-success/35 bg-success/10",
+                subsetValidation.valid &&
+                  !subsetValidation.warning &&
+                  "border-success/35 bg-success/10",
               )}
               role="status"
             >
               {subsetValidation.valid ? (
-                <CheckCircle2 className="text-success" />
+                <CheckCircle2
+                  className={subsetValidation.warning ? undefined : "text-success"}
+                />
               ) : (
                 <AlertCircle />
               )}
               <AlertDescription
-                className={subsetValidation.valid ? "text-foreground" : undefined}
+                className={
+                  subsetValidation.valid && !subsetValidation.warning
+                    ? "text-foreground"
+                    : undefined
+                }
               >
                 {statusMessage}
               </AlertDescription>

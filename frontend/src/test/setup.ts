@@ -19,6 +19,13 @@ if (typeof window !== "undefined" && !window.matchMedia) {
   });
 }
 
+if (typeof navigator !== "undefined") {
+  Object.defineProperty(navigator, "language", {
+    value: "zh-CN",
+    configurable: true,
+  });
+}
+
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class {
     observe() {}
