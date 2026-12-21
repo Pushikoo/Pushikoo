@@ -199,7 +199,6 @@ class SourceRecord(Base):
 class Message(Base):
     __tablename__ = "messages"
     __table_args__ = (
-        sa.UniqueConstraint("getter_instance_id", "source_id"),
         sa.CheckConstraint(
             "array_position(covers, source_id) IS NOT NULL", name="includes_primary"
         ),

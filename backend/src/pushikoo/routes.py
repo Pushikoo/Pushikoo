@@ -1,16 +1,34 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .api import instances, plugins, unavailable
+from . import alerts, engine, files, flows, runtime
+from .api import instances, plugins
 from .auth import protected
 from .auth import router as auth_router
 from .database import session
-from .models import SystemSettings
+from .flows import need
+from .models import (
+    Alert,
+    AlertDelivery,
+    AlertRecipient,
+    Cron,
+    Flow,
+    FlowItem,
+    FlowRun,
+    Instance,
+    Message,
+    Plugin,
+    PushDelivery,
+    SystemSettings,
+)
+from .rpc import now
 from .schemas import (
     AlertOut,
     AlertRecipientCreate,
@@ -28,15 +46,16 @@ from .schemas import (
     FlowUpdate,
     ManualSendInput,
     MessageOut,
+    PruneOut,
     RunIdOut,
     SystemPolicy,
     SystemSettingsInput,
     SystemSettingsOut,
 )
+from .states import FileStatus, ItemStatus, RunKind, RunStatus
 
 
 def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
-    settings = request.app.state.settings
     return SystemSettingsOut(
         proxy={
             "http_proxy": row.http_proxy,
@@ -52,14 +71,14 @@ def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
             warning_retry_max_hours=row.warning_retry_max_hours,
         ),
         timezone=row.timezone,
-        public_base_url=row.public_base_url or settings.origin,
+        public_base_url=row.public_base_url,
         push_dry_run=row.push_dry_run,
         capabilities={
             "host_version": "1.0.0.dev0",
             "protocol": 1,
             "host_boot_id": getattr(request.app.state, "boot_id", "not-started"),
             "markdown": "pushikoo-md-1",
-            "max_upload_bytes": 52428800,
+            "max_upload_bytes": request.app.state.settings.max_upload_bytes,
             "public_url_enabled": bool(row.public_base_url),
             "ui_proxy_enabled": True,
         },
@@ -71,7 +90,7 @@ v1 = APIRouter(
     prefix="/v1",
     tags=["management"],
     dependencies=[Depends(protected)],
-    responses={501: {"model": ErrorOut}},
+    responses={n: {"model": ErrorOut} for n in (400, 401, 403, 404, 409, 422, 500)},
 )
 
 # Static token login is intentionally outside protected management routes.
@@ -83,140 +102,190 @@ v1.include_router(plugins)
 v1.include_router(instances)
 
 
+async def alert_out(db, a):
+    deliveries = list(await db.scalars(select(AlertDelivery).where(AlertDelivery.alert_id == a.id)))
+    return AlertOut(**vars(a), deliveries=deliveries)
+
+
+async def save_cron(request, db, row):
+    with db.no_autoflush:
+        await need(db, Flow, row.flow_id)
+        timezone = (await db.get(SystemSettings, 1)).timezone
+        runtime.trigger(row.expression, timezone)
+    await db.commit()
+    await runtime.reload_crons(request.app.state)
+    await db.refresh(row)
+    return CronOut(**vars(row), timezone=timezone)
+
+
 @v1.get("/flows", response_model=list[FlowOut])
-async def list_flows(_: dict = Depends(protected), db: AsyncSession = Depends(session)):
-    unavailable()
+async def list_flows(db: AsyncSession = Depends(session)):
+    return [
+        await flows.flow_out(db, f)
+        for f in await db.scalars(select(Flow).order_by(Flow.created_at))
+    ]
 
 
 @v1.post("/flows", response_model=FlowOut, status_code=201)
-async def create_flow(
-    payload: FlowCreate, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def create_flow(payload: FlowCreate, db: AsyncSession = Depends(session)):
+    return await flows.edit_flow(db, payload)
 
 
 @v1.put("/flows/{flow_id}", response_model=FlowOut)
 async def update_flow(
     flow_id: UUID,
     payload: FlowUpdate,
-    _: dict = Depends(protected),
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    return await flows.edit_flow(db, payload, flow_id)
 
 
 @v1.delete("/flows/{flow_id}", status_code=204, response_model=None)
-async def delete_flow(
-    flow_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def delete_flow(request: Request, flow_id: UUID, db: AsyncSession = Depends(session)):
+    row = await need(db, Flow, flow_id, lock=True)
+    await flows.ensure_idle(db, flow_id)
+    await db.delete(row)
+    await db.commit()
+    await runtime.reload_crons(request.app.state)
 
 
 @v1.post("/flows/{flow_id}/execute", response_model=FlowRunOut, status_code=202)
 async def execute_flow(
+    request: Request,
     flow_id: UUID,
     payload: ExecuteInput | None = None,
-    _: dict = Depends(protected),
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    run = await flows.queue(db, flow_id, include=payload.include_nodes if payload else None)
+    request.app.state.spawn(engine.execute(request.app.state, run.id))
+    return await flows.run_out(db, run)
 
 
 @v1.get("/flows/instances", response_model=list[FlowRunOut])
 async def list_flow_runs(
     flow_id: UUID | None = None,
-    status: str | None = None,
-    kind: str | None = None,
-    _: dict = Depends(protected),
+    status: RunStatus | None = None,
+    kind: RunKind | None = None,
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    q = select(FlowRun).order_by(FlowRun.created_at.desc())
+    if status:
+        q = q.where(FlowRun.status == status)
+    if kind:
+        q = q.where(FlowRun.kind == kind)
+    if flow_id:
+        q = q.where(FlowRun.flow_id == flow_id)
+    return await flows.runs_out(db, list(await db.scalars(q)))
 
 
 @v1.get("/flows/instances/{run_id}/detail", response_model=FlowRunOut)
-async def get_flow_run(
-    run_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def get_flow_run(run_id: UUID, db: AsyncSession = Depends(session)):
+    return await flows.run_out(db, await need(db, FlowRun, run_id))
 
 
 @v1.get("/flows/items", response_model=list[FlowItemOut])
 async def list_flow_items(
     flow_id: UUID | None = None,
     run_id: UUID | None = None,
-    status: str | None = None,
-    _: dict = Depends(protected),
+    status: ItemStatus | None = None,
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    q = (
+        select(FlowItem)
+        .join(FlowRun, FlowItem.run_id == FlowRun.id)
+        .order_by(FlowItem.created_at.desc())
+    )
+    if flow_id:
+        q = q.where(FlowRun.flow_id == flow_id)
+    if run_id:
+        q = q.where(FlowItem.run_id == run_id)
+    if status:
+        q = q.where(FlowItem.status == status)
+    return await flows.items_out(db, list(await db.scalars(q)))
 
 
 @v1.post("/flows/items/manual-send", response_model=RunIdOut, status_code=202)
 async def manual_send(
-    payload: ManualSendInput, _: dict = Depends(protected), db: AsyncSession = Depends(session)
+    request: Request, payload: ManualSendInput, db: AsyncSession = Depends(session)
 ):
-    if bool(payload.item_ids) == bool(payload.message_ids):
-        raise HTTPException(422, "Exactly one of message_ids or item_ids is required")
-    unavailable()
+    run = await flows.create_manual(db, payload)
+    request.app.state.spawn(engine.execute(request.app.state, run.id))
+    return RunIdOut(run_id=run.id)
 
 
 @v1.post("/flows/items/{item_id}/retry", response_model=FlowRunOut, status_code=202)
-async def retry_flow_item(
-    item_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def retry_flow_item(request: Request, item_id: UUID, db: AsyncSession = Depends(session)):
+    run, _item = await flows.retry(db, item_id)
+    request.app.state.spawn(engine.execute(request.app.state, run.id))
+    return await flows.run_out(db, run)
 
 
 @v1.post("/flows/items/{item_id}/dismiss", response_model=FlowItemOut)
-async def dismiss_flow_item(
-    item_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def dismiss_flow_item(item_id: UUID, db: AsyncSession = Depends(session)):
+    item = await need(db, FlowItem, item_id, lock=True)
+    if item.status not in ("failed", "uncertain"):
+        raise HTTPException(409, "Item not eligible")
+    item.status = "dismissed"
+    await db.execute(
+        update(PushDelivery)
+        .where(PushDelivery.item_id == item_id, PushDelivery.status.in_(["failed", "uncertain"]))
+        .values(status="dismissed")
+    )
+    await db.commit()
+    await db.refresh(item)
+    return await flows.item_out(db, item)
 
 
 @v1.post("/flows/items/{item_id}/resend", response_model=FlowItemOut, status_code=202)
 async def resend_uncertain_item(
-    item_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
+    request: Request, item_id: UUID, db: AsyncSession = Depends(session)
 ):
-    unavailable()
+    run, item = await flows.retry(db, item_id, uncertain=True)
+    request.app.state.spawn(engine.execute(request.app.state, run.id))
+    return await flows.item_out(db, item)
 
 
 @v1.get("/flows/{flow_id}", response_model=FlowOut)
-async def get_flow(
-    flow_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def get_flow(flow_id: UUID, db: AsyncSession = Depends(session)):
+    return await flows.flow_out(db, await need(db, Flow, flow_id))
 
 
 @v1.get("/crons", response_model=list[CronOut])
-async def list_crons(
-    flow_id: UUID | None = None, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def list_crons(flow_id: UUID | None = None, db: AsyncSession = Depends(session)):
+    q = select(Cron).order_by(Cron.created_at)
+    if flow_id:
+        q = q.where(Cron.flow_id == flow_id)
+    tz = (await db.get(SystemSettings, 1)).timezone
+    return [CronOut(**vars(c), timezone=tz) for c in await db.scalars(q)]
 
 
 @v1.post("/crons", response_model=CronOut, status_code=201)
-async def create_cron(
-    payload: CronCreate, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def create_cron(request: Request, payload: CronCreate, db: AsyncSession = Depends(session)):
+    row = Cron(**payload.model_dump())
+    db.add(row)
+    return await save_cron(request, db, row)
 
 
 @v1.patch("/crons/{cron_id}", response_model=CronOut)
 async def update_cron(
+    request: Request,
     cron_id: UUID,
     payload: CronUpdate,
-    _: dict = Depends(protected),
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    row = await need(db, Cron, cron_id, lock=True)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        if value is None:
+            raise HTTPException(422, "Null cron field")
+        setattr(row, field, value)
+    return await save_cron(request, db, row)
 
 
 @v1.delete("/crons/{cron_id}", status_code=204, response_model=None)
-async def delete_cron(
-    cron_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def delete_cron(request: Request, cron_id: UUID, db: AsyncSession = Depends(session)):
+    await db.delete(await need(db, Cron, cron_id))
+    await db.commit()
+    await runtime.reload_crons(request.app.state)
 
 
 @v1.get("/messages", response_model=list[MessageOut])
@@ -227,81 +296,121 @@ async def list_messages(
     ts_to: datetime | None = None,
     limit: int = 100,
     offset: int = 0,
-    _: dict = Depends(protected),
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    q = select(Message).order_by(Message.ts.desc(), Message.id)
+    if search:
+        q = q.where(
+            Message.body.icontains(search, autoescape=True)
+            | Message.title.icontains(search, autoescape=True)
+        )
+    if getter_instance_id:
+        q = q.where(Message.getter_instance_id == getter_instance_id)
+    if any(t and t.tzinfo is None for t in [ts_from, ts_to]):
+        raise HTTPException(422, "Timestamp must include timezone")
+    if ts_from:
+        q = q.where(Message.ts >= ts_from)
+    if ts_to:
+        q = q.where(Message.ts <= ts_to)
+    if limit < 1 or offset < 0:
+        raise HTTPException(422, "Invalid pagination")
+    return list(await db.scalars(q.limit(limit).offset(offset)))
 
 
 @v1.get("/messages/{message_id}", response_model=MessageOut)
-async def get_message(
-    message_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def get_message(message_id: UUID, db: AsyncSession = Depends(session)):
+    return await need(db, Message, message_id)
 
 
 @v1.get("/files", response_model=list[FileOut])
 async def list_files(
-    status: str | None = None,
+    request: Request,
+    status: FileStatus | None = None,
     search: str | None = None,
-    _: dict = Depends(protected),
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    return await files.list_records(request.app.state, db, status, search)
 
 
 @v1.get("/files/{file_id}", response_model=FileOut)
-async def get_file(
-    file_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def get_file(request: Request, file_id: UUID, db: AsyncSession = Depends(session)):
+    records = await files.list_records(request.app.state, db, key=file_id)
+    if not records:
+        raise HTTPException(404, "File not found")
+    return records[0]
 
 
-@v1.get("/files/{file_id}/content")
-async def file_content(
-    file_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+@v1.get("/files/{file_id}/content", response_class=FileResponse)
+async def file_content(request: Request, file_id: UUID, db: AsyncSession = Depends(session)):
+    return await files.content(request.app.state, db, file_id)
 
 
 @v1.get("/alerts", response_model=list[AlertOut])
-async def list_alerts(_: dict = Depends(protected), db: AsyncSession = Depends(session)):
-    unavailable()
+async def list_alerts(db: AsyncSession = Depends(session)):
+    return [
+        await alert_out(db, a)
+        for a in await db.scalars(select(Alert).order_by(Alert.created_at.desc()))
+    ]
 
 
 @v1.post("/alerts/{alert_id}/deliveries/{delivery_id}/retry", response_model=AlertOut)
 async def retry_alert(
+    request: Request,
     alert_id: UUID,
     delivery_id: UUID,
-    _: dict = Depends(protected),
     db: AsyncSession = Depends(session),
 ):
-    unavailable()
+    delivery = await need(db, AlertDelivery, delivery_id)
+    if delivery.alert_id != alert_id:
+        raise HTTPException(404, "Unknown delivery")
+    if delivery.status in ("sent", "dry_run"):
+        raise HTTPException(409, "Delivery already complete")
+    await db.commit()
+    await alerts.notify(request.app.state, delivery_id, manual=True)
+    db.expire_all()
+    return await alert_out(db, await need(db, Alert, alert_id))
 
 
 @v1.get("/alerts/recipients", response_model=list[AlertRecipientOut])
-async def list_alert_recipients(_: dict = Depends(protected), db: AsyncSession = Depends(session)):
-    unavailable()
+async def list_alert_recipients(db: AsyncSession = Depends(session)):
+    return [
+        AlertRecipientOut(**vars(r), plugin_name=i.plugin_name, identifier=i.identifier)
+        for r, i in await db.execute(select(AlertRecipient, Instance).join(Instance))
+    ]
 
 
 @v1.post("/alerts/recipients", response_model=AlertRecipientOut, status_code=201)
-async def add_alert_recipient(
-    payload: AlertRecipientCreate, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def add_alert_recipient(payload: AlertRecipientCreate, db: AsyncSession = Depends(session)):
+    i = await need(db, Instance, payload.instance_id)
+    if (await need(db, Plugin, i.plugin_name)).role != "pusher":
+        raise HTTPException(422, "Pusher required")
+    row = AlertRecipient(instance_id=i.id)
+    db.add(row)
+    await db.commit()
+    return AlertRecipientOut(**vars(row), plugin_name=i.plugin_name, identifier=i.identifier)
 
 
 @v1.delete("/alerts/recipients/{instance_id}", status_code=204, response_model=None)
-async def remove_alert_recipient(
-    instance_id: UUID, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
-    unavailable()
+async def remove_alert_recipient(instance_id: UUID, db: AsyncSession = Depends(session)):
+    await db.delete(await need(db, AlertRecipient, instance_id))
+    await db.execute(
+        update(AlertDelivery)
+        .where(
+            AlertDelivery.recipient_instance_id == instance_id, AlertDelivery.status == "pending"
+        )
+        .values(
+            status="failed",
+            last_error="Recipient removed",
+            next_retry_at=None,
+            lease_id=None,
+            lease_until=None,
+        )
+    )
+    await db.commit()
 
 
 @v1.get("/system/settings", response_model=SystemSettingsOut)
-async def get_system_settings(
-    request: Request, _: dict = Depends(protected), db: AsyncSession = Depends(session)
-):
+async def get_system_settings(request: Request, db: AsyncSession = Depends(session)):
     row = await db.get(SystemSettings, 1)
     if row is None:
         row = SystemSettings(id=1)
@@ -315,19 +424,18 @@ async def get_system_settings(
 async def update_system_settings(
     request: Request,
     payload: SystemSettingsInput,
-    _: dict = Depends(protected),
     db: AsyncSession = Depends(session),
 ):
-    row = await db.get(SystemSettings, 1)
-    if row is None:
-        row = SystemSettings(id=1)
-        db.add(row)
+    row = await db.get(SystemSettings, 1, with_for_update=True)
     changes = payload.model_dump(exclude_unset=True)
+    if any(changes[k] is None for k in ("policy", "timezone", "push_dry_run") if k in changes):
+        raise HTTPException(422, "Cannot clear policy, timezone or switch")
     if "proxy" in changes:
-        proxy = changes["proxy"] or {}
-        row.http_proxy = proxy.get("http_proxy", "")
-        row.https_proxy = proxy.get("https_proxy", "")
-        row.no_proxy = proxy.get("no_proxy", "")
+        proxy = changes["proxy"]
+        if proxy is None:
+            proxy = dict.fromkeys(["http_proxy", "https_proxy", "no_proxy"])
+        for key, value in proxy.items():
+            setattr(row, key, value or "")
     if "policy" in changes:
         policy = changes["policy"]
         for key, value in policy.items():
@@ -335,7 +443,7 @@ async def update_system_settings(
     if "timezone" in changes:
         try:
             ZoneInfo(changes["timezone"])
-        except (ZoneInfoNotFoundError, TypeError):
+        except (ZoneInfoNotFoundError, TypeError, ValueError):
             raise HTTPException(422, "Unknown IANA timezone") from None
         row.timezone = changes["timezone"]
     if "public_base_url" in changes:
@@ -346,6 +454,7 @@ async def update_system_settings(
             or not parsed.netloc
             or parsed.username
             or parsed.password
+            or parsed.path not in ("", "/")
             or parsed.query
             or parsed.fragment
         ):
@@ -353,14 +462,31 @@ async def update_system_settings(
         row.public_base_url = address or ""
     if "push_dry_run" in changes:
         row.push_dry_run = changes["push_dry_run"]
+        if row.push_dry_run:
+            await alerts.freeze_pending(db, request.app.state)
     await db.commit()
+    if "timezone" in changes:
+        await runtime.reload_crons(request.app.state)
     await db.refresh(row)
     return system_output(request, row)
 
 
-@v1.post("/system/prune", response_model=dict)
-async def prune_executions(_: dict = Depends(protected), db: AsyncSession = Depends(session)):
-    unavailable()
+@v1.post("/system/prune", response_model=PruneOut)
+async def prune_executions(db: AsyncSession = Depends(session)):
+    result = await db.execute(
+        delete(FlowRun).where(
+            FlowRun.created_at < now() - timedelta(days=14),
+            FlowRun.status.in_(["completed", "failed", "cancelled"]),
+            ~exists(
+                select(FlowItem.id).where(
+                    FlowItem.run_id == FlowRun.id,
+                    FlowItem.status.in_(["failed", "uncertain", "pending"]),
+                )
+            ),
+        )
+    )
+    await db.commit()
+    return PruneOut(pruned_count=result.rowcount)
 
 
 api.include_router(v1)

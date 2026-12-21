@@ -1,27 +1,79 @@
-"""Dependency port for the shared SDK markdown implementation.
+"""The SDK owns parsing, rewriting, escaping and rendering. The host owns network and storage."""
 
-No parser, renderer, escaping or normalization is implemented in this module. The flow
-service in milestone B injects the version-pinned ``pushikoo_sdk.markdown`` adapter here.
-"""
+import asyncio
+from urllib.parse import urlsplit
+from uuid import UUID
 
-from typing import Protocol
+from pushikoo_sdk import markdown as md
+from sqlalchemy import select
 
-
-class MarkdownBackend(Protocol):
-    """Minimal host-facing port; SDK evolution remains authoritative."""
-
-    def normalize_message(self, message: dict, *, allowed_file_ids: set[str]) -> dict:
-        """Return the normalized protocol message or raise a typed node error."""
-        ...
+from .downloads import DownloadFailure, fetch_image
+from .files import store
+from .models import File, FileBlob
 
 
-class MissingMarkdownBackend(RuntimeError):
-    """Raised only if the execution layer calls the port before SDK wiring exists."""
+def file_ids(body):
+    tokens = md.parser(inspect=True).parse(body)
+    candidates = {
+        t.attrs.get("src", t.attrs.get("href", "")).split("/")[-1]
+        for t in md.walk(tokens)
+        if t.type in ("link_open", "image")
+    }
+    return md.references(tokens, candidates, normalized=True)
 
 
-def require_markdown_backend(backend: MarkdownBackend | None) -> MarkdownBackend:
-    if backend is None:
-        raise MissingMarkdownBackend(
-            "pushikoo_sdk.markdown must be wired before message normalization"
-        )
-    return backend
+async def normalize(state, policy, call_id, payload, input_ids, strict):
+    tokens = md.parser(inspect=True).parse(payload["body"])
+    async with state.sessions() as db:
+        allowed = input_ids | {
+            str(i) for i in await db.scalars(select(File.id).where(File.call_id == call_id))
+        }
+        md.references(tokens, allowed)
+        images = [t.attrs["src"] for t in md.walk(tokens) if t.type == "image"]
+        local = {UUID(url.rsplit("/", 1)[1]) for url in images if url.startswith("pushikoo://")}
+        if (
+            local
+            and set(
+                await db.scalars(
+                    select(File.id)
+                    .join(FileBlob)
+                    .where(File.id.in_(local), FileBlob.width.is_not(None))
+                )
+            )
+            != local
+        ):
+            raise ValueError("Attachment used as image")
+    results = {}
+    for url in images:
+        if url in results or url.startswith("pushikoo://"):
+            continue
+        try:
+            for attempt in range(3 if strict else 1):
+                try:
+                    data = await fetch_image(url, policy, state.settings)
+                    try:
+                        key = await store(
+                            state, call_id, urlsplit(url).path, "image/unknown", data, image=True
+                        )
+                    except ValueError as exc:
+                        raise DownloadFailure("Invalid image") from exc
+                    break
+                except DownloadFailure:
+                    if not strict or attempt == 2:
+                        raise
+                    await asyncio.sleep(attempt + 1)
+            results[url] = key
+            allowed.add(key)
+        except DownloadFailure:
+            if strict:
+                raise
+            results[url] = None
+    body = await asyncio.to_thread(
+        md.format_once,
+        payload["body"],
+        allowed=allowed,
+        download=results.__getitem__,
+        strict=strict,
+    )
+    refs = md.references(md.parser(inspect=True).parse(body), allowed, normalized=True)
+    return {**payload, "body": body}, refs, sum(v is None for v in results.values())

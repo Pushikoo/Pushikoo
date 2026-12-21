@@ -19,5 +19,5 @@ AlertKind = Literal[
     "config_invalid",
     "node_failed",
 ]
-DeliveryStatus = Literal["pending", "sent", "failed"]
+DeliveryStatus = Literal["pending", "sent", "failed", "dry_run"]
 FileStatus = Literal["pending", "attached"]

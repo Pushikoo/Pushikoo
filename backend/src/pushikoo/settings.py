@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     admin_users: list[str] = Field(default_factory=list)
     access_token_expire_minutes: int = Field(11520, gt=0)
     pushikoo_data_dir: Path = Path("/data")
+    internal_url: HttpUrl = HttpUrl("http://pushikoo:8000")
+    max_upload_bytes: int = Field(52428800, gt=0)
+    image_timeout: float = Field(30, gt=0)
+    file_grace_seconds: int = Field(86400, gt=0)
+    signed_url_seconds: int = Field(3600, gt=0)
+    recovery_wait_seconds: int = Field(120, ge=0, le=120)
     static_dir: Path = Path("static")
 
     @field_validator("database_url")

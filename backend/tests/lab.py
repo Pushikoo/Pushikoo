@@ -1,0 +1,155 @@
+"""Async test plugin transport. Registration and management requests use the real ASGI app."""
+
+import asyncio
+import json
+import secrets
+
+import httpx
+import pytest
+from test_auth_and_api import client_for
+
+from pushikoo.rpc import now
+
+
+def message(key="post", body="new article"):
+    return {"source_id": key, "body": body, "ts": now().isoformat()}
+
+
+def fetched(ids, body="new article"):
+    return {"id": ids[0], "status": "message", "covers": ids, "message": message(ids[0], body)}
+
+
+class Lab:
+    def __init__(self, c, state, secret):
+        self.c = c
+        self.state = state
+        self.secret = secret
+        self.ids = []
+        self.calls = []
+        self.tokens = {}
+        self.responses = {}
+
+    async def transport(self, request):
+        path = request.url.path
+        data = json.loads(request.content)
+        assert request.headers["authorization"] == "Bearer " + self.tokens[request.url.host]
+        self.calls.append((path, data))
+        if path in self.responses:
+            return await self.responses[path](data)
+        if path == "/getter/list":
+            value = self.ids
+        elif path == "/getter/fetch":
+            value = {"results": [fetched(data["ids"])]}
+        elif path == "/processer/process":
+            value = {
+                "result": "message",
+                "message": {**data["message"], "body": data["message"]["body"] + " processed"},
+            }
+        else:
+            value = {"result": "ok"}
+        return httpx.Response(200, json=value)
+
+    def sent(self):
+        return [data for path, data in self.calls if path == "/pusher/push"]
+
+    async def api(self, path, data=None, method=None, expect=None):
+        response = await self.c.request(
+            method or ("POST" if data is not None else "GET"), "/api/v1/" + path, json=data
+        )
+        if expect:
+            assert response.status_code == expect, response.text
+        else:
+            assert response.is_success, response.text
+        if response.content:
+            return response.json()
+
+    async def register(
+        self,
+        role,
+        name=None,
+        *,
+        protocol=1,
+        nonce="a",
+        ui=True,
+        config=None,
+        instance=None,
+        status=200,
+    ):
+        name = name or role
+        res = await self.c.post(
+            "/host/register",
+            json={
+                "protocol": protocol,
+                "join_secret": self.secret,
+                "url": f"http://{name}:8000",
+                "nonce": nonce,
+                "manifest": {
+                    "name": name,
+                    "role": role,
+                    "version": "1",
+                    "ui": ui,
+                    "default_timeout_seconds": 2,
+                    "config_schema": config or {"type": "object"},
+                    "instance_config_schema": instance or {"type": "object"},
+                },
+            },
+        )
+        assert res.status_code == status, res.text
+        if status == 200:
+            self.tokens[name] = res.json()["session_token"]
+        return res.json()
+
+    async def instance(self, name, identifier="1"):
+        return (await self.api("instances", {"plugin_name": name, "identifier": identifier}))["id"]
+
+    async def setup(self, roles=("getter", "processer", "pusher")):
+        self.nodes = []
+        for role in roles:
+            if role not in self.tokens:
+                await self.register(role)
+            self.nodes.append(await self.instance(role, str(len(self.nodes))))
+        self.flow = await self.make_flow(self.nodes)
+        return self.nodes
+
+    async def make_flow(self, ids):
+        return (await self.api("flows", {"nodes": ids, "name": "test"}))["id"]
+
+    async def finish(self, key):
+        async with asyncio.timeout(12):
+            while True:
+                run = await self.api(f"flows/instances/{key}/detail")
+                if run["status"] not in ("waiting", "running"):
+                    return run
+                await asyncio.sleep(0.02)
+
+    async def run(self, *ids, flow=None, include=None):
+        self.ids = list(ids)
+        run = await self.api(f"flows/{flow or self.flow}/execute", {"include_nodes": include})
+        return await self.finish(run["id"])
+
+    async def items(self, run):
+        return await self.api("flows/items?run_id=" + run["id"])
+
+    async def dry(self, enabled):
+        return await self.api("system/settings", {"push_dry_run": enabled}, "PATCH")
+
+    def auth(self, name):
+        return {"Authorization": "Bearer " + self.tokens[name]}
+
+
+@pytest.fixture
+async def lab(migrated_database, tmp_path):
+    secret = secrets.token_hex()
+    admin = secrets.token_hex()
+    async with client_for(
+        migrated_database,
+        secret_tokens=[admin],
+        pushikoo_join_secret=secret,
+        pushikoo_data_dir=tmp_path,
+        recovery_wait_seconds=1,
+    ) as (client, app):
+        client.headers["Authorization"] = "Bearer " + admin
+        mock = Lab(client, app.state, secret)
+        await app.state.http.aclose()
+        app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(mock.transport))
+        yield mock

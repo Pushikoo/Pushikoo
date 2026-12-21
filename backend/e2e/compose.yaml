@@ -1,0 +1,38 @@
+x-plugin: &plugin
+  PUSHIKOO_URL: http://host:8000
+  PUSHIKOO_JOIN_SECRET: ${JOIN:?}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASS:?}
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U postgres]
+      interval: 1s
+      retries: 60
+    tmpfs: [/var/lib/postgresql/data]
+  host:
+    build:
+      context: ../..
+      dockerfile: backend/Dockerfile
+      args: {BUILD_FRONTEND: "false"}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:${DB_PASS:?}@db/postgres
+      INTERNAL_URL: http://host:8000
+      SECRET_TOKENS: '${TOKENS:?}'
+      PUSHIKOO_JOIN_SECRET: ${JOIN:?}
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1::8000"]
+  getter:
+    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:rewrite
+    environment: {<<: *plugin, PUSHIKOO_PLUGIN_URL: "http://getter:8000"}
+    depends_on: [host]
+  processer:
+    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:rewrite
+    environment: {<<: *plugin, PUSHIKOO_PLUGIN_URL: "http://processer:8000"}
+    depends_on: [host]
+  pusher:
+    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:rewrite
+    environment: {<<: *plugin, PUSHIKOO_PLUGIN_URL: "http://pusher:8000"}
+    depends_on: [host]

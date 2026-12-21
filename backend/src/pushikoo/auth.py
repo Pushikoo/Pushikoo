@@ -1,5 +1,5 @@
 from secrets import compare_digest
-from urllib.parse import urlencode
+from urllib.parse import unquote
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -36,7 +36,7 @@ async def current(
     token = credentials.credentials if credentials is not None else ""
     if token:
         for configured in settings.secret_tokens:
-            if compare_digest(token, configured.get_secret_value()):
+            if compare_digest(token.encode(), configured.get_secret_value().encode()):
                 return {
                     "sub": "static-token",
                     "method": "token",
@@ -57,12 +57,16 @@ async def current(
     )
 
 
-def protected(request: Request, auth: dict = Depends(current)):
+async def protected(request: Request, auth: dict = Depends(current)):
     """FastAPI dependency used by every management route."""
     return auth
 
 
-@router.get("/session", response_model=AuthSessionOut | None)
+@router.get(
+    "/session",
+    response_model=AuthSessionOut | None,
+    description="Returns HTTP 200 with JSON null when unauthenticated.",
+)
 async def get_session(request: Request, db: AsyncSession = Depends(session)):
     credentials = None
     authorization = request.headers.get("authorization", "")
@@ -76,11 +80,8 @@ async def get_session(request: Request, db: AsyncSession = Depends(session)):
         if error.status_code == 401:
             return None
         raise
-    token = (
-        request.headers.get("authorization", "")[7:]
-        if request.headers.get("authorization", "").lower().startswith("bearer ")
-        else request.cookies.get(COOKIE, "")
-    )
+    # Session introspection never exposes the cookie or the configured administrator secret.
+    token = ""
     return AuthSessionOut(
         token=token,
         user={
@@ -95,7 +96,7 @@ async def get_session(request: Request, db: AsyncSession = Depends(session)):
 async def token_login(payload: TokenLoginInput, request: Request, response: Response):
     settings: Settings = request.app.state.settings
     if not any(
-        compare_digest(payload.token, secret.get_secret_value())
+        compare_digest(payload.token.encode(), secret.get_secret_value().encode())
         for secret in settings.secret_tokens
     ):
         raise HTTPException(status_code=401, detail="Invalid token")
@@ -130,6 +131,9 @@ async def oidc_login(request: Request, redirect: str | None = None):
     next_path = (
         redirect if redirect and redirect.startswith("/") and not redirect.startswith("//") else "/"
     )
+    decoded = unquote(next_path)
+    if decoded.startswith("//") or "\\" in decoded or any(ord(c) < 32 for c in decoded):
+        next_path = "/"
     request.session["oidc_redirect"] = next_path
     return await client.authorize_redirect(request, f"{settings.origin}/api/v1/auth/oidc/callback")
 
@@ -166,7 +170,7 @@ async def oidc_callback(request: Request, db: AsyncSession = Depends(session)):
         request, str(email or subject), "oidc", str(user.get("name") or email or subject)
     )
     redirect = request.session.pop("oidc_redirect", "/")
-    response = RedirectResponse(f"{redirect}?{urlencode({'token': result.token})}", status_code=303)
+    response = RedirectResponse(redirect, status_code=303)
     response.set_cookie(
         COOKIE,
         result.token,

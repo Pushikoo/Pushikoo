@@ -1,10 +1,20 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, StrictInt
+
+from .states import (
+    AlertKind,
+    DeliveryStatus,
+    ItemStatus,
+    NodeStatus,
+    PushStatus,
+    RunStatus,
+    SnapshotStatus,
+)
 
 
 class APIModel(BaseModel):
@@ -25,20 +35,25 @@ class SecretAwareConfig(APIModel):
 
 
 class PluginManifest(APIModel):
-    name: str
-    version: str
+    name: str = Field(min_length=1)
+    version: str = Field(min_length=1)
     role: Literal["getter", "processer", "pusher"]
     config_schema: dict[str, Any]
     instance_config_schema: dict[str, Any]
-    ui: bool = False
-    default_timeout_seconds: float = Field(gt=0)
+    ui: bool = Field(strict=True)
+    default_timeout_seconds: float = Field(gt=0, allow_inf_nan=False)
 
 
-class InFlightCall(APIModel):
-    call_id: str
-    instance_id: str
+class HeartbeatCall(APIModel):
+    call_id: str = Field(min_length=1)
+    instance_id: str = Field(min_length=1)
     operation: str
-    deadline: datetime
+    deadline: AwareDatetime
+
+
+class InFlightCall(HeartbeatCall):
+    instance_identifier: str
+    started_at: datetime
 
 
 class PluginInfo(APIModel):
@@ -55,7 +70,7 @@ class PluginInfo(APIModel):
     ui_url: str | None
     default_timeout_seconds: float | None
     last_heartbeat_at: datetime | None
-    in_flight_calls: list[dict[str, Any]] = Field(default_factory=list)
+    in_flight_calls: list[InFlightCall] = Field(default_factory=list)
     duplicate_instance: bool
     instance_count: int
     config_schema: dict[str, Any] | None
@@ -90,7 +105,7 @@ class SavedInstance(APIModel):
 
 class InstanceCreate(BaseModel):
     plugin_name: str
-    identifier: str
+    identifier: str = Field(min_length=1)
 
 
 class FlowOut(APIModel):
@@ -132,6 +147,7 @@ class CronCreate(BaseModel):
 
 
 class CronUpdate(BaseModel):
+    flow_id: UUID | None = None
     expression: str | None = Field(default=None, min_length=1)
     enabled: bool | None = None
 
@@ -142,7 +158,7 @@ class NodeExecutionOut(APIModel):
     instance_id: UUID
     instance_label: str
     role: Literal["getter", "processer", "pusher"]
-    status: str
+    status: NodeStatus
     started_at: datetime
     finished_at: datetime | None
     duration_ms: int | None
@@ -158,7 +174,7 @@ class FlowRunOut(APIModel):
     flow_id: UUID | None
     flow_name: str
     kind: Literal["scheduled", "manual", "retry"]
-    status: str
+    status: RunStatus
     parent_run_id: UUID | None
     is_baseline: bool
     push_dry_run: bool
@@ -175,7 +191,7 @@ class NodeSnapshotOut(APIModel):
     instance_id: UUID
     instance_label: str
     role: Literal["getter", "processer", "pusher"]
-    status: str
+    status: SnapshotStatus
     recorded_at: datetime
     duration_ms: int
     title: str | None
@@ -184,14 +200,30 @@ class NodeSnapshotOut(APIModel):
     error: str | None = None
 
 
+class PushDeliveryOut(APIModel):
+    id: UUID
+    node_index: int
+    instance_id: UUID
+    instance_label: str
+    status: PushStatus
+    payload: dict[str, Any] | None
+    call_id: str | None
+    attempts: int
+    retryable: bool
+    last_error: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
 class FlowItemOut(APIModel):
+    deliveries: list[PushDeliveryOut]
     id: UUID
     run_id: UUID
     flow_id: UUID | None
     message_id: UUID | None
     preview_title: str
     preview_excerpt: str
-    status: str
+    status: ItemStatus
     current_node_id: UUID | None
     current_node_label: str | None
     last_error: str | None
@@ -217,6 +249,11 @@ class ExecuteInput(BaseModel):
     include_nodes: list[UUID] | None = None
 
 
+class MessageAuthor(APIModel):
+    id: str | None = None
+    name: str | None = None
+
+
 class MessageOut(APIModel):
     id: UUID
     source_id: str
@@ -226,7 +263,7 @@ class MessageOut(APIModel):
     getter_instance_label: str
     ts: datetime
     title: str | None
-    author: dict[str, Any] | None
+    author: MessageAuthor | None
     urls: list[str]
     body: str
     extra: dict[str, Any]
@@ -253,7 +290,7 @@ class AlertDeliveryOut(APIModel):
     id: UUID
     recipient_instance_id: UUID
     recipient_label: str
-    status: Literal["pending", "sent", "failed"]
+    status: DeliveryStatus
     attempts: int
     next_retry_at: datetime | None
     sent_at: datetime | None
@@ -262,7 +299,7 @@ class AlertDeliveryOut(APIModel):
 
 class AlertOut(APIModel):
     id: UUID
-    kind: str
+    kind: AlertKind
     title: str
     message: str
     plugin_name: str | None
@@ -285,7 +322,7 @@ class AlertRecipientOut(APIModel):
 
 class SystemPolicy(APIModel):
     article_max_days: int = Field(ge=0)
-    getter_list_retry_delays: list[int] = Field(min_length=0)
+    getter_list_retry_delays: list[Annotated[int, Field(ge=0)]]
     getter_fetch_retries: int = Field(ge=0)
     run_on_startup: bool
     flow_timeout_seconds: int = Field(gt=0)
@@ -298,20 +335,32 @@ class SystemSettingsOut(APIModel):
     timezone: str
     public_base_url: str
     push_dry_run: bool
-    capabilities: dict[str, Any]
+    capabilities: HostCapabilities
 
 
 class SystemSettingsInput(BaseModel):
-    proxy: dict[str, str] | None = None
+    proxy: dict[Literal["http_proxy", "https_proxy", "no_proxy"], str | None] | None = None
     policy: SystemPolicy | None = None
     timezone: str | None = None
     public_base_url: str | None = None
     push_dry_run: bool | None = None
 
 
+class PruneOut(APIModel):
+    pruned_count: int
+
+
+class SessionUser(APIModel):
+    id: str
+    name: str
+    method: Literal["token", "oidc"]
+
+
 class AuthSessionOut(APIModel):
-    token: str
-    user: dict[str, str]
+    token: str = Field(
+        description="Signed bearer on POST /auth/token only; empty on session introspection. Use the HttpOnly cookie in browsers."
+    )
+    user: SessionUser
 
 
 class TokenLoginInput(BaseModel):
@@ -320,7 +369,7 @@ class TokenLoginInput(BaseModel):
 
 class HostRegistration(BaseModel):
     join_secret: str = Field(min_length=1, json_schema_extra={"writeOnly": True})
-    protocol: int
+    protocol: StrictInt
     nonce: str = Field(min_length=1)
     url: HttpUrl
     manifest: PluginManifest
@@ -348,8 +397,8 @@ class ProtocolIncompatibleOut(ErrorOut):
 
 
 class HostHeartbeat(BaseModel):
-    nonce: str
-    calls: list[InFlightCall] = Field(default_factory=list)
+    nonce: str = Field(min_length=1)
+    calls: list[HeartbeatCall]
 
 
 class HostHeartbeatOut(APIModel):

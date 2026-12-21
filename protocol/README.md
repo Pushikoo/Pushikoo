@@ -22,6 +22,8 @@
 
 ### 业务约定
 
+HTTP 503 仅表示插件正在 drain（错误码 `draining`）；是否重试以错误体中的 `code` 和 `retryable` 为准，不能只根据 HTTP 状态码判断。SDK 的映射：可重试错误 502、不可重试 400、鉴权 401。
+
 - 插件只实现一个角色。`GET /manifest` 用于对照注册数据，正式数据以注册为准。`GET /health` 就绪时返回 `{"status":"ok"}`。
 - `context` 里的 ID 是不透明字符串，`deadline`、`message.ts` 为带时区的 RFC 3339 时间。`proxy` 是按协议名索引的代理 URL 字典或 null；`public_ui_url` 是带末尾斜杠的页面根地址或 null。涉及输入消息的请求必须有 `context.files`，无引用时为 `{}`。
 - `list` 直接返回 ID 数组。宿主按 `(流程, getter 实例, 来源 ID)` 去重，每个流程内的 getter 第一次只建基线。`fetch` 必须可冷调用；`results` 的每个 message 满足 `id == message.source_id`，`covers` 含该 ID。所有 covers 及 gone/error 的单个 ID **不重不漏地覆盖请求 IDs**，被聚合的其他 ID 不另列。该跨对象约束由工具补充验证。整批失败走 HTTP 错误；部分失败用 HTTP 200，单项 `{"id":"…","status":"error","error":{"code":"…","message":"…","retryable":true}}`。

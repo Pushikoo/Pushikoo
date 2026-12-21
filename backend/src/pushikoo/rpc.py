@@ -1,0 +1,166 @@
+"""Only outbound plugin protocol transport; no ambient credentials or redirects."""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import httpx
+from pushikoo_sdk import models as wire
+from pydantic import TypeAdapter
+from sqlalchemy import select, update
+
+from .files import describe
+from .markdown import file_ids
+from .models import Instance, Plugin, SystemSettings
+
+
+def now():
+    return datetime.now(UTC)
+
+
+class Fault(Exception):
+    def __init__(
+        self, message, code="node_failed", retryable=False, action_url=None, uncertain=False
+    ):
+        super().__init__(message)
+        self.code = code
+        self.retryable = retryable
+        self.action_url = action_url
+        self.uncertain = uncertain
+
+    @classmethod
+    def error(cls, error):
+        return cls(error.message, error.code, error.retryable, error.action_url)
+
+
+async def invalidate(state, name, token):
+    if state.tokens.get(name) != token:
+        return
+    state.tokens.pop(name, None)
+    async with state.sessions.begin() as db:
+        await db.execute(
+            update(Plugin)
+            .where(Plugin.name == name, Plugin.session_token_hash == digest(token))
+            .values(status="unknown", session_token_hash=None, in_flight_calls=[])
+        )
+
+
+def digest(token):
+    from hashlib import sha256
+
+    return sha256(token.encode()).hexdigest()
+
+
+async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None):
+    async with state.sessions() as db:
+        row = (
+            await db.execute(select(Instance, Plugin).join(Plugin).where(Instance.id == iid))
+        ).one_or_none()
+        if not row:
+            raise Fault("Instance no longer exists")
+        instance, plugin = row
+        token = state.tokens.get(plugin.name)
+        if (
+            not token
+            or plugin.status != "online"
+            or not plugin.manifest
+            or digest(token) != plugin.session_token_hash
+        ):
+            raise Fault("Plugin unavailable", "plugin_offline")
+        if plugin.needs_config_fix or instance.needs_config_fix:
+            raise Fault("Configuration needs repair", "config_invalid")
+        if not operation.startswith("/" + plugin.role + "/"):
+            raise Fault("Role mismatch")
+        policy = await db.get(SystemSettings, 1)
+        timeout = plugin.manifest["default_timeout_seconds"]
+        proxy = {k: v for k, v in [("http", policy.http_proxy), ("https", policy.https_proxy)] if v}
+        ui = (
+            f"{policy.public_base_url.rstrip('/')}/plugins/{plugin.name}/ui/"
+            if policy.public_base_url and plugin.manifest.get("ui")
+            else None
+        )
+        context = {
+            "call_id": call_id or str(uuid4()),
+            "deadline": (now() + timedelta(seconds=timeout)).isoformat(),
+            "instance_id": str(iid),
+            "config": plugin.config,
+            "instance_config": instance.config,
+            "proxy": proxy or None,
+            "public_ui_url": ui,
+        }
+        payload = {"context": context}
+        if ids is not None:
+            payload["ids"] = ids
+        if message is not None:
+            payload["message"] = message
+            context["files"] = await describe(state, db, file_ids(message["body"]), policy)
+        return plugin.name, plugin.url + operation, token, payload, timeout
+
+
+def validate(operation, data, ids):
+    if operation == "/getter/list":
+        return TypeAdapter(wire.Ids).validate_python(data)
+    if operation == "/getter/fetch":
+        if not all("status" in r for r in data["results"]):
+            raise ValueError
+        response = wire.FetchResponse.model_validate(data)
+        pending = set(ids)
+        for result in response.results:
+            if isinstance(result, wire.Fetched):
+                if result.message.source_id != result.id or result.id not in result.covers:
+                    raise ValueError
+                covered = result.covers
+            else:
+                covered = [result.id]
+            for key in covered:
+                pending.remove(key)
+        if pending:
+            raise ValueError
+        return response.results
+    if operation == "/processer/process":
+        if "result" not in data:
+            raise ValueError
+        return TypeAdapter(wire.ProcessResponse).validate_python(data)
+    if data["result"] != "ok":
+        raise ValueError
+    return None
+
+
+async def send(state, operation, prepared):
+    name, url, token, payload, timeout = prepared
+    key = payload["context"]["call_id"]
+    pushing = operation == "/pusher/push"
+    state.starts[key] = now().isoformat()
+    state.calls[key] = (name, set(payload["context"].get("files", {})))
+    try:
+        async with asyncio.timeout(timeout):
+            response = await state.http.post(
+                url, json=payload, headers={"Authorization": "Bearer " + token}, timeout=timeout
+            )
+        if response.status_code == 401:
+            await invalidate(state, name, token)
+            raise Fault("Plugin session expired", "plugin_offline")
+        if response.status_code != 200:
+            error = wire.Error.model_validate_json(response.content)
+            if response.status_code == 503 and error.code == "draining":
+                raise Fault("Plugin restarting", "draining", True)
+            raise Fault.error(error)
+        return validate(operation, response.json(), payload.get("ids"))
+    except (httpx.TimeoutException, TimeoutError) as exc:
+        raise Fault("Plugin timed out", uncertain=pushing) from exc
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        raise Fault("Invalid or unavailable plugin response", uncertain=pushing) from exc
+    finally:
+        state.calls.pop(key, None)
+        state.starts.pop(key, None)
+
+
+async def call(state, iid, operation, delays=(), **kwargs):
+    for attempt in range(len(delays) + 1):
+        prepared = await prepare(state, iid, operation, **kwargs)
+        try:
+            return await send(state, operation, prepared), prepared[3]["context"]["call_id"]
+        except Fault as exc:
+            if not exc.retryable or attempt == len(delays):
+                raise
+            await asyncio.sleep(delays[attempt])

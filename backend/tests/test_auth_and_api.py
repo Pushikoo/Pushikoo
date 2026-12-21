@@ -245,7 +245,7 @@ def test_openapi_paths_include_frontend_and_host_contract(migrated_database):
                 await client.get(
                     "/api/v1/flows/instances", headers={"Authorization": "Bearer local-test-token"}
                 )
-            ).status_code == 501
+            ).status_code == 200
             assert "/api/api/v1/auth/session" not in spec["paths"]
             assert spec["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
             assert spec["components"]["schemas"]["SystemSettingsOut"]["properties"]["push_dry_run"]
@@ -320,7 +320,7 @@ def test_oidc_mock_provider_discovery_token_jwks_and_admin_check(migrated_databa
                     follow_redirects=False,
                 )
                 assert callback.status_code == 303
-                assert callback.headers["location"].startswith("/flows?token=")
+                assert callback.headers["location"] == "/flows"
                 assert (await client.get("/api/v1/plugins")).status_code == 200
                 # Non-admin identity is rejected even with a validly signed provider token.
                 assert callback.headers["set-cookie"].startswith("pushikoo_session=")

@@ -156,6 +156,14 @@ def validate_config(row, schema):
     row.secret_paths = mask(row, schema).set_secret_paths
 
 
+def declared(root, schema, key):
+    """Find a named field (not a dynamic map entry) across nested object references."""
+    if not isinstance(schema, dict):
+        return None
+    schema = resolve(root, schema)
+    return schema.get("properties", {}).get(key)
+
+
 def save_config(row, schema, incoming):
     data = deepcopy(incoming)
     for path in pointers(row, schema):
@@ -163,8 +171,17 @@ def save_config(row, schema, incoming):
             continue
         old = row.config
         parent = data
+        branch = schema
         for k in path[:-1]:
             old = old[k]
+            child = declared(schema, branch, k)
+            branch = child or (
+                resolve(schema, branch).get("additionalProperties")
+                if isinstance(branch, dict)
+                else None
+            )
+            if isinstance(parent, dict) and k not in parent and child and isinstance(old, dict):
+                parent[k] = {}
             if isinstance(parent, dict) and k in parent:
                 parent = parent[k]
             elif isinstance(parent, list) and isinstance(k, int) and k < len(parent):

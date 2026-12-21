@@ -177,7 +177,3 @@ async def save_instance_config(
     await db.commit()
     await db.refresh(row)
     return SavedInstance(instance=instance_out(row, plugin), config=out)
-
-
-def unavailable():
-    raise HTTPException(501, "Not implemented")

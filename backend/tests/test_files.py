@@ -1,0 +1,256 @@
+import asyncio
+from datetime import timedelta
+from io import BytesIO
+from types import SimpleNamespace
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from lab import fetched
+from PIL import Image
+from sqlalchemy import func, select
+from yarl import URL
+
+from pushikoo import downloads, files, markdown
+from pushikoo.models import File, FileBlob, SystemSettings
+from pushikoo.rpc import now
+
+
+def swatch():
+    buf = BytesIO()
+    Image.new("RGB", (2, 3)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    "ip",
+    [
+        "127.0.0.1",
+        "::1",
+        "10.0.0.1",
+        "172.17.0.1",
+        "192.168.0.1",
+        "169.254.169.254",
+        "fe80::1",
+        "::ffff:127.0.0.1",
+        "0.0.0.0",
+        "100.64.1.1",
+        "224.0.0.1",
+        "fc00::123",
+    ],
+)
+def test_non_public(ip):
+    with pytest.raises(downloads.ForbiddenTarget):
+        downloads.public(ip)
+
+
+@pytest.mark.parametrize(
+    "url", ["file:///tmp/x", "data:text/plain,hello", "https://user@host/x", "/relative"]
+)
+async def test_forbidden_url(url):
+    with pytest.raises(downloads.ForbiddenTarget):
+        await downloads.resolve(URL(url))
+
+
+async def test_redirect_rechecked_and_proxy(monkeypatch):
+    observed = []
+
+    async def lookup(self, host, port, family):
+        observed.append(host)
+        return [{"host": "8.8.8.8" if host == "public.example" else "127.0.0.1"}]
+
+    monkeypatch.setattr(downloads.aiohttp.resolver.ThreadedResolver, "resolve", lookup)
+
+    class Redirect:
+        status = 302
+        headers = {"Location": "https://private.example/next"}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+    def get(self, url, **kw):
+        assert not kw["allow_redirects"] and kw["proxy"] == "http://proxy:80"
+        return Redirect()
+
+    monkeypatch.setattr(downloads.aiohttp.ClientSession, "get", get)
+    with pytest.raises(downloads.ForbiddenTarget):
+        await downloads.fetch_image(
+            "https://public.example/a",
+            SimpleNamespace(https_proxy="http://proxy:80", no_proxy=""),
+            SimpleNamespace(image_timeout=1),
+        )
+    assert observed == ["public.example", "private.example"]
+
+
+async def test_bounded_stream_and_timeout(monkeypatch):
+    async def lookup(self, host, port, family):
+        return [{"host": "8.8.8.8"}]
+
+    monkeypatch.setattr(downloads.aiohttp.resolver.ThreadedResolver, "resolve", lookup)
+
+    class Large:
+        status = 200
+        content_length = None
+
+        async def __aenter__(self):
+            self.content = self
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        def raise_for_status(self):
+            pass
+
+        async def iter_chunked(self, size):
+            yield b"123"
+            await asyncio.sleep(0.01)
+            yield b"45"
+
+    monkeypatch.setattr(downloads.aiohttp.ClientSession, "get", lambda *a, **kw: Large())
+    for limit, timeout in [(4, 1), (10, 0.001)]:
+        with pytest.raises(downloads.DownloadFailure):
+            await downloads.fetch_image(
+                "http://public.example/a",
+                SimpleNamespace(http_proxy="", no_proxy=""),
+                SimpleNamespace(image_timeout=timeout, max_upload_bytes=limit),
+            )
+
+
+async def test_upload_scoping_and_public_url(lab):
+    await lab.setup()
+    await lab.run()
+    await lab.api("system/settings", {"public_base_url": "https://public.example"}, "PATCH")
+    uploaded = {}
+
+    async def article(data):
+        call_id = data["context"]["call_id"]
+
+        async def upload(name, content, mime, role="getter"):
+            return await lab.c.post(
+                "/host/files",
+                data={"call_id": call_id},
+                files={"file": (name, content, mime)},
+                headers=lab.auth(role),
+            )
+
+        assert (await upload("bad", swatch(), "image/png", "pusher")).status_code == 403
+        assert (await upload("bad", b"x", "image/png")).status_code == 422
+        for name, content, mime in [("i", swatch(), "image/png"), ("a", b"abc", "text/plain")]:
+            r = await upload(name, content, mime)
+            assert r.status_code == 201
+            uploaded[name] = r.json()
+        m = fetched(data["ids"], f"![i]({uploaded['i']['uri']}) [a]({uploaded['a']['uri']})")
+        return httpx.Response(200, json={"results": [m]})
+
+    lab.responses["/getter/fetch"] = article
+    assert (await lab.run("id"))["status"] == "completed"
+    records = await lab.api("files?status=attached")
+    assert len(records) == 2
+    record = await lab.api("files/" + uploaded["i"]["id"])
+    assert record["width"] == 2 and record["height"] == 3 and record["ref_count"] == 2
+    assert (await lab.c.get(record["preview_url"])).content == swatch()
+    public = record["public_url"]
+    assert (await lab.c.get(public)).content == swatch()
+    assert (await lab.c.get(public + "x")).status_code == 403
+    assert (await lab.c.get(public.replace(record["id"], str(uuid4())))).status_code == 403
+    assert (
+        await lab.c.get("/host/files/" + record["id"], headers=lab.auth("pusher"))
+    ).status_code == 404
+    await lab.api("system/settings", {"public_base_url": ""}, "PATCH")
+    assert (await lab.c.get(public)).status_code == 403
+    async with lab.state.sessions() as db:
+        policy = await db.get(SystemSettings, 1)
+    with pytest.raises(ValueError):
+        await markdown.normalize(
+            lab.state, policy, "elsewhere", {"body": f"![x]({uploaded['i']['uri']})"}, set(), False
+        )
+    lab.state.settings.max_upload_bytes = 2
+    lab.state.calls["limited"] = ("getter", set())
+    assert (
+        await lab.c.post(
+            "/host/files",
+            headers=lab.auth("getter"),
+            data={"call_id": "limited"},
+            files={"file": ("a", b"123")},
+        )
+    ).status_code == 413
+
+
+async def test_remote_image_sdk_html_degrade_and_strict(lab, monkeypatch):
+    await lab.setup()
+    await lab.run()
+
+    async def image(url, *args):
+        if url.endswith("success"):
+            return swatch()
+        if url.endswith("invalid"):
+            return b"not an image"
+        raise downloads.DownloadFailure()
+
+    monkeypatch.setattr(markdown, "fetch_image", image)
+
+    async def article(data):
+        body = "A <b>literal</b>\n\n![i](https://example.org/success)\n\n![x](https://example.org/invalid) [![y](https://example.org/failure)](https://example.org/post)"
+        return httpx.Response(200, json={"results": [fetched(data["ids"], body)]})
+
+    lab.responses["/getter/fetch"] = article
+    run = await lab.run("x")
+    assert run["status"] == "completed"
+    received = lab.sent()[0]
+    body = received["message"]["body"]
+    assert len(received["context"]["files"]) == 1 and "![i](pushikoo://files/" in body
+    assert (
+        "[图片：x](https://example.org/invalid)" in body
+        and "图片：y" in body
+        and "/failure" not in body
+    )
+    assert r"\<b>" in body and (await lab.api("alerts"))[0]["kind"] == "image_degraded"
+    await lab.api("flows/" + lab.flow, {"image_mode": "strict"}, "PUT")
+    assert (await lab.run("fail"))["status"] == "failed"
+    assert len(lab.sent()) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "![x](file:///a)",
+        "[![x][a]](https://a)\n\n[a]: data:image/png;base64,AA==",
+        f"[bad](pushikoo://files/{uuid4()})",
+    ],
+)
+async def test_protocol_rejects_forbidden_output(lab, body):
+    with pytest.raises(ValueError):
+        await markdown.normalize(lab.state, None, "id", {"body": body}, set(), False)
+
+
+async def test_locked_blob_and_grace(lab):
+    state = lab.state
+    a, b = await asyncio.gather(
+        *(files.store(state, k, k, "text/plain", b"same") for k in ("a", "b"))
+    )
+    assert a != b
+    async with state.sessions.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(FileBlob)) == 1
+        first = await db.get(File, UUID(a))
+        first.created_at = now() - timedelta(days=2)
+        second = await db.get(File, UUID(b))
+        second.status = "attached"
+    assert await files.cleanup(state) == 0
+    async with state.sessions.begin() as db:
+        assert not await db.get(File, UUID(a))
+        f = await db.get(File, UUID(b))
+        assert f.unreferenced_at
+        blob = await db.get(FileBlob, f.blob_sha256, with_for_update=True)
+        path = state.settings.pushikoo_data_dir / blob.storage_path
+        assert await files.cleanup(state, now() + timedelta(days=2)) == 0
+        assert path.exists()
+    reused = await files.store(state, "c", "new", "text/plain", b"same")
+    assert await files.cleanup(state) == 0 and path.exists()
+    async with state.sessions() as db:
+        assert await db.get(File, UUID(reused))
+    assert await files.cleanup(state, now() + timedelta(days=3)) == 1
+    assert not path.exists()

@@ -149,7 +149,9 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     Failure:
-      description: Whole-call failure (4xx or 5xx)
+      description: |
+        Whole-call failure (4xx or 5xx).
+        HTTP 503 仅表示插件正在 drain（错误码 `draining`）；是否重试以错误体中的 `code` 和 `retryable` 为准，不能只根据 HTTP 状态码判断。SDK 的映射：可重试错误 502、不可重试 400、鉴权 401。
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}

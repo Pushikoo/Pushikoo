@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import alerts, files
 from .configuration import check_schema, validate_config
 from .database import session
 from .models import Instance, Plugin, SystemSettings
@@ -25,18 +26,34 @@ from .schemas import (
     UploadedFile,
 )
 
-host = APIRouter(prefix="/host", tags=["plugin host"], responses={501: {"model": ErrorOut}})
+host = APIRouter(prefix="/host", tags=["plugin host"], responses={422: {"model": ErrorOut}})
 _bearer = HTTPBearer(auto_error=False)
 
 
-async def session_token(credentials: HTTPAuthorizationCredentials | None = Security(_bearer)):
-    if credentials is None:
-        raise HTTPException(status_code=401, detail="Session token required")
-    return credentials.credentials
-
-
-def pending():
-    raise HTTPException(status_code=501, detail="Host runtime is implemented in milestone B")
+async def session_token(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Security(_bearer),
+    db: AsyncSession = Depends(session),
+):
+    if credentials:
+        value = hashlib.sha256(credentials.credentials.encode()).hexdigest()
+        plugin = await db.scalar(
+            select(Plugin).where(Plugin.session_token_hash == value).with_for_update()
+        )
+        # A previous boot token may only learn that the host changed, never access files.
+        if (
+            plugin
+            and request.url.path == "/host/heartbeat"
+            and plugin.host_boot_id != request.app.state.boot_id
+        ):
+            return plugin
+        if (
+            plugin
+            and plugin.host_boot_id == request.app.state.boot_id
+            and request.app.state.tokens.get(plugin.name) == credentials.credentials
+        ):
+            return plugin
+    raise HTTPException(401, "Session token required")
 
 
 @host.post(
@@ -66,7 +83,7 @@ async def register(
     await db.execute(insert(Plugin).values(name=m.name, role=m.role).on_conflict_do_nothing())
     row = await db.get(Plugin, m.name, with_for_update=True)
     if row.role != m.role:
-        raise HTTPException(409, "Plugin role mismatch")
+        raise HTTPException(422, "Plugin role mismatch")
     if payload.protocol != 1:
         row.status = "incompatible"
         row.protocol = payload.protocol
@@ -102,14 +119,21 @@ async def register(
     token = secrets.token_urlsafe(32)
     row.host_boot_id = state.boot_id
     row.session_token_hash = hashlib.sha256(token.encode()).hexdigest()
+    if row.duplicate_instance:
+        await alerts.issue(db, "duplicate_instance", "Duplicate plugin boot nonce", plugin=row.name)
     validate_config(row, m.config_schema)
+    invalid = row.needs_config_fix
     for inst in await db.scalars(
         select(Instance).where(Instance.plugin_name == m.name).with_for_update()
     ):
         validate_config(inst, m.instance_config_schema)
+        invalid |= inst.needs_config_fix
+    if invalid:
+        await alerts.issue(db, "config_invalid", "Configuration needs repair", plugin=row.name)
     settings = await db.get(SystemSettings, 1)
     await db.commit()
     state.tokens[m.name] = token
+    state.registration.set()
     return {
         "session_token": token,
         "host": {
@@ -117,7 +141,7 @@ async def register(
             "protocol": 1,
             "host_boot_id": state.boot_id,
             "markdown": "pushikoo-md-1",
-            "max_upload_bytes": 52428800,
+            "max_upload_bytes": state.settings.max_upload_bytes,
             "public_url_enabled": bool(settings.public_base_url),
             "ui_proxy_enabled": True,
         },
@@ -130,11 +154,34 @@ async def register(
     responses={401: {"model": ErrorOut}},
 )
 async def heartbeat(
+    request: Request,
     payload: HostHeartbeat,
-    _: str = Depends(session_token),
+    plugin: Plugin = Depends(session_token),
     db: AsyncSession = Depends(session),
 ):
-    pending()
+    if plugin.nonce != payload.nonce:
+        raise HTTPException(401, "Invalid boot nonce")
+    if plugin.host_boot_id != request.app.state.boot_id:
+        return {"host_boot_id": request.app.state.boot_id}
+    plugin.last_heartbeat_at = datetime.now(UTC)
+    plugin.status = "online"
+    previous = {c["call_id"]: c.get("started_at") for c in plugin.in_flight_calls}
+    identifiers = {
+        str(i.id): i.identifier
+        for i in await db.scalars(select(Instance).where(Instance.plugin_name == plugin.name))
+    }
+    plugin.in_flight_calls = [
+        {
+            **call.model_dump(mode="json"),
+            "instance_identifier": identifiers.get(call.instance_id, call.instance_id),
+            "started_at": previous.get(call.call_id)
+            or request.app.state.starts.get(call.call_id)
+            or plugin.last_heartbeat_at.isoformat(),
+        }
+        for call in payload.calls
+    ]
+    await db.commit()
+    return {"host_boot_id": request.app.state.boot_id}
 
 
 @host.post(
@@ -144,12 +191,28 @@ async def heartbeat(
     responses={401: {"model": ErrorOut}, 413: {"model": ErrorOut}},
 )
 async def upload_file(
-    call_id: str = Form(...),
+    request: Request,
+    call_id: str = Form(..., min_length=1),
     file: UploadFile = Upload(...),
-    _: str = Depends(session_token),
+    plugin: Plugin = Depends(session_token),
     db: AsyncSession = Depends(session),
 ):
-    pending()
+    state = request.app.state
+    if state.calls.get(call_id, (None,))[0] != plugin.name:
+        raise HTTPException(403, "Inactive call")
+    await db.commit()
+    data = await file.read(state.settings.max_upload_bytes + 1)
+    try:
+        key = await files.store(
+            state,
+            call_id,
+            file.filename or "file",
+            file.content_type or "application/octet-stream",
+            data,
+        )
+    except ValueError:
+        raise HTTPException(422, "Invalid image") from None
+    return {"id": key, "uri": "pushikoo://files/" + key}
 
 
 @host.get(
@@ -158,8 +221,12 @@ async def upload_file(
     responses={401: {"model": ErrorOut}, 404: {"model": ErrorOut}},
 )
 async def download_file(
+    request: Request,
     id: UUID,
-    _: str = Depends(session_token),
+    plugin: Plugin = Depends(session_token),
     db: AsyncSession = Depends(session),
 ):
-    pending()
+    state = request.app.state
+    if not any(name == plugin.name and str(id) in refs for name, refs in state.calls.values()):
+        raise HTTPException(404, "File not in input")
+    return await files.content(state, db, id)
