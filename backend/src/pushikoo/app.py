@@ -154,13 +154,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=response.status_code,
             )
         response.headers["X-Request-ID"] = request.state.request_id
-        logging.getLogger("pushikoo.http").info(
-            "%s %s %d %.1fms",
-            request.method,
-            request.url.path,
-            response.status_code,
-            (time.monotonic() - started) * 1000,
-        )
+        # Probes and heartbeats arrive every few seconds and would push out everything else.
+        if response.status_code >= 400 or request.url.path not in ("/healthz", "/host/heartbeat"):
+            logging.getLogger("pushikoo.http").info(
+                "%s %s %d %.1fms",
+                request.method,
+                request.url.path,
+                response.status_code,
+                (time.monotonic() - started) * 1000,
+            )
         return response
 
     app.include_router(api)

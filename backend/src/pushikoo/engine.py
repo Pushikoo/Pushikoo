@@ -11,7 +11,7 @@ from sqlalchemy import delete, func, select, update
 from . import alerts, flows, rpc, wire
 from .downloads import DownloadFailure
 from .files import attach
-from .markdown import file_ids, normalize
+from .markdown import file_ids, image_warning, normalize
 from .models import (
     FlowItem,
     FlowRun,
@@ -160,7 +160,7 @@ async def consume(state, policy, run, index, result, call_id, start):
             for key in result.covers:
                 await source(db, run, iid, key, "expired")
         return 0, None
-    payload, refs, warnings = await normalize(
+    payload, refs, failures = await normalize(
         state, policy, call_id, m.model_dump(mode="json"), set(), run.image_mode == "strict"
     )
     async with state.sessions.begin() as db:
@@ -189,9 +189,16 @@ async def consume(state, policy, run, index, result, call_id, start):
         await db.flush()
         snapshot(db, run, index, item, "ok", start, call_id)
         await attach(db, refs, message=msg.id, item=item.id)
-        if warnings:
-            await alerts.issue(db, "image_degraded", f"{warnings} image(s) unavailable", iid=iid)
+        if failures:
+            await alerts.issue(db, "image_degraded", image_warning(failures), iid=iid)
     return 1, None
+
+
+def unusable(exc):
+    if isinstance(exc, DownloadFailure):
+        return f"图片下载失败：{exc}"
+    log.warning("Plugin message rejected", exc_info=exc)
+    return "Message normalization failed"
 
 
 async def getter(state, run, index, policy):
@@ -244,8 +251,8 @@ async def getter(state, run, index, policy):
                 count, error = await consume(state, policy, run, index, result, key, start)
                 created += count
                 failure = error or failure
-            except (DownloadFailure, ValueError):
-                failure = Fault("Message normalization failed", retryable=True)
+            except (DownloadFailure, ValueError) as exc:
+                failure = Fault(unusable(exc), retryable=True)
                 async with state.sessions.begin() as db:
                     await detail_failure(db, run, node, result.covers, failure)
         return "failed" if failure else "success", len(ids), created, failure
@@ -302,7 +309,7 @@ async def process(state, run, index, item, policy):
             )
         dropped = isinstance(result, wire.Dropped)
         if not dropped:
-            payload, refs, warnings = await normalize(
+            payload, refs, failures = await normalize(
                 state,
                 policy,
                 key,
@@ -320,16 +327,14 @@ async def process(state, run, index, item, policy):
                 current.cursor = index + 1
                 snapshot(db, run, index, current, "ok", start, key)
                 await attach(db, refs, item=item.id)
-                if warnings:
-                    await alerts.issue(
-                        db, "image_degraded", f"{warnings} image(s) unavailable", iid=iid
-                    )
+                if failures:
+                    await alerts.issue(db, "image_degraded", image_warning(failures), iid=iid)
         return not dropped, None
     except (Fault, DownloadFailure, ValueError) as exc:
         failure = (
             exc
             if isinstance(exc, Fault)
-            else Fault("Message normalization failed", retryable=isinstance(exc, DownloadFailure))
+            else Fault(unusable(exc), retryable=isinstance(exc, DownloadFailure))
         )
         async with state.sessions.begin() as db:
             current = await db.get(FlowItem, item.id)

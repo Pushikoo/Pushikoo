@@ -1,6 +1,7 @@
 """The SDK owns parsing, rewriting, escaping and rendering. The host owns network and storage."""
 
 import asyncio
+import logging
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -11,6 +12,8 @@ from .downloads import DownloadFailure, fetch_image
 from .files import store
 from .models import File, FileBlob
 
+log = logging.getLogger(__name__)
+
 
 def file_ids(body):
     tokens = md.parser(inspect=True).parse(body)
@@ -20,6 +23,13 @@ def file_ids(body):
         if t.type in ("link_open", "image")
     }
     return md.references(tokens, candidates, normalized=True)
+
+
+def image_warning(failures):
+    """Readable summary for a notice. Hosts only: image URLs can carry signatures."""
+    reasons = list(dict.fromkeys(failures))
+    more = " 等" if len(reasons) > 3 else ""
+    return f"{len(failures)} 张图片下载失败，已改为链接：{'；'.join(reasons[:3])}{more}"
 
 
 async def normalize(state, policy, call_id, payload, input_ids, strict):
@@ -43,7 +53,7 @@ async def normalize(state, policy, call_id, payload, input_ids, strict):
             != local
         ):
             raise ValueError("Attachment used as image")
-    results = {}
+    results, failures = {}, []
     for url in images:
         if url in results or url.startswith("pushikoo://"):
             continue
@@ -56,7 +66,7 @@ async def normalize(state, policy, call_id, payload, input_ids, strict):
                             state, call_id, urlsplit(url).path, "image/unknown", data, image=True
                         )
                     except ValueError as exc:
-                        raise DownloadFailure("Invalid image") from exc
+                        raise DownloadFailure("不是有效图片") from exc
                     break
                 except DownloadFailure as exc:
                     if not exc.transient or attempt == 2:
@@ -64,10 +74,13 @@ async def normalize(state, policy, call_id, payload, input_ids, strict):
                     await asyncio.sleep(attempt + 1)
             results[url] = key
             allowed.add(key)
-        except DownloadFailure:
+        except DownloadFailure as exc:
+            reason = f"{urlsplit(url).hostname} {exc}"
+            log.warning("Image unavailable call_id=%s: %s", call_id, reason)
             if strict:
-                raise
+                raise DownloadFailure(reason, transient=exc.transient) from exc
             results[url] = None
+            failures.append(reason)
     body = await asyncio.to_thread(
         md.format_once,
         payload["body"],
@@ -76,4 +89,4 @@ async def normalize(state, policy, call_id, payload, input_ids, strict):
         strict=strict,
     )
     refs = md.references(md.parser(inspect=True).parse(body), allowed, normalized=True)
-    return {**payload, "body": body}, refs, sum(v is None for v in results.values())
+    return {**payload, "body": body}, refs, failures

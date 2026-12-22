@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import timedelta
 from io import BytesIO
 from types import SimpleNamespace
@@ -226,10 +227,15 @@ async def test_remote_image_sdk_html_degrade_and_strict(lab, monkeypatch):
         and "图片：y" in body
         and "/failure" not in body
     )
-    assert r"\<b>" in body and (await lab.api("alerts"))[0]["kind"] == "image_degraded"
+    alert = (await lab.api("alerts"))[0]
+    assert r"\<b>" in body and alert["kind"] == "image_degraded"
+    assert alert["message"] == (
+        "2 张图片下载失败，已改为链接：example.org 不是有效图片；example.org 下载失败"
+    )
     await lab.api("flows/" + lab.flow, {"image_mode": "strict"}, "PUT")
-    assert (await lab.run("fail"))["status"] == "failed"
-    assert len(lab.sent()) == 1
+    failed = await lab.run("fail")
+    assert failed["status"] == "failed" and len(lab.sent()) == 1
+    assert "图片下载失败：example.org 不是有效图片" in json.dumps(failed, ensure_ascii=False)
 
 
 @pytest.mark.parametrize(
@@ -339,3 +345,26 @@ def test_drop_images_keeps_the_rest_of_the_body():
     rest = f"# T\n\n- a\n- ![x](pushikoo://files/{other})\n\n`pushikoo://files/{key}`\n"
     assert drop_images(rest, {key}) == rest
     assert drop_images(f"see [photo](pushikoo://files/{key})\n", {key}) == "see photo\n"
+
+
+@pytest.mark.parametrize(
+    "error, reason",
+    [
+        (TimeoutError(), "下载超时"),
+        (downloads.aiohttp.ConnectionTimeoutError(), "下载超时"),
+        (downloads.aiohttp.ClientPayloadError(), "下载中断"),
+        (downloads.aiohttp.ServerDisconnectedError(), "连接失败"),
+        (downloads.socket.gaierror(), "域名解析失败"),
+        (downloads.aiohttp.ClientResponseError(None, (), status=403), "HTTP 403"),
+    ],
+)
+async def test_download_failure_names_the_reason(monkeypatch, error, reason):
+    async def fail(url):
+        raise error
+
+    monkeypatch.setattr(downloads, "resolve", fail)
+    with pytest.raises(downloads.DownloadFailure) as caught:
+        await downloads.fetch_image(
+            "https://example.org/a?token=secret", None, SimpleNamespace(image_timeout=5)
+        )
+    assert str(caught.value) == reason

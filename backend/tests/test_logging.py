@@ -242,3 +242,44 @@ async def test_http_500_log_matches_request_id_header():
     assert "RuntimeError" in error["exception"]
     assert "test_logging.py" in error["exception"]
     assert " boom" in error["exception"]
+
+
+async def test_probe_and_heartbeat_requests_are_logged_only_when_they_fail(caplog):
+    settings = Settings(
+        _env_file=None,
+        database_url=SecretStr("postgresql+asyncpg://pushikoo@127.0.0.1:1/pushikoo"),
+        session_secret=SecretStr("test-only-signing-key-with-more-than-32-chars"),
+        base_host="http://test",
+        static_dir=Path("/nonexistent-static"),
+    )
+    app = create_app(settings)
+    app.state.boot_id = "boot"
+    # Creating the app replaces the root handlers.
+    logging.getLogger().addHandler(caplog.handler)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        assert (await client.get("/healthz")).status_code == 200
+        assert not [r for r in caplog.records if r.name == "pushikoo.http"]
+        assert (await client.get("/host/heartbeat")).status_code == 405
+        assert (await client.get("/api/v1/missing")).status_code == 404
+    messages = [r.getMessage() for r in caplog.records if r.name == "pushikoo.http"]
+    assert [m.rsplit(" ", 1)[0] for m in messages] == [
+        "GET /host/heartbeat 405",
+        "GET /api/v1/missing 404",
+    ]
+
+
+async def test_failed_plugin_call_is_logged_with_its_call_id(lab, caplog):
+    logging.getLogger().addHandler(caplog.handler)
+    await lab.setup()
+
+    async def fail(data):
+        fail.key = data["context"]["call_id"]
+        error = {"code": "busy", "message": "KEY=upstream-secret", "retryable": False}
+        return httpx.Response(400, json=error)
+
+    lab.responses["/getter/list"] = fail
+    await lab.run("x")
+    lines = [r.getMessage() for r in caplog.records if r.name == "pushikoo.rpc"]
+    assert lines and f"call_id={fail.key} code=busy cause=-" in lines[-1]
+    assert "operation=/getter/list" in lines[-1] and "upstream-secret" not in lines[-1]

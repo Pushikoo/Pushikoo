@@ -1,6 +1,7 @@
 """Only outbound plugin protocol transport; no ambient credentials or redirects."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -12,6 +13,8 @@ from . import wire
 from .files import describe
 from .markdown import file_ids
 from .models import Instance, Plugin, SystemSettings
+
+log = logging.getLogger(__name__)
 
 
 def now():
@@ -175,6 +178,22 @@ def validate(operation, data, ids):
 
 
 async def send(state, operation, prepared):
+    try:
+        return await exchange(state, operation, prepared)
+    except Fault as exc:
+        # The plugin logs the same call_id. The message itself is kept with the run.
+        log.warning(
+            "Call failed plugin=%s operation=%s call_id=%s code=%s cause=%s",
+            prepared[0],
+            operation,
+            prepared[3]["context"]["call_id"],
+            exc.code,
+            type(exc.__cause__).__name__ if exc.__cause__ else "-",
+        )
+        raise
+
+
+async def exchange(state, operation, prepared):
     name, url, token, payload, timeout = prepared
     key = payload["context"]["call_id"]
     if state.tokens.get(name) != token:

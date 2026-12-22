@@ -1,3 +1,5 @@
+import logging
+import re
 from secrets import compare_digest
 from urllib.parse import unquote
 
@@ -15,6 +17,7 @@ from .settings import Settings
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 _bearer = HTTPBearer(auto_error=False)
 COOKIE = "pushikoo_session"
+log = logging.getLogger(__name__)
 
 
 def issue(request: Request, identity: str, method: str, name: str | None = None) -> AuthSessionOut:
@@ -161,10 +164,16 @@ async def oidc_callback(request: Request, db: AsyncSession = Depends(session)):
         token = await client.authorize_access_token(request)
         user = token.get("userinfo") or await client.userinfo(token=token)
     except Exception as exc:
+        # The code can come from the callback URL, so accept only the OAuth error-code form.
+        code = getattr(exc, "error", None)
+        if not isinstance(code, str) or not re.fullmatch(r"[a-z_]{1,64}", code):
+            code = "-"
+        log.warning("OIDC login failed error=%s", code, exc_info=True)
         raise HTTPException(status_code=401, detail="OIDC authentication failed") from exc
     email, subject = user.get("email"), user.get("sub")
     admins = {entry.strip().casefold() for entry in settings.admin_users}
     if not any(value and str(value).casefold() in admins for value in (email, subject)):
+        log.warning("OIDC login rejected: the account is not listed in ADMIN_USERS")
         raise HTTPException(status_code=403, detail="User not authorized")
     result = issue(
         request, str(email or subject), "oidc", str(user.get("name") or email or subject)

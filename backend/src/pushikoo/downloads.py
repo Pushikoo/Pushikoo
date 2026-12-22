@@ -14,7 +14,7 @@ class ForbiddenTarget(ValueError):
 
 
 class DownloadFailure(Exception):
-    def __init__(self, message="Image unavailable", *, transient=False):
+    def __init__(self, message="下载失败", *, transient=False):
         super().__init__(message)
         self.transient = transient
 
@@ -70,7 +70,7 @@ async def resolve(url):
     finally:
         await resolver.close()
     if not answers:
-        raise DownloadFailure("No addresses", transient=True)
+        raise DownloadFailure("域名解析失败", transient=True)
     for record in answers:
         public(record["host"])
     return Pinned(url.raw_host, answers)
@@ -100,30 +100,38 @@ async def fetch_image(source, policy, settings):
                         if response.status in (301, 302, 303, 307, 308):
                             target = response.headers.get("Location")
                             if not target:
-                                raise DownloadFailure("Missing redirect URL")
+                                raise DownloadFailure("重定向缺少地址")
                             url = url.join(URL(target))
                             continue
                         response.raise_for_status()
                         limit = settings.max_upload_bytes
                         if (response.content_length or 0) > limit:
-                            raise DownloadFailure("Image too large")
+                            raise DownloadFailure("图片过大")
                         result = bytearray()
                         async for chunk in response.content.iter_chunked(65536):
                             if len(result) + len(chunk) > limit:
-                                raise DownloadFailure("Image too large")
+                                raise DownloadFailure("图片过大")
                             result.extend(chunk)
                         return bytes(result)
-            raise DownloadFailure("Too many redirects")
+            raise DownloadFailure("重定向次数过多")
     except aiohttp.ClientResponseError as exc:
         transient = exc.status in (408, 425, 429) or 500 <= exc.status < 600
-        raise DownloadFailure(transient=transient) from exc
+        raise DownloadFailure(f"HTTP {exc.status}", transient=transient) from exc
     except (
         aiohttp.ClientConnectionError,
         aiohttp.ClientPayloadError,
         TimeoutError,
         OSError,
     ) as exc:
-        raise DownloadFailure(transient=True) from exc
+        if isinstance(exc, TimeoutError):
+            reason = "下载超时"
+        elif isinstance(exc, (aiohttp.ClientConnectorDNSError, socket.gaierror)):
+            reason = "域名解析失败"
+        elif isinstance(exc, aiohttp.ClientPayloadError):
+            reason = "下载中断"
+        else:
+            reason = "连接失败"
+        raise DownloadFailure(reason, transient=True) from exc
     except ForbiddenTarget:
         raise
     except (aiohttp.ClientError, ValueError) as exc:

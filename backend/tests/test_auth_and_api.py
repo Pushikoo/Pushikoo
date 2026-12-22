@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from urllib.parse import parse_qs, urlparse
 
@@ -255,7 +256,7 @@ def test_openapi_paths_include_frontend_and_host_contract(migrated_database):
     asyncio.run(run())
 
 
-def test_oidc_mock_provider_discovery_token_jwks_and_admin_check(migrated_database):
+def test_oidc_mock_provider_discovery_token_jwks_and_admin_check(migrated_database, caplog):
     import asyncio
     from datetime import UTC, datetime, timedelta
 
@@ -285,6 +286,7 @@ def test_oidc_mock_provider_discovery_token_jwks_and_admin_check(migrated_databa
             mock.get(issuer + "/jwks").respond(200, json={"keys": [public]})
             token_route = mock.post(issuer + "/token")
             async with client_for(migrated_database, **settings) as (client, app):
+                logging.getLogger().addHandler(caplog.handler)
                 login = await client.get(
                     "/api/v1/auth/oidc/login?redirect=/flows", follow_redirects=False
                 )
@@ -324,5 +326,32 @@ def test_oidc_mock_provider_discovery_token_jwks_and_admin_check(migrated_databa
                 assert (await client.get("/api/v1/plugins")).status_code == 200
                 # Non-admin identity is rejected even with a validly signed provider token.
                 assert callback.headers["set-cookie"].startswith("pushikoo_session=")
+                app.state.settings.admin_users = []
+                login = await client.get("/api/v1/auth/oidc/login", follow_redirects=False)
+                query = parse_qs(urlparse(login.headers["location"]).query)
+                identity["nonce"] = query["nonce"][0]
+                token_route.respond(
+                    200,
+                    json={
+                        "access_token": "opaque",
+                        "token_type": "Bearer",
+                        "id_token": jwt.encode(
+                            identity, private, algorithm="RS256", headers={"kid": "test-key"}
+                        ),
+                    },
+                )
+                path = "/api/v1/auth/oidc/callback?code=test-code&state=" + query["state"][0]
+                assert (await client.get(path)).status_code == 403
+                assert "not listed in ADMIN_USERS" in caplog.text
+                assert "admin@example.test" not in caplog.text
+
+                for error, logged in (("access_denied", "access_denied"), ("X y\nz", "-")):
+                    caplog.clear()
+                    response = await client.get(
+                        "/api/v1/auth/oidc/callback", params={"error": error, "state": "s"}
+                    )
+                    assert response.status_code == 401
+                    failures = [r for r in caplog.records if r.name == "pushikoo.auth"]
+                    assert failures[0].getMessage() == f"OIDC login failed error={logged}"
 
     asyncio.run(run())
