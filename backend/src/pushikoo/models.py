@@ -197,6 +197,8 @@ class SourceRecord(Base):
     read_at: Mapped[datetime | None]
     reason: Mapped[str | None]
     failures: Mapped[int] = mapped_column(server_default="0")
+    first_failed_at: Mapped[datetime | None]
+    next_attempt_at: Mapped[datetime | None]
     last_error: Mapped[str | None]
     updated_at: Mapped[Updated]
 

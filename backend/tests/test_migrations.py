@@ -228,7 +228,7 @@ def test_auto_retry_migration_round_trip(database_url, monkeypatch):
         command.upgrade(config, "head")
         assert added <= asyncio.run(columns())
         command.check(config)
-        command.downgrade(config, "-1")
+        command.downgrade(config, "25b454d77661")
         assert not added & asyncio.run(columns())
         command.upgrade(config, "head")
         command.check(config)
