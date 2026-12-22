@@ -150,7 +150,11 @@ paths:
           description: Push accepted
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Pushed'}
+              schema:
+                type: object
+                required: [result]
+                properties:
+                  result: {type: string, const: ok}
         '401': {$ref: '#/components/responses/Unauthorized'}
         default: {$ref: '#/components/responses/Failure'}
 components:
@@ -338,11 +342,6 @@ components:
           type: object
           required: [files]
         message: {$ref: '#/components/schemas/Message'}
-    Pushed:
-      type: object
-      required: [result]
-      properties:
-        result: {type: string, const: ok}
     FetchResponse:
       type: object
       required: [results]
