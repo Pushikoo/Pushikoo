@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(52428800, gt=0)
     image_timeout: float = Field(30, gt=0)
     file_grace_seconds: int = Field(86400, gt=0)
-    signed_url_seconds: int = Field(3600, gt=0)
+    # Seconds that an attached file's public signature remains valid (5 × 365 days).
+    signed_url_seconds: int = Field(157_680_000, gt=0)
     recovery_wait_seconds: int = Field(120, ge=0, le=120)
     static_dir: Path = Path("static")
 

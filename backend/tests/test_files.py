@@ -1,4 +1,5 @@
 import asyncio
+import time
 from datetime import timedelta
 from io import BytesIO
 from types import SimpleNamespace
@@ -120,7 +121,9 @@ async def test_bounded_stream_and_timeout(monkeypatch):
             )
 
 
-async def test_upload_scoping_and_public_url(lab):
+async def test_upload_scoping_and_public_url(lab, monkeypatch):
+    signed_at = 1_800_000_000
+    monkeypatch.setattr(files.time, "time", lambda: signed_at)
     await lab.setup()
     await lab.run()
     await lab.api("system/settings", {"public_base_url": "https://public.example"}, "PATCH")
@@ -154,7 +157,13 @@ async def test_upload_scoping_and_public_url(lab):
     assert record["width"] == 2 and record["height"] == 3 and record["ref_count"] == 2
     assert (await lab.c.get(record["preview_url"])).content == swatch()
     public = record["public_url"]
+    assert int(URL(public).query["exp"]) == signed_at + 157_680_000
     assert (await lab.c.get(public)).content == swatch()
+    monkeypatch.setattr(files.time, "time", lambda: signed_at + 157_680_000 - 1)
+    assert (await lab.c.get(public)).content == swatch()
+    monkeypatch.setattr(files.time, "time", lambda: signed_at + 157_680_000)
+    assert (await lab.c.get(public)).status_code == 403
+    monkeypatch.setattr(files.time, "time", lambda: signed_at)
     assert (await lab.c.get(public + "x")).status_code == 403
     assert (await lab.c.get(public.replace(record["id"], str(uuid4())))).status_code == 403
     assert (

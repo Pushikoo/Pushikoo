@@ -120,9 +120,7 @@ def signer(state):
 def signed_url(state, base, key):
     if not base:
         return None
-    expires = int(time.time()) + min(
-        state.settings.signed_url_seconds, state.settings.file_grace_seconds
-    )
+    expires = int(time.time()) + state.settings.signed_url_seconds
     signature = signer(state).dumps([str(key), expires])
     return f"{base.rstrip('/')}/f/{key}?exp={expires}&sig={signature}"
 
