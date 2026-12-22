@@ -26,6 +26,8 @@ from .rpc import Fault, now
 
 log = logging.getLogger(__name__)
 
+STUCK_AFTER = timedelta(seconds=60)
+
 
 def did_real_work(node, status, produced, dry_run):
     if status not in ("success", "baseline"):
@@ -601,7 +603,56 @@ async def interrupted(db, run, reason):
     )
 
 
+async def abort(state, key, reason):
+    """Fail a run that will not execute any further. A finished run is left alone."""
+    async with state.sessions.begin() as db:
+        run = await db.get(FlowRun, key)
+        if run and run.status in ("waiting", "running"):
+            await interrupted(db, run, reason)
+            await finish(db, run, reason)
+            await alerts.issue(db, "node_failed", reason, flow=run.flow_id)
+
+
 async def execute(state, key, *, recover=False):
+    # Single worker: membership means a task in this process is driving the run.
+    if key in state.active_runs:
+        return
+    state.active_runs.add(key)
+    try:
+        await _execute(state, key, recover)
+    finally:
+        state.active_runs.discard(key)
+
+
+async def recover_stuck(state):
+    """Pick up runs left behind without a task, e.g. when the database went away."""
+    # A run that ends while the query is in flight is in this earlier copy.
+    active = set(state.active_runs)
+    async with state.sessions() as db:
+        keys = list(
+            await db.scalars(
+                select(FlowRun.id).where(
+                    FlowRun.status.in_(["waiting", "running"]),
+                    FlowRun.created_at < now() - STUCK_AFTER,
+                )
+            )
+        )
+    for key in keys:
+        if key in active or key in state.active_runs:
+            continue
+        if key not in state.recovered_runs:
+            state.recovered_runs.add(key)
+            state.spawn(execute(state, key, recover=True))
+            continue
+        # One recovery per process, so a broken run cannot replay forever.
+        try:
+            log.error("Run %s is stuck again after recovery", key)
+            await abort(state, key, "Run aborted: stuck again after recovery")
+        except Exception:
+            log.error("Run %s could not be aborted", key, exc_info=True)
+
+
+async def _execute(state, key, recover):
     try:
         async with state.sessions.begin() as db:
             run = await db.get(FlowRun, key)
@@ -661,10 +712,5 @@ async def execute(state, key, *, recover=False):
             if isinstance(exc, TimeoutError)
             else f"Run aborted: {type(exc).__name__}"
         )
-        log.error("Run %s: %s", key, reason)
-        async with state.sessions.begin() as db:
-            run = await db.get(FlowRun, key)
-            if run:
-                await interrupted(db, run, reason)
-                await finish(db, run, reason)
-                await alerts.issue(db, "node_failed", reason, flow=run.flow_id if run else None)
+        log.error("Run %s: %s", key, reason, exc_info=True)
+        await abort(state, key, reason)

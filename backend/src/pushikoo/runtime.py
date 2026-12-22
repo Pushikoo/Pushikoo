@@ -103,6 +103,8 @@ async def start(state):
     state.calls = {}
     state.starts = {}
     state.delivering = set()
+    state.active_runs = set()
+    state.recovered_runs = set()
     state.sending_alerts = set()
     state.locks = defaultdict(asyncio.Lock)
     state.migration_locks = defaultdict(asyncio.Lock)
@@ -147,6 +149,7 @@ async def start(state):
     for delay, task in [
         (2, offline),
         (1, alerts.dispatch_due),
+        (30, engine.recover_stuck),
         (3600, files.cleanup),
         (86400, alerts.cleanup),
     ]:
