@@ -1,7 +1,6 @@
 """Cross-cutting protocol and persistence boundaries."""
 
 import asyncio
-from datetime import timedelta
 from uuid import UUID
 
 import httpx
@@ -10,14 +9,7 @@ from lab import fetched
 from sqlalchemy import select
 
 from pushikoo import alerts, rpc
-from pushikoo.models import Alert, AlertDelivery, Plugin
-
-
-async def notifications_due(lab):
-    async with lab.state.sessions.begin() as db:
-        for event in await db.scalars(select(Alert).where(Alert.pending_since.is_not(None))):
-            event.pending_since = rpc.now() - alerts.MERGE_WINDOW
-    await alerts._prepare_notifications(lab.state)
+from pushikoo.models import AlertDelivery, Plugin
 
 
 @pytest.mark.parametrize(
@@ -119,13 +111,13 @@ async def test_processer_rechecks_output_and_can_retry(lab):
     assert [p for p, _ in lab.calls] == ["/processer/process", "/pusher/push"]
 
 
-async def test_alert_switch_while_waiting_on_lock(lab):
+async def test_alert_switch_while_waiting_on_lock(lab, alert_clock):
     _, p = await lab.setup(("getter", "pusher"))
     await lab.api("alerts/recipients", {"instance_id": p})
     async with lab.state.locks[UUID(p)]:
         async with lab.state.sessions.begin() as db:
             await alerts.issue(db, "node_failed", "test")
-        await notifications_due(lab)
+        await alert_clock.tick(60)
         async with lab.state.sessions() as db:
             key = await db.scalar(select(AlertDelivery.id))
         task = asyncio.create_task(alerts.notify(lab.state, key))
@@ -141,15 +133,15 @@ async def test_alert_switch_while_waiting_on_lock(lab):
     assert not lab.sent() and (await lab.api("alerts"))[0]["deliveries"][0]["status"] == "dry_run"
 
 
-async def test_alert_lock_timeout_and_age(lab, monkeypatch):
+async def test_alert_lock_timeout_and_age(lab, monkeypatch, alert_clock):
     _, p = await lab.setup(("getter", "pusher"))
     await lab.api("alerts/recipients", {"instance_id": p})
     async with lab.state.sessions.begin() as db:
         await alerts.issue(db, "node_failed", "test")
-    await notifications_due(lab)
-    async with lab.state.sessions.begin() as db:
+    await alert_clock.tick(60)
+    async with lab.state.sessions() as db:
         d = await db.scalar(select(AlertDelivery))
-        d.created_at = rpc.now() - timedelta(days=2)
+    alert_clock.advance(days=2)
 
     async def timeout(awaitable, **kwargs):
         assert kwargs["timeout"] == 60

@@ -3,11 +3,13 @@
 import asyncio
 import json
 import secrets
+from datetime import timedelta
 
 import httpx
 import pytest
 from test_auth_and_api import client_for
 
+from pushikoo import alerts, runtime
 from pushikoo.rpc import now
 
 
@@ -158,6 +160,35 @@ class Lab:
 
     def auth(self, name):
         return {"Authorization": "Bearer " + self.tokens[name]}
+
+
+class AlertClock:
+    def __init__(self, state):
+        self.state = state
+        self.current = now()
+
+    async def pause_periodic_tasks(self):
+        # Drive the scheduler explicitly, without wall-clock ticks racing the test.
+        tasks = list(self.state.tasks)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    def advance(self, **delta):
+        self.current += timedelta(**delta)
+
+    async def tick(self, seconds=1):
+        self.advance(seconds=seconds)
+        await alerts._prepare_notifications(self.state)
+
+
+@pytest.fixture
+async def alert_clock(lab, monkeypatch):
+    clock = AlertClock(lab.state)
+    await clock.pause_periodic_tasks()
+    monkeypatch.setattr(alerts, "now", lambda: clock.current)
+    monkeypatch.setattr(runtime, "now", lambda: clock.current)
+    return clock
 
 
 @pytest.fixture

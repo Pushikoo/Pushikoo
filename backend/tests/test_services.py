@@ -14,13 +14,6 @@ from pushikoo.models import Alert, AlertDelivery, Plugin
 from pushikoo.rpc import now
 
 
-async def notifications_due(lab):
-    async with lab.state.sessions.begin() as db:
-        for event in await db.scalars(select(Alert).where(Alert.pending_since.is_not(None))):
-            event.pending_since = now() - alerts.MERGE_WINDOW
-    await alerts._prepare_notifications(lab.state)
-
-
 async def test_registry_boot_nonce_calls_and_schema_change(lab):
     await lab.register("getter", protocol="2.0.0", status=409)
     assert (await lab.api("plugins"))[0]["status"] == "incompatible"
@@ -212,7 +205,7 @@ async def test_spa_fallback(migrated_database, tmp_path):
             assert res.status_code in (401, 404, 422) and res.json()["code"]
 
 
-async def test_alert_action_and_dry_run(lab):
+async def test_alert_action_and_dry_run(lab, alert_clock):
     g, p = await lab.setup(("getter", "pusher"))
     await lab.api("alerts/recipients", {"instance_id": g}, expect=422)
     await lab.api("alerts/recipients", {"instance_id": p})
@@ -232,7 +225,7 @@ async def test_alert_action_and_dry_run(lab):
 
     lab.responses["/getter/list"] = login
     await lab.run()
-    await notifications_due(lab)
+    await alert_clock.tick(60)
     async with lab.state.sessions() as db:
         delivery_id = await db.scalar(select(AlertDelivery.id))
     await alerts.notify(lab.state, delivery_id)
@@ -246,11 +239,7 @@ async def test_alert_action_and_dry_run(lab):
     await lab.api("alerts/recipients/" + p, method="DELETE", expect=204)
 
 
-async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
-    async def idle(state):
-        pass
-
-    monkeypatch.setattr(alerts, "dispatch_due", idle)
+async def test_alert_lease_backoff_retry_and_cleanup(lab, alert_clock):
     _, p = await lab.setup(("getter", "pusher"))
     await lab.api("alerts/recipients", {"instance_id": p})
 
@@ -260,8 +249,7 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     lab.responses["/pusher/push"] = rejected
     async with lab.state.sessions.begin() as db:
         a = await alerts.issue(db, "node_failed", "failed")
-        a.created_at = now() - timedelta(days=31)
-    await notifications_due(lab)
+    await alert_clock.tick(60)
     (record,) = await lab.api("alerts")
     d = record["deliveries"][0]
     key = UUID(d["id"])
@@ -271,9 +259,10 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     assert (
         d["attempts"] == 1
         and d["status"] == "pending"
-        and datetime.fromisoformat(d["next_retry_at"]) > now()
+        and datetime.fromisoformat(d["next_retry_at"]) == alert_clock.current + timedelta(minutes=1)
     )
     assert not await alerts.claim(lab.state, key)
+    alert_clock.advance(days=31)
     await alerts.cleanup(lab.state)
     assert await lab.api("alerts")
     url = f"alerts/{a.id}/deliveries/{key}/retry"
@@ -284,20 +273,20 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     async with lab.state.sessions.begin() as db:
         event = await db.get(Alert, a.id)
         await alerts.resolve(db, event, notify=False)
-        event.resolved_at = now() - timedelta(days=31)
+    alert_clock.advance(days=31)
     await alerts.cleanup(lab.state)
     assert not await lab.api("alerts")
     async with lab.state.sessions.begin() as db:
         await alerts.issue(db, "node_failed", "second")
-    await notifications_due(lab)
+    await alert_clock.tick(60)
     async with lab.state.sessions() as db:
         key = await db.scalar(select(AlertDelivery.id))
     assert await alerts.claim(lab.state, key)
     assert not await alerts.claim(lab.state, key, True)
     async with lab.state.sessions.begin() as db:
         row = await db.get(AlertDelivery, key)
-        row.lease_until = now() - timedelta(seconds=1)
         row.status = "failed"
+    alert_clock.advance(minutes=5, seconds=1)
     await lab.dry(True)
     await alerts.notify(lab.state, key, True)
     dry = (await lab.api("alerts"))[0]["deliveries"][0]
