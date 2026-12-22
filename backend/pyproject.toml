@@ -1,7 +1,7 @@
 [project]
 name = "pushikoo"
-version = "1.0.0.dev0"
-description = "Pushikoo async host"
+version = "0.0.0" # releases are versioned by the git tag, see backend/Dockerfile
+description = "Pushikoo host"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aiohttp>=3.14.5",
@@ -14,7 +14,7 @@ dependencies = [
     "itsdangerous>=2.2,<3",
     "jsonschema[format]>=4.25,<5",
     "pillow>=13.0.0",
-    "pushikoo-sdk==0.2.0",
+    "pushikoo-sdk==0.4.0",
     "pydantic-settings>=2.12,<3",
     "python-multipart>=0.0.22",
     "semver>=3,<4",

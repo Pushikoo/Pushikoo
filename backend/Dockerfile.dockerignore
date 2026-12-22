@@ -4,6 +4,7 @@
 !backend/uv.lock
 !backend/migrations/**
 !backend/alembic.ini
+!backend/scripts/migrate_v0/**
 !frontend/**
 **/node_modules
 **/dist

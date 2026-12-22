@@ -35,7 +35,7 @@ from .schemas import (
     ProtocolIncompatibleOut,
     UploadedFile,
 )
-from .version import PROTOCOL_VERSION
+from .version import HOST_VERSION, PROTOCOL_VERSION
 
 host = APIRouter(prefix="/host", tags=["plugin host"], responses={422: {"model": ErrorOut}})
 _bearer = HTTPBearer(auto_error=False)
@@ -156,7 +156,7 @@ async def register(
     return {
         "session_token": token,
         "host": {
-            "host_version": "1.0.0.dev0",
+            "host_version": HOST_VERSION,
             "protocol_version": PROTOCOL_VERSION,
             "host_boot_id": state.boot_id,
             "markdown": "pushikoo-md-1",

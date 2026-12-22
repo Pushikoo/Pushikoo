@@ -712,7 +712,7 @@ wheels = [
 
 [[package]]
 name = "pushikoo"
-version = "1.0.0.dev0"
+version = "0.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
@@ -757,7 +757,7 @@ requires-dist = [
     { name = "itsdangerous", specifier = ">=2.2,<3" },
     { name = "jsonschema", extras = ["format"], specifier = ">=4.25,<5" },
     { name = "pillow", specifier = ">=13.0.0" },
-    { name = "pushikoo-sdk", specifier = "==0.2.0" },
+    { name = "pushikoo-sdk", specifier = "==0.4.0" },
     { name = "pydantic-settings", specifier = ">=2.12,<3" },
     { name = "python-multipart", specifier = ">=0.0.22" },
     { name = "semver", specifier = ">=3,<4" },
@@ -779,7 +779,7 @@ dev = [
 
 [[package]]
 name = "pushikoo-sdk"
-version = "0.2.0"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "markdown-it-py" },
@@ -788,10 +788,11 @@ dependencies = [
     { name = "mdit-py-plugins" },
     { name = "pydantic" },
     { name = "semver" },
+    { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/42/e1/d84ffc234bdd701774bff69befd9077b254b11c3d666ce97b231656594e1/pushikoo_sdk-0.2.0.tar.gz", hash = "sha256:dd2629c4de2b59e624a18f1dfd1c0c93aa5e366c01cc91572654bdc9605fee74", size = 37957, upload-time = "2026-12-21T23:06:28.435Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/84/25/c8a026181fd31bdf26a4130d4f7408215fc0edb80a334c249e4c022a4c48/pushikoo_sdk-0.4.0.tar.gz", hash = "sha256:c6d35224ebb123f7a1125701dae9923acc7fccbe79400a7229b6d4558d8ba7dc", size = 36300, upload-time = "2026-12-22T08:18:23.567Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5e/19/cd65996881014fdcc6718a4a091144be2c02ffc9cf7df230b9417c991e03/pushikoo_sdk-0.2.0-py3-none-any.whl", hash = "sha256:88b27ab62abb34903a697af199ec74b699d23de4fe00d6ac25cb7887706f9426", size = 44027, upload-time = "2026-12-21T23:06:27.364Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/5e/0ab8490a29b7180706bdd117d0364f07d14e334d38d9788ed72959e4408d/pushikoo_sdk-0.4.0-py3-none-any.whl", hash = "sha256:37e3cd4810c2f5574f0f044f7222523a215f018c8a9fc14a4003a576d10fd94e", size = 43166, upload-time = "2026-12-22T08:18:22.438Z" },
 ]
 
 [[package]]

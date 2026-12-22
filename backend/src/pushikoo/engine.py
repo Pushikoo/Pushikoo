@@ -6,9 +6,10 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
+from pushikoo_sdk import models as wire
 from sqlalchemy import delete, func, select, update
 
-from . import alerts, flows, rpc, wire
+from . import alerts, flows, rpc
 from .downloads import DownloadFailure
 from .files import attach
 from .markdown import file_ids, image_warning, normalize

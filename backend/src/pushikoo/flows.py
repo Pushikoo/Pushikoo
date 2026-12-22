@@ -4,6 +4,7 @@ from collections import defaultdict
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
+from pushikoo_sdk.models import Message as Payload
 from sqlalchemy import any_, bindparam, delete, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
@@ -25,7 +26,6 @@ from .models import (
     SystemSettings,
 )
 from .schemas import FlowItemOut, FlowOut, FlowRunOut, NodeSnapshotOut
-from .wire import Message as Payload
 
 
 async def need(db, model, key, *, lock=False):

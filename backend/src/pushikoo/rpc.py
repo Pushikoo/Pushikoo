@@ -6,10 +6,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import httpx
+from pushikoo_sdk import models as wire
 from pydantic import TypeAdapter
 from sqlalchemy import select, update
 
-from . import wire
 from .files import describe
 from .markdown import file_ids
 from .models import Instance, Plugin, SystemSettings
@@ -169,9 +169,9 @@ def validate(operation, data, ids):
         if pending:
             raise ValueError
         return response.results
+    if "result" not in data:  # the SDK models default this discriminator
+        raise ValueError
     if operation == "/processer/process":
-        if "result" not in data:
-            raise ValueError
         return TypeAdapter(wire.ProcessResponse).validate_python(data)
     wire.Pushed.model_validate(data)
     return None

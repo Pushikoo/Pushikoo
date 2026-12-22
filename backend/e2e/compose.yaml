@@ -15,7 +15,6 @@ services:
     build:
       context: ../..
       dockerfile: backend/Dockerfile
-      args: {BUILD_FRONTEND: "true"}
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:${DB_PASS:?}@db/postgres
       INTERNAL_URL: http://host:8000
@@ -25,14 +24,14 @@ services:
       db: {condition: service_healthy}
     ports: ["127.0.0.1::8000"]
   getter:
-    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:rewrite
+    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:1.0.0
     environment: {<<: *plugin, PUSHIKOO_PLUGIN_URL: "http://getter:8000"}
     depends_on: [host]
   processer:
-    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:rewrite
+    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:1.0.0
     environment: {<<: *plugin, PUSHIKOO_PLUGIN_URL: "http://processer:8000"}
     depends_on: [host]
   pusher:
-    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:rewrite
+    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:1.0.0
     environment: {<<: *plugin, PUSHIKOO_PLUGIN_URL: "http://pusher:8000"}
     depends_on: [host]

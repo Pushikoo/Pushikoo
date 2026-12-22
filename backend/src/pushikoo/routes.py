@@ -58,7 +58,7 @@ from .schemas import (
     SystemSettingsOut,
 )
 from .states import AlertSeverity, AlertStatus, FileStatus, ItemStatus, RunKind, RunStatus
-from .version import PROTOCOL_VERSION
+from .version import HOST_VERSION, PROTOCOL_VERSION
 
 
 def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
@@ -79,7 +79,7 @@ def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
         public_base_url=row.public_base_url,
         push_dry_run=row.push_dry_run,
         capabilities={
-            "host_version": "1.0.0.dev0",
+            "host_version": HOST_VERSION,
             "protocol_version": PROTOCOL_VERSION,
             "host_boot_id": getattr(request.app.state, "boot_id", "not-started"),
             "markdown": "pushikoo-md-1",

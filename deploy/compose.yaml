@@ -118,11 +118,7 @@ services:
       retries: 30
 
   pushikoo:
-    image: pushikoo-local:rewrite
-    build:
-      context: ..
-      dockerfile: backend/Dockerfile
-      args: {BUILD_FRONTEND: 'true'}
+    image: ghcr.io/pushikoo/pushikoo:1.0.0
     restart: unless-stopped
     logging: *logs
     depends_on:
@@ -183,7 +179,7 @@ services:
 
   weibo:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-weibo-getter:rewrite
+    image: ghcr.io/evative7cloud/pushikoo-weibo-getter:3.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://weibo:8000"}
     volumes:
       - type: bind
@@ -192,7 +188,7 @@ services:
 
   bilibili:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-bilibili:rewrite
+    image: ghcr.io/evative7cloud/pushikoo-getter-bilibili:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://bilibili:8000"}
     volumes:
       - type: bind
@@ -201,60 +197,60 @@ services:
 
   arkann:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-arkann:rewrite
+    image: ghcr.io/evative7cloud/pushikoo-getter-arkann:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://arkann:8000"}
 
   endfieldann:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-endfieldann:rewrite
+    image: ghcr.io/evative7cloud/pushikoo-getter-endfieldann:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://endfieldann:8000"}
 
   github:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-getter-gh:rewrite
+    image: ghcr.io/pushikoo/pushikoo-getter-gh:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://github:8000"}
 
   ncm:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-ncm:rewrite
+    image: ghcr.io/evative7cloud/pushikoo-getter-ncm:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://ncm:8000"}
 
   re:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-processer-re:rewrite
+    image: ghcr.io/pushikoo/pushikoo-processer-re:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://re:8000"}
 
   onebot:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-pusher-onebot:rewrite
+    image: ghcr.io/pushikoo/pushikoo-pusher-onebot:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://onebot:8000"}
 
   dingtalk:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-pusher-dingtalk:rewrite
+    image: ghcr.io/pushikoo/pushikoo-pusher-dingtalk:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://dingtalk:8000"}
 
   email:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-pusher-email:rewrite
+    image: ghcr.io/pushikoo/pushikoo-pusher-email:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://email:8000"}
 
   aliyunsms:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-evative7cloud-aliyunsms-alert:rewrite
+    image: ghcr.io/evative7cloud/pushikoo-evative7cloud-aliyunsms-alert:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://aliyunsms:8000"}
 
   testgetter:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:rewrite
+    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testgetter:8000"}
 
   testprocesser:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:rewrite
+    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testprocesser:8000"}
 
   testpusher:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:rewrite
+    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testpusher:8000"}

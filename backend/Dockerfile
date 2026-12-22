@@ -1,11 +1,9 @@
 FROM node:22-alpine AS frontend-build
-ARG BUILD_FRONTEND=auto
 WORKDIR /source
-# A backend-only checkout or the old Vue tree may be used until P5 merges.
-COPY . .
-RUN mkdir /web && if [ "$BUILD_FRONTEND" = true ] || ( [ "$BUILD_FRONTEND" = auto ] && [ -f frontend/package.json ] && grep -q '"react"' frontend/package.json ); then \
-    cd frontend && corepack enable && pnpm install --frozen-lockfile && VITE_API_MODE=http pnpm build && cp -r dist/. /web/; \
-    else echo '<!doctype html><title>Pushikoo</title>Backend only' > /web/index.html; fi
+COPY frontend/ ./
+RUN corepack enable && pnpm install --frozen-lockfile
+ARG VERSION=0.0.0+local
+RUN VITE_APP_VERSION="$VERSION" pnpm build
 
 FROM python:3.12-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /usr/bin/uv
@@ -22,8 +20,12 @@ WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY backend/alembic.ini .
 COPY backend/migrations ./migrations
-COPY --from=frontend-build /web/ /app/static/
+COPY backend/scripts/migrate_v0 ./scripts/migrate_v0
+COPY --from=frontend-build /source/dist/ /app/static/
 RUN useradd --create-home --uid 10001 pushikoo && mkdir /data && chown pushikoo /data
+ARG VERSION=0.0.0+local
+ENV PUSHIKOO_VERSION=$VERSION
+LABEL org.opencontainers.image.source="https://github.com/Pushikoo/Pushikoo"
 USER 10001:10001
 EXPOSE 8000
 CMD ["sh", "-ec", "alembic upgrade head && exec pushikoo"]
