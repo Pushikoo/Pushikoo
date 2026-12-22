@@ -48,7 +48,7 @@ async def normalize(state, policy, call_id, payload, input_ids, strict):
         if url in results or url.startswith("pushikoo://"):
             continue
         try:
-            for attempt in range(3 if strict else 1):
+            for attempt in range(3):
                 try:
                     data = await fetch_image(url, policy, state.settings)
                     try:
@@ -58,8 +58,8 @@ async def normalize(state, policy, call_id, payload, input_ids, strict):
                     except ValueError as exc:
                         raise DownloadFailure("Invalid image") from exc
                     break
-                except DownloadFailure:
-                    if not strict or attempt == 2:
+                except DownloadFailure as exc:
+                    if not exc.transient or attempt == 2:
                         raise
                     await asyncio.sleep(attempt + 1)
             results[url] = key

@@ -14,7 +14,9 @@ class ForbiddenTarget(ValueError):
 
 
 class DownloadFailure(Exception):
-    pass
+    def __init__(self, message="Image unavailable", *, transient=False):
+        super().__init__(message)
+        self.transient = transient
 
 
 def public(ip):
@@ -68,7 +70,7 @@ async def resolve(url):
     finally:
         await resolver.close()
     if not answers:
-        raise DownloadFailure("No addresses")
+        raise DownloadFailure("No addresses", transient=True)
     for record in answers:
         public(record["host"])
     return Pinned(url.raw_host, answers)
@@ -112,5 +114,12 @@ async def fetch_image(source, policy, settings):
                             result.extend(chunk)
                         return bytes(result)
             raise DownloadFailure("Too many redirects")
-    except (aiohttp.ClientError, TimeoutError, OSError) as exc:
-        raise DownloadFailure("Image unavailable") from exc
+    except aiohttp.ClientResponseError as exc:
+        transient = exc.status in (408, 425, 429) or 500 <= exc.status < 600
+        raise DownloadFailure(transient=transient) from exc
+    except (aiohttp.ClientConnectionError, TimeoutError, OSError) as exc:
+        raise DownloadFailure(transient=True) from exc
+    except ForbiddenTarget:
+        raise
+    except (aiohttp.ClientError, ValueError) as exc:
+        raise DownloadFailure() from exc
