@@ -14,6 +14,7 @@ from yarl import URL
 from pushikoo import downloads, files, markdown
 from pushikoo.models import File, FileBlob, SystemSettings
 from pushikoo.rpc import now
+from pushikoo.settings import Settings
 
 
 def swatch():
@@ -118,6 +119,14 @@ async def test_bounded_stream_and_timeout(monkeypatch):
                 SimpleNamespace(http_proxy="", no_proxy=""),
                 SimpleNamespace(image_timeout=timeout, max_upload_bytes=limit),
             )
+
+
+def test_custom_signed_url_seconds(monkeypatch):
+    monkeypatch.setenv("SIGNED_URL_SECONDS", "90")
+    monkeypatch.setattr(files.time, "time", lambda: 1_800_000_000)
+    state = SimpleNamespace(settings=Settings(_env_file=None))
+    url = files.signed_url(state, "https://public.example", uuid4())
+    assert int(URL(url).query["exp"]) == 1_800_000_090
 
 
 async def test_upload_scoping_and_public_url(lab, monkeypatch):
