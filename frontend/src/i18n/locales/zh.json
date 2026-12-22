@@ -133,7 +133,7 @@
     "enabledCrons": "{{count}} 个定时任务启用中",
     "attentionItems": "待处理同步条目",
     "attentionDetail": "{{uncertain}} 不确定 · {{failed}} 失败",
-    "recentAlerts": "最近告警",
+    "recentAlerts": "未恢复告警",
     "deliveryFailed": "{{count}} 条投递失败",
     "needsFixTitle": "需要修正配置的实例",
     "needsFixDesc": "插件升级后 Schema 发生变化，以下实例已暂停调用：",
@@ -496,6 +496,24 @@
     "title": "告警中心",
     "tabAlerts": "告警记录",
     "tabRecipients": "接收实例设置",
+    "filterStatus": "状态筛选",
+    "filterSeverity": "级别筛选",
+    "allSeverities": "全部级别",
+    "status": {
+      "open": "未恢复",
+      "resolved": "已关闭"
+    },
+    "severity": {
+      "critical": "严重",
+      "normal": "普通",
+      "info": "提示"
+    },
+    "stage": {
+      "opened": "首次",
+      "escalated": "升级",
+      "reminder": "提醒",
+      "resolved": "恢复"
+    },
     "kind": {
       "action_required": "需人工处理",
       "duplicate_instance": "重复实例",
@@ -513,7 +531,20 @@
       "dry_run": "空跑（未发送）"
     },
     "actionLink": "前往处理",
+    "resolveAction": "关闭告警",
+    "resolveConfirmTitle": "手动关闭此告警？",
+    "resolveConfirmDesc": "关闭后不再提醒；若该问题再次发生时会重新告警。",
+    "resolvedSuccess": "已关闭该告警",
+    "occurrences": "累计 {{count}} 次",
+    "firstOccurred": "首次：{{time}}",
+    "lastOccurred": "最近：{{time}}",
+    "duration": "持续 {{duration}}",
+    "durationDaysHours": "{{days}}天 {{hours}}小时",
+    "durationHoursMinutes": "{{hours}}小时 {{minutes}}分钟",
+    "durationMinutes": "{{minutes}}分钟",
+    "durationLessThanMinute": "不到 1 分钟",
     "deliveries": "投递记录",
+    "deliveriesTruncated": "仅显示最近 {{shown}} 条，共 {{total}} 条，还有 {{earlier}} 条更早的投递记录。",
     "attempts": "已尝试 {{count}} 次",
     "nextRetry": "下次重试：{{time}}",
     "sentAt": "送达于 {{time}}",
@@ -523,13 +554,23 @@
     "addRecipient": "添加接收实例",
     "selectPusherLabel": "选择 Pusher 实例",
     "selectPusherPlaceholder": "请选择用于接收告警的 pusher…",
+    "minSeverityLabel": "最低级别",
+    "minSeverity": {
+      "normal": "普通及以上",
+      "critical": "仅严重"
+    },
+    "notifyResolvedLabel": "接收恢复通知",
+    "infoOnlyNotice": "「提示」级别只在界面显示，不发送通知。",
     "recipientAdded": "已添加告警接收实例",
+    "recipientUpdated": "已更新接收设置",
     "recipientRemoved": "已移除告警接收实例",
     "removeRecipientTitle": "移除接收实例 {{name}}？",
     "removeRecipientDesc": "移除后将不再向该实例发送新告警，等待中的投递会被标记为失败。",
     "recipientsEmptyTitle": "尚未配置告警接收实例",
     "recipientsEmptyDesc": "任意已创建的 pusher 实例（如阿里云短信、钉钉、邮件）均可作为告警接收目标。",
     "alertsEmptyTitle": "暂无告警",
+    "openEmptyTitle": "当前没有未恢复的告警",
+    "openEmptyDesc": "可切换到「全部」查看已关闭的历史告警。",
     "allPushersAdded": "所有 pusher 实例均已添加"
   },
   "files": {

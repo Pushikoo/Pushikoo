@@ -3,6 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type {
   AlertDeliveryStatus,
+  AlertSeverity,
+  AlertStage,
+  AlertStatus,
   FlowItemStatus,
   FlowRunStatus,
   NodeExecutionStatus,
@@ -112,6 +115,41 @@ export function DeliveryStatusBadge({ status }: { status: AlertDeliveryStatus })
   return (
     <Badge variant={variant}>{t(`alerts.deliveryStatus.${status}`)}</Badge>
   );
+}
+
+export function AlertSeverityBadge({ severity }: { severity: AlertSeverity }) {
+  const { t } = useTranslation();
+  const variant =
+    severity === "critical"
+      ? "destructive"
+      : severity === "normal"
+        ? "warning"
+        : "info";
+  return (
+    <Badge variant={variant}>{t(`alerts.severity.${severity}`)}</Badge>
+  );
+}
+
+export function AlertStatusBadge({ status }: { status: AlertStatus }) {
+  const { t } = useTranslation();
+  return (
+    <Badge variant={status === "open" ? "warning" : "success"}>
+      {t(`alerts.status.${status}`)}
+    </Badge>
+  );
+}
+
+export function AlertStageBadge({ stage }: { stage: AlertStage }) {
+  const { t } = useTranslation();
+  const variant =
+    stage === "escalated"
+      ? "destructive"
+      : stage === "resolved"
+        ? "success"
+        : stage === "reminder"
+          ? "warning"
+          : "secondary";
+  return <Badge variant={variant}>{t(`alerts.stage.${stage}`)}</Badge>;
 }
 
 export function PushDeliveryStatusBadge({ status }: { status: PushDeliveryStatus }) {

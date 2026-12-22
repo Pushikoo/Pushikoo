@@ -133,7 +133,7 @@
     "enabledCrons": "{{count}} active schedules",
     "attentionItems": "Items needing attention",
     "attentionDetail": "{{uncertain}} uncertain · {{failed}} failed",
-    "recentAlerts": "Recent alerts",
+    "recentAlerts": "Open alerts",
     "deliveryFailed": "{{count}} failed deliveries",
     "needsFixTitle": "Instances requiring config fixes",
     "needsFixDesc": "Schema changes after plugin updates paused these instances:",
@@ -496,6 +496,24 @@
     "title": "Alerts",
     "tabAlerts": "Alerts",
     "tabRecipients": "Recipients",
+    "filterStatus": "Status",
+    "filterSeverity": "Severity",
+    "allSeverities": "All severities",
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved"
+    },
+    "severity": {
+      "critical": "Critical",
+      "normal": "Normal",
+      "info": "Info"
+    },
+    "stage": {
+      "opened": "Opened",
+      "escalated": "Escalated",
+      "reminder": "Reminder",
+      "resolved": "Resolved"
+    },
     "kind": {
       "action_required": "Action required",
       "duplicate_instance": "Duplicate instance",
@@ -513,7 +531,20 @@
       "dry_run": "Dry run"
     },
     "actionLink": "Take action",
+    "resolveAction": "Close alert",
+    "resolveConfirmTitle": "Close this alert manually?",
+    "resolveConfirmDesc": "Closing stops further reminders. If the issue happens again, a new alert will open.",
+    "resolvedSuccess": "Alert closed",
+    "occurrences": "{{count}} occurrences",
+    "firstOccurred": "First: {{time}}",
+    "lastOccurred": "Last: {{time}}",
+    "duration": "Duration {{duration}}",
+    "durationDaysHours": "{{days}}d {{hours}}h",
+    "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+    "durationMinutes": "{{minutes}}m",
+    "durationLessThanMinute": "< 1m",
     "deliveries": "Deliveries",
+    "deliveriesTruncated": "Showing latest {{shown}} of {{total}} deliveries ({{earlier}} earlier not shown).",
     "attempts": "{{count}} attempt(s)",
     "nextRetry": "Next retry: {{time}}",
     "sentAt": "Sent at {{time}}",
@@ -523,13 +554,23 @@
     "addRecipient": "Add recipient",
     "selectPusherLabel": "Pusher instance",
     "selectPusherPlaceholder": "Select a pusher to receive alerts…",
+    "minSeverityLabel": "Minimum severity",
+    "minSeverity": {
+      "normal": "Normal & above",
+      "critical": "Critical only"
+    },
+    "notifyResolvedLabel": "Notify on recovery",
+    "infoOnlyNotice": "Info-level alerts are shown in the UI only and are never sent.",
     "recipientAdded": "Alert recipient added",
+    "recipientUpdated": "Recipient settings updated",
     "recipientRemoved": "Alert recipient removed",
     "removeRecipientTitle": "Remove recipient {{name}}?",
     "removeRecipientDesc": "New alerts will no longer be delivered here and pending deliveries will fail.",
     "recipientsEmptyTitle": "No alert recipients configured",
     "recipientsEmptyDesc": "Any pusher instance (SMS, DingTalk, Email, etc.) can receive alerts.",
     "alertsEmptyTitle": "No alerts",
+    "openEmptyTitle": "No open alerts",
+    "openEmptyDesc": "Switch to \"All\" to inspect resolved historical alerts.",
     "allPushersAdded": "All pusher instances are already added"
   },
   "files": {
