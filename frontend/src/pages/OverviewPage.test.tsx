@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "@/i18n";
 import * as clientModule from "@/api/client";
+import { queryKeys } from "@/api/hooks";
 import { OverviewPage } from "./OverviewPage";
 
 describe("OverviewPage summary counts", () => {
@@ -52,5 +54,158 @@ describe("OverviewPage summary counts", () => {
     expect(listFlowRuns).toHaveBeenCalledWith({ limit: 6, offset: 0 });
     expect(listFlowItems).not.toHaveBeenCalled();
     expect(listAlerts).not.toHaveBeenCalled();
+  });
+});
+
+function makeBaseMocks() {
+  return {
+    listPlugins: vi.fn().mockResolvedValue([
+      {
+        name: "pushikoo-getter-arkann",
+        version: "1.0.0",
+        protocol_version: "1.0.0",
+        registered: true,
+        needs_config_fix: false,
+        config_errors: [],
+        config_version: 1,
+        migration_pending: false,
+        host_protocol_version: "1.0.0",
+        manifest_config_version: 1,
+        role: "getter" as const,
+        status: "online" as const,
+        url: "http://arkann:8000",
+        nonce: "n-1",
+        has_ui: false,
+        ui_url: null,
+        default_timeout_seconds: 30,
+        last_heartbeat_at: null,
+        in_flight_calls: [],
+        duplicate_instance: false,
+        instance_count: 1,
+        config_schema: null,
+        instance_config_schema: null,
+        registered_at: null,
+      },
+    ]),
+    listInstances: vi.fn().mockResolvedValue([]),
+    listFlows: vi.fn().mockResolvedValue([
+      {
+        id: "flow-1",
+        name: "官号",
+        nodes: [],
+        image_mode: "degrade" as const,
+        baseline_completed_getter_ids: [],
+        created_at: "2026-12-22T00:00:00Z",
+        updated_at: "2026-12-22T00:00:00Z",
+      },
+    ]),
+    listCrons: vi.fn().mockResolvedValue([]),
+    listFlowRuns: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    getSummary: vi.fn().mockResolvedValue({
+      items_failed: 2,
+      items_uncertain: 1,
+      alerts_open: 4,
+      alerts_open_critical: 1,
+      alert_deliveries_failed: 1,
+    }),
+  };
+}
+
+function renderOverview(qc: QueryClient) {
+  return render(
+    <QueryClientProvider client={qc}>
+      <TooltipProvider>
+        <MemoryRouter>
+          <OverviewPage />
+        </MemoryRouter>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("OverviewPage partial query failures", () => {
+  it("shows 加载失败 for summary cards without 0 while keeping plugins and flows normal, and retries only failed queries", async () => {
+    const user = userEvent.setup();
+    const mocks = makeBaseMocks();
+    mocks.getSummary
+      .mockRejectedValueOnce(new Error("summary boom"))
+      .mockResolvedValueOnce({
+        items_failed: 5,
+        items_uncertain: 3,
+        alerts_open: 6,
+        alerts_open_critical: 2,
+        alert_deliveries_failed: 1,
+      });
+
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue(
+      mocks as unknown as clientModule.PushikooApiClient,
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderOverview(qc);
+
+    // Top retry banner + 2 failed KPI cards (attention items & open alerts)
+    expect(await screen.findByText("部分数据加载失败")).toBeInTheDocument();
+    expect(screen.getAllByText("加载失败")).toHaveLength(2);
+    // Healthy cards still render
+    expect(screen.getByText("全部在线")).toBeInTheDocument();
+    expect(screen.getByText("pushikoo-getter-arkann")).toBeInTheDocument();
+    expect(screen.getByText("0 个定时任务启用中")).toBeInTheDocument();
+
+    const pluginCallsBefore = mocks.listPlugins.mock.calls.length;
+    const flowCallsBefore = mocks.listFlows.mock.calls.length;
+    const runCallsBefore = mocks.listFlowRuns.mock.calls.length;
+
+    // Click Retry -> ONLY summary is refetched, cards recover
+    await user.click(screen.getByRole("button", { name: "重试" }));
+    expect(await screen.findByText("3 不确定 · 5 失败")).toBeInTheDocument();
+    expect(screen.getByText("6")).toBeInTheDocument();
+    expect(screen.queryByText("部分数据加载失败")).not.toBeInTheDocument();
+    expect(mocks.getSummary).toHaveBeenCalledTimes(2);
+    expect(mocks.listPlugins).toHaveBeenCalledTimes(pluginCallsBefore);
+    expect(mocks.listFlows).toHaveBeenCalledTimes(flowCallsBefore);
+    expect(mocks.listFlowRuns).toHaveBeenCalledTimes(runCallsBefore);
+  });
+
+  it("shows 加载失败 in plugin KPI card and plugin list (not empty state or 0) when plugins query fails", async () => {
+    const mocks = makeBaseMocks();
+    mocks.listPlugins.mockRejectedValue(new Error("plugins boom"));
+
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue(
+      mocks as unknown as clientModule.PushikooApiClient,
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderOverview(qc);
+
+    expect(await screen.findByText("部分数据加载失败")).toBeInTheDocument();
+    // Both plugin KPI card and plugin health list show 加载失败
+    expect(screen.getAllByText("加载失败")).toHaveLength(2);
+    expect(screen.queryByText("全部在线")).not.toBeInTheDocument();
+    expect(screen.queryByText("暂无插件")).not.toBeInTheDocument();
+    // Summary cards remain healthy
+    expect(screen.getByText("1 不确定 · 2 失败")).toBeInTheDocument();
+  });
+
+  it("keeps displaying stale data when a background refresh fails", async () => {
+    const mocks = makeBaseMocks();
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue(
+      mocks as unknown as clientModule.PushikooApiClient,
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderOverview(qc);
+
+    expect(await screen.findByText("1 不确定 · 2 失败")).toBeInTheDocument();
+
+    // Next refetch fails, but cached data must remain visible
+    mocks.getSummary.mockRejectedValueOnce(new Error("transient outage"));
+    await act(async () => {
+      await qc.refetchQueries({ queryKey: queryKeys.summary });
+    });
+
+    expect(screen.getByText("1 不确定 · 2 失败")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.queryByText("加载失败")).not.toBeInTheDocument();
   });
 });

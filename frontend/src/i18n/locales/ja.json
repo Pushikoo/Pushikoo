@@ -144,7 +144,9 @@
     "recentRuns": "最近のフロー実行",
     "viewAll": "すべて表示",
     "pluginHealth": "プラグイン状態",
-    "duplicateWarning": "重複インスタンスを検出"
+    "duplicateWarning": "重複インスタンスを検出",
+    "partialErrorTitle": "一部のデータの読み込みに失敗しました",
+    "partialErrorDesc": "「読み込みに失敗しました」と表示された項目は取得できませんでした。他の項目は正常に表示されています。"
   },
   "plugins": {
     "title": "プラグイン",

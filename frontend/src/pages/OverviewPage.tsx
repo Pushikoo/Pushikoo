@@ -105,6 +105,27 @@ export function OverviewPage() {
     return <OverviewSkeleton />;
   }
 
+  const failedQueries = [
+    pluginsQuery,
+    instancesQuery,
+    flowsQuery,
+    cronsQuery,
+    runsQuery,
+    summaryQuery,
+  ].filter((q) => q.isError);
+  const pluginsFailed = pluginsQuery.isError && pluginsQuery.data === undefined;
+  const instancesFailed =
+    instancesQuery.isError && instancesQuery.data === undefined;
+  const flowsFailed = flowsQuery.isError && flowsQuery.data === undefined;
+  const cronsFailed = cronsQuery.isError && cronsQuery.data === undefined;
+  const runsFailed = runsQuery.isError && runsQuery.data === undefined;
+  const summaryFailed = summaryQuery.isError && summaryQuery.data === undefined;
+  const isRetryingFailed = failedQueries.some((q) => q.isFetching);
+
+  const handleRetryFailed = () => {
+    void Promise.all(failedQueries.map((q) => q.refetch()));
+  };
+
   const plugins = pluginsQuery.data ?? [];
   const instances = instancesQuery.data ?? [];
   const flows = flowsQuery.data ?? [];
@@ -160,6 +181,26 @@ export function OverviewPage() {
     <div className="flex flex-col gap-5">
       <PageHeader title={t("overview.title")} />
 
+      {failedQueries.length > 0 && (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertTitle className="text-[13px]">
+            {t("overview.partialErrorTitle")}
+          </AlertTitle>
+          <AlertDescription>{t("overview.partialErrorDesc")}</AlertDescription>
+          <AlertAction>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={isRetryingFailed}
+              onClick={handleRetryFailed}
+            >
+              {t("common.retry")}
+            </Button>
+          </AlertAction>
+        </Alert>
+      )}
+
       {/* 4 elevated modern KPI stat cards */}
       <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <Link
@@ -174,50 +215,56 @@ export function OverviewPage() {
               <Puzzle className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-[28px] leading-none font-semibold tracking-[-0.03em]">
-                {onlineCount}
-              </span>
-              <span className="text-sm font-normal text-muted-foreground">
-                / {plugins.length}
-              </span>
+          {pluginsFailed ? (
+            <div className="text-sm font-medium text-destructive">
+              {t("common.error")}
             </div>
-            {plugins.length > 0 && (
-              <div
-                className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                aria-hidden="true"
-              >
-                {onlineCount > 0 && (
-                  <div
-                    className="h-full bg-success transition-all"
-                    style={{ width: `${(onlineCount / totalPlugins) * 100}%` }}
-                  />
-                )}
-                {incompatibleCount > 0 && (
-                  <div
-                    className="h-full bg-warning transition-all"
-                    style={{ width: `${(incompatibleCount / totalPlugins) * 100}%` }}
-                  />
-                )}
-                {offlineCount > 0 && (
-                  <div
-                    className="h-full bg-destructive transition-all"
-                    style={{ width: `${(offlineCount / totalPlugins) * 100}%` }}
-                  />
-                )}
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-[28px] leading-none font-semibold tracking-[-0.03em]">
+                  {onlineCount}
+                </span>
+                <span className="text-sm font-normal text-muted-foreground">
+                  / {plugins.length}
+                </span>
               </div>
-            )}
-            {hasPluginIssues ? (
-              <span className="truncate text-xs text-warning-subtle-foreground tabular-nums">
-                {pluginIssueParts.join(" · ")}
-              </span>
-            ) : plugins.length > 0 ? (
-              <span className="text-xs text-success">
-                {t("overview.allOnline")}
-              </span>
-            ) : null}
-          </div>
+              {plugins.length > 0 && (
+                <div
+                  className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                  aria-hidden="true"
+                >
+                  {onlineCount > 0 && (
+                    <div
+                      className="h-full bg-success transition-all"
+                      style={{ width: `${(onlineCount / totalPlugins) * 100}%` }}
+                    />
+                  )}
+                  {incompatibleCount > 0 && (
+                    <div
+                      className="h-full bg-warning transition-all"
+                      style={{ width: `${(incompatibleCount / totalPlugins) * 100}%` }}
+                    />
+                  )}
+                  {offlineCount > 0 && (
+                    <div
+                      className="h-full bg-destructive transition-all"
+                      style={{ width: `${(offlineCount / totalPlugins) * 100}%` }}
+                    />
+                  )}
+                </div>
+              )}
+              {hasPluginIssues ? (
+                <span className="truncate text-xs text-warning-subtle-foreground tabular-nums">
+                  {pluginIssueParts.join(" · ")}
+                </span>
+              ) : plugins.length > 0 ? (
+                <span className="text-xs text-success">
+                  {t("overview.allOnline")}
+                </span>
+              ) : null}
+            </div>
+          )}
         </Link>
 
         <Link
@@ -232,21 +279,35 @@ export function OverviewPage() {
               <GitBranch className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <div className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-              {flows.length}
+          {flowsFailed ? (
+            <div className="text-sm font-medium text-destructive">
+              {t("common.error")}
             </div>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {t("overview.enabledCrons", { count: enabledCrons })}
-            </span>
-          </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <div className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+                {flows.length}
+              </div>
+              {cronsFailed ? (
+                <span className="text-xs font-medium text-destructive">
+                  {t("common.error")}
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {t("overview.enabledCrons", { count: enabledCrons })}
+                </span>
+              )}
+            </div>
+          )}
         </Link>
 
         <Link
           to="/executions?tab=items"
           className={cn(
             "group shadow-card relative flex flex-col justify-between gap-3 rounded-xl border border-card-border bg-card p-4 transition-all hover:shadow-md",
-            hasAttention ? "hover:border-destructive/45" : "hover:border-foreground/20",
+            !summaryFailed && hasAttention
+              ? "hover:border-destructive/45"
+              : "hover:border-foreground/20",
           )}
         >
           <div className="flex items-center justify-between gap-2">
@@ -256,7 +317,7 @@ export function OverviewPage() {
             <span
               className={cn(
                 "flex size-8 items-center justify-center rounded-lg ring-1 ring-inset transition-colors",
-                hasAttention
+                !summaryFailed && hasAttention
                   ? "bg-destructive/10 text-destructive ring-destructive/20"
                   : "bg-muted text-muted-foreground ring-border",
               )}
@@ -264,33 +325,41 @@ export function OverviewPage() {
               <Activity className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <div
-              className={cn(
-                "text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums",
-                hasAttention && "text-destructive",
-              )}
-            >
-              {attentionTotal}
+          {summaryFailed ? (
+            <div className="text-sm font-medium text-destructive">
+              {t("common.error")}
             </div>
-            {hasAttention ? (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {t("overview.attentionDetail", {
-                  uncertain: uncertainCount,
-                  failed: failedCount,
-                })}
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground">—</span>
-            )}
-          </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <div
+                className={cn(
+                  "text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums",
+                  hasAttention && "text-destructive",
+                )}
+              >
+                {attentionTotal}
+              </div>
+              {hasAttention ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {t("overview.attentionDetail", {
+                    uncertain: uncertainCount,
+                    failed: failedCount,
+                  })}
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              )}
+            </div>
+          )}
         </Link>
 
         <Link
           to="/alerts"
           className={cn(
             "group shadow-card relative flex flex-col justify-between gap-3 rounded-xl border border-card-border bg-card p-4 transition-all hover:shadow-md",
-            failedDeliveries > 0 ? "hover:border-warning/50" : "hover:border-foreground/20",
+            !summaryFailed && failedDeliveries > 0
+              ? "hover:border-warning/50"
+              : "hover:border-foreground/20",
           )}
         >
           <div className="flex items-center justify-between gap-2">
@@ -300,7 +369,7 @@ export function OverviewPage() {
             <span
               className={cn(
                 "flex size-8 items-center justify-center rounded-lg ring-1 ring-inset transition-colors",
-                failedDeliveries > 0
+                !summaryFailed && failedDeliveries > 0
                   ? "bg-warning-subtle text-warning-subtle-foreground ring-warning/25"
                   : "bg-muted text-muted-foreground ring-border",
               )}
@@ -308,27 +377,33 @@ export function OverviewPage() {
               <Bell className="size-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <div className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-              {openAlertsCount}
+          {summaryFailed ? (
+            <div className="text-sm font-medium text-destructive">
+              {t("common.error")}
             </div>
-            {failedDeliveries > 0 ? (
-              <span className="text-xs font-medium text-destructive tabular-nums">
-                {t("overview.deliveryFailed", { count: failedDeliveries })}
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground">—</span>
-            )}
-          </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <div className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+                {openAlertsCount}
+              </div>
+              {failedDeliveries > 0 ? (
+                <span className="text-xs font-medium text-destructive tabular-nums">
+                  {t("overview.deliveryFailed", { count: failedDeliveries })}
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              )}
+            </div>
+          )}
         </Link>
       </section>
 
       {/* Compact left-accented actionable banners */}
-      {(needsFix.length > 0 ||
-        uncertainCount > 0 ||
-        duplicatePlugins.length > 0) && (
+      {((!instancesFailed && needsFix.length > 0) ||
+        (!summaryFailed && uncertainCount > 0) ||
+        (!pluginsFailed && duplicatePlugins.length > 0)) && (
         <div className="flex flex-col gap-2">
-          {uncertainCount > 0 && (
+          {!summaryFailed && uncertainCount > 0 && (
             <Alert variant="warning">
               <AlertTriangle />
               <AlertTitle className="text-[13px] tabular-nums">
@@ -349,7 +424,7 @@ export function OverviewPage() {
             </Alert>
           )}
 
-          {needsFix.length > 0 && (
+          {!instancesFailed && needsFix.length > 0 && (
             <Alert variant="warning">
               <Wrench />
               <AlertTitle className="text-[13px] tabular-nums">
@@ -375,7 +450,7 @@ export function OverviewPage() {
             </Alert>
           )}
 
-          {duplicatePlugins.length > 0 && (
+          {!pluginsFailed && duplicatePlugins.length > 0 && (
             <Alert variant="destructive">
               <AlertTriangle />
               <AlertTitle className="text-[13px]">
@@ -422,7 +497,11 @@ export function OverviewPage() {
             </CardAction>
           </CardHeader>
           <CardContent className="p-0">
-            {runs.length === 0 ? (
+            {runsFailed ? (
+              <div className="py-10 text-center text-sm font-medium text-destructive">
+                {t("common.error")}
+              </div>
+            ) : runs.length === 0 ? (
               <EmptyState title={t("executions.emptyRuns")} className="py-10" />
             ) : (
               <div className="flex flex-col divide-y divide-border/50">
@@ -483,7 +562,11 @@ export function OverviewPage() {
             </CardAction>
           </CardHeader>
           <CardContent className="p-0">
-            {plugins.length === 0 ? (
+            {pluginsFailed ? (
+              <div className="py-10 text-center text-sm font-medium text-destructive">
+                {t("common.error")}
+              </div>
+            ) : plugins.length === 0 ? (
               <EmptyState title={t("plugins.emptyTitle")} className="py-10" />
             ) : (
               <div className="flex flex-col divide-y divide-border/50">

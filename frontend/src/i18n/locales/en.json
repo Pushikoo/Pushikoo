@@ -144,7 +144,9 @@
     "recentRuns": "Recent flow runs",
     "viewAll": "View all",
     "pluginHealth": "Plugin status",
-    "duplicateWarning": "Duplicate instance detected"
+    "duplicateWarning": "Duplicate instance detected",
+    "partialErrorTitle": "Some overview data failed to load",
+    "partialErrorDesc": "Sections marked as failed could not be loaded. Other sections remain available."
   },
   "plugins": {
     "title": "Plugins",
