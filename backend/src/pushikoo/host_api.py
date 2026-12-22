@@ -196,9 +196,9 @@ async def heartbeat(
         for call in payload.calls
     ]
     await db.commit()
-    await migrations.retry_from_heartbeat(
-        request.app.state, plugin.name, request.app.state.tokens[plugin.name]
-    )
+    token = request.app.state.tokens.get(plugin.name)
+    if token is not None:
+        await migrations.retry_from_heartbeat(request.app.state, plugin.name, token)
     return {"host_boot_id": request.app.state.boot_id}
 
 

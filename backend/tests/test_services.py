@@ -6,7 +6,9 @@ import httpx
 import pytest
 import respx
 from fastapi import HTTPException
+from sqlalchemy import event as sa_event
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 from test_auth_and_api import client_for
 
 from pushikoo import alerts, rpc, runtime
@@ -72,6 +74,24 @@ async def test_registry_boot_nonce_calls_and_schema_change(lab):
     assert (
         await lab.c.post("/host/heartbeat", headers=lab.auth("getter"), json=data)
     ).status_code == 401
+
+
+async def test_heartbeat_session_lost_after_commit(lab, alert_clock):
+    boot = (await lab.register("getter"))["host"]["host_boot_id"]
+
+    def expire(session):
+        lab.state.tokens.pop("getter")
+
+    sa_event.listen(Session, "after_commit", expire, once=True)
+    try:
+        response = await lab.c.post(
+            "/host/heartbeat", headers=lab.auth("getter"), json={"nonce": "a", "calls": []}
+        )
+    finally:
+        sa_event.remove(Session, "after_commit", expire)
+    assert "getter" not in lab.state.tokens
+    assert response.status_code == 200 and response.json()["host_boot_id"] == boot
+    assert not lab.state.migration_retry_running
 
 
 async def test_error_shapes_and_settings_merge(lab):
