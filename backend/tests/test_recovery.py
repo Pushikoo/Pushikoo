@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from pushikoo import engine, flows
 from pushikoo.models import FlowItem, FlowRun, PushDelivery
-from pushikoo.rpc import now
 
 
 class Database:
@@ -51,14 +50,6 @@ async def database(lab):
         await admin.dispose()
 
 
-@pytest.fixture
-def clock(monkeypatch):
-    """Move the engine clock forward without touching stored timestamps."""
-    offset = [timedelta()]
-    monkeypatch.setattr(engine, "now", lambda: now() + offset[0])
-    return offset
-
-
 async def queue(lab):
     async with lab.state.sessions() as db:
         return (await flows.queue(db, UUID(lab.flow))).id
@@ -72,14 +63,6 @@ async def stored(lab, model):
 async def run_status(lab, key):
     async with lab.state.sessions() as db:
         return (await db.get(FlowRun, key)).status
-
-
-async def idle(lab):
-    async with asyncio.timeout(12):
-        while True:
-            if not lab.state.active_runs:
-                return
-            await asyncio.sleep(0.02)
 
 
 def calls(lab, path):
@@ -137,7 +120,7 @@ async def test_outage_while_sending_is_uncertain_and_never_replayed(lab, clock):
     await engine.recover_stuck(lab.state)
     assert (await lab.finish(str(key)))["status"] == "uncertain"
     await engine.recover_stuck(lab.state)
-    await idle(lab)
+    await lab.settle()
     assert [d.status for d in await stored(lab, PushDelivery)] == ["uncertain"]
     assert [i.status for i in await stored(lab, FlowItem)] == ["uncertain"]
     assert len(lab.sent()) == 1
@@ -213,7 +196,11 @@ async def test_run_stuck_again_is_failed_with_an_alert(lab, clock):
         await engine.recover_stuck(lab.state)
         # The recovery hits the same outage and dies too.
         await asyncio.sleep(0)
-        await idle(lab)
+        async with asyncio.timeout(12):
+            while True:
+                if not lab.state.active_runs:
+                    break
+                await asyncio.sleep(0.02)
         await db.up()
     assert await run_status(lab, key) == "running"
     assert len(calls(lab, "/processer/process")) == 2
@@ -227,5 +214,5 @@ async def test_run_stuck_again_is_failed_with_an_alert(lab, clock):
         if a["kind"] == "node_failed"
     ] == [("node_failed", lab.flow, "Run aborted: stuck again after recovery")]
     await engine.recover_stuck(lab.state)
-    await idle(lab)
+    await lab.settle()
     assert len(calls(lab, "/processer/process")) == 2 and not lab.sent()

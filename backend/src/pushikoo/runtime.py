@@ -149,6 +149,7 @@ async def start(state):
     for delay, task in [
         (2, offline),
         (1, alerts.dispatch_due),
+        (15, engine.auto_retry),
         (30, engine.recover_stuck),
         (3600, files.cleanup),
         (86400, alerts.cleanup),

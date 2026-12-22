@@ -5,9 +5,10 @@ import logging
 from datetime import timedelta
 from uuid import UUID, uuid4
 
+from fastapi import HTTPException
 from sqlalchemy import func, select, update
 
-from . import alerts, rpc, wire
+from . import alerts, flows, rpc, wire
 from .downloads import DownloadFailure
 from .files import attach
 from .markdown import file_ids, normalize
@@ -15,9 +16,11 @@ from .models import (
     FlowItem,
     FlowRun,
     GetterState,
+    Instance,
     Message,
     NodeExecution,
     NodeSnapshot,
+    Plugin,
     PushDelivery,
     SourceRecord,
     SystemSettings,
@@ -27,6 +30,10 @@ from .rpc import Fault, now
 log = logging.getLogger(__name__)
 
 STUCK_AFTER = timedelta(seconds=60)
+AUTO_RETRY_DELAY = timedelta(seconds=30)
+AUTO_RETRY_LIMIT = 5
+AUTO_RETRY_WINDOW = timedelta(hours=24)
+AUTO_RETRY_BATCH = 20
 
 
 def did_real_work(node, status, produced, dry_run):
@@ -251,6 +258,7 @@ async def process(state, run, index, item, policy):
             current = await db.get(FlowItem, item.id)
             current.status = "failed"
             current.last_error = str(failure)
+            current.error_code = failure.stored_code
             current.retryable = failure.retryable
             current.cursor = index
             snapshot(db, run, index, current, "failed", start, key, error=str(failure))
@@ -293,7 +301,7 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
             delivery.call_id = None
             attempt = delivery.attempts + 1
             delivery.attempts = 0
-            delivery.last_error = None
+            delivery.last_error = delivery.error_code = None
             delivery.retryable = False
             snapshot(
                 db,
@@ -310,6 +318,7 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
             current.cursor = index + 1
             delivery.status = "failed"
             delivery.last_error = str(preflight_error)
+            delivery.error_code = preflight_error.stored_code
             delivery.finished_at = now()
             delivery.retryable = False
             snapshot(
@@ -328,6 +337,7 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
         delivery.call_id = key
         delivery.attempts += 1
         delivery.status = "sending"
+        delivery.error_code = None
         return delivery.id
 
 
@@ -369,6 +379,7 @@ async def push(state, run, index, item):
                 record = await db.get(PushDelivery, delivery)
                 record.finished_at = now()
                 record.last_error = str(failure) if failure else None
+                record.error_code = failure.stored_code if failure else None
                 record.retryable = bool(failure and failure.retryable)
                 # Only an explicit retryable rejection is safe to replay. A lost ACK is not.
                 retry = record.retryable and not failure.uncertain and record.attempts < 3
@@ -443,6 +454,7 @@ async def downstream(state, run, index, policy):
 
 
 async def finish(db, run, abort=None):
+    current = now()
     for item in await db.scalars(
         select(FlowItem).where(
             FlowItem.run_id == run.id, FlowItem.status.in_(["pending", "failed", "dropped"])
@@ -455,6 +467,12 @@ async def finish(db, run, abort=None):
                 .order_by(PushDelivery.node_index)
             )
         )
+        # Every reason the item failed: the processer, each failed delivery and an abort.
+        reasons = [item.error_code] if item.status == "failed" else []
+        reasons += [d.error_code for d in deliveries if d.status == "failed"]
+        if abort and item.status == "pending" and item.cursor < len(run.nodes):
+            reasons.append(None)
+        uncertain = any(d.status == "uncertain" for d in deliveries)
         problem = next((d for d in deliveries if d.status == "uncertain"), None) or next(
             (d for d in deliveries if d.status == "failed"), None
         )
@@ -465,15 +483,25 @@ async def finish(db, run, abort=None):
                 item.cursor = problem.node_index
             item.status = problem.status
             item.last_error = problem.last_error
+            item.error_code = problem.error_code
             item.retryable = problem.retryable
-        elif item.status != "pending":
-            continue
-        elif abort:
-            item.status = "failed"
-            item.last_error = abort
-            item.retryable = True
-        else:
-            item.status = "done"
+        elif item.status == "pending":
+            if abort:
+                item.status = "failed"
+                item.last_error = abort
+                item.retryable = True
+            else:
+                item.status = "done"
+        if (
+            item.status == "failed"
+            and reasons
+            and all(rpc.temporary(code, uncertain) for code in reasons)
+            and not run.push_dry_run
+            and not item.push_dry_run
+            and item.auto_retries < AUTO_RETRY_LIMIT
+            and current - (item.auto_retry_since or item.created_at) < AUTO_RETRY_WINDOW
+        ):
+            item.auto_retry_at = current + AUTO_RETRY_DELAY * 2**item.auto_retries
     statuses = set(await db.scalars(select(FlowItem.status).where(FlowItem.run_id == run.id)))
     failed = await db.scalar(
         select(NodeExecution.id)
@@ -485,7 +513,7 @@ async def finish(db, run, abort=None):
         if "uncertain" in statuses
         else ("failed" if failed or abort or "failed" in statuses else "completed")
     )
-    run.finished_at = now()
+    run.finished_at = current
 
 
 async def advance(db, run_id, index):
@@ -574,12 +602,14 @@ async def interrupted(db, run, reason):
     for delivery in inflight:
         delivery.status = "uncertain"
         delivery.last_error = reason
+        delivery.error_code = None
         delivery.finished_at = now()
         item = await db.get(FlowItem, delivery.item_id)
         item.cursor = delivery.node_index + 1
         if item.cursor >= len(run.nodes):
             item.status = "uncertain"
             item.last_error = reason
+            item.error_code = None
             item.retryable = False
         snapshot(
             db,
@@ -650,6 +680,69 @@ async def recover_stuck(state):
             await abort(state, key, "Run aborted: stuck again after recovery")
         except Exception:
             log.error("Run %s could not be aborted", key, exc_info=True)
+
+
+async def available(state, db, nodes):
+    """Whether every node could be called now: plugin online and config migrated."""
+    for node in nodes:
+        row = (
+            await db.execute(
+                select(Instance, Plugin)
+                .join(Plugin)
+                .where(Instance.id == UUID(node["instance_id"]))
+            )
+        ).one_or_none()
+        if not row:
+            return False
+        instance, plugin = row
+        if not rpc.online(state, plugin) or plugin.migration_pending or instance.migration_pending:
+            return False
+    return True
+
+
+async def retry_due(state, key):
+    async with state.sessions() as db:
+        # Both locks last until flows.retry commits: a dry run cannot swallow the
+        # message, and a concurrent manual retry or dismissal wins or loses whole.
+        dry = await db.scalar(select(SystemSettings.push_dry_run).with_for_update(read=True))
+        item = await db.get(FlowItem, key, with_for_update=True)
+        if not item or item.status != "failed" or not item.auto_retry_at:
+            return None
+        if now() - (item.auto_retry_since or item.created_at) >= AUTO_RETRY_WINDOW:
+            item.auto_retry_at = None
+            await db.commit()
+            return None
+        if dry:
+            return None
+        created = await flows.retry(db, key, ready=lambda nodes: available(state, db, nodes))
+        return created[0] if created else None
+
+
+async def auto_retry(state):
+    """Replay items that failed only because a plugin was temporarily unavailable."""
+    async with state.sessions() as db:
+        keys = list(
+            await db.scalars(
+                select(FlowItem.id)
+                .where(FlowItem.status == "failed", FlowItem.auto_retry_at <= now())
+                .order_by(FlowItem.auto_retry_at, FlowItem.created_at, FlowItem.id)
+            )
+        )
+    started = 0
+    # The batch counts retries, so items still waiting for a plugin cannot starve others.
+    for key in keys:
+        if started == AUTO_RETRY_BATCH:
+            break
+        try:
+            run = await retry_due(state, key)
+        except HTTPException:  # No longer eligible.
+            continue
+        except Exception:
+            log.error("Item %s could not be retried", key, exc_info=True)
+            continue
+        if run:
+            started += 1
+            state.spawn(execute(state, run.id))
 
 
 async def _execute(state, key, recover):

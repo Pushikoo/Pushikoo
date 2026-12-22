@@ -193,7 +193,8 @@ async def clone(db, run, mid, payload):
     return item
 
 
-async def retry(db, key, uncertain=False):
+async def retry(db, key, uncertain=False, *, ready=None):
+    """`ready` marks an automatic retry and vetoes it while a needed node is unavailable."""
     dry = await db.scalar(select(SystemSettings.push_dry_run).with_for_update(read=True))
     old = await need(db, FlowItem, key, lock=True)
     parent = await need(db, FlowRun, old.run_id)
@@ -236,6 +237,8 @@ async def retry(db, key, uncertain=False):
     positions = set(replay) if uncertain else set(replay) | remaining
     if not positions:
         raise HTTPException(409, "No retry targets")
+    if ready and not await ready([parent.nodes[idx] for idx in sorted(positions)]):
+        return None
     run = FlowRun(
         id=uuid4(),
         flow_id=parent.flow_id,
@@ -257,6 +260,9 @@ async def retry(db, key, uncertain=False):
     )
     item = await clone(db, run, old.message_id, initial)
     item.cursor = run.cursor
+    if ready:
+        item.auto_retries = old.auto_retries + 1
+        item.auto_retry_since = old.auto_retry_since or old.created_at
     for idx, d in replay.items():
         payload = d.payload or old.payload
         db.add(
@@ -271,6 +277,7 @@ async def retry(db, key, uncertain=False):
         )
         await attach(db, file_ids(payload["body"]), item=item.id)
     old.retried_by_run_id = run.id
+    old.auto_retry_at = None
     if not (uncertain and dry):
         other_failure = remaining or any(d.status == "failed" for d in deliveries.values())
         old.status = "failed" if uncertain and other_failure else "retried"

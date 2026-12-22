@@ -763,6 +763,18 @@
       },
       "FlowItemOut": {
         "properties": {
+          "auto_retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Retry At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -797,6 +809,17 @@
             },
             "title": "Deliveries",
             "type": "array"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
           },
           "flow_id": {
             "anyOf": [
@@ -909,7 +932,9 @@
           "current_node_id",
           "current_node_label",
           "last_error",
+          "error_code",
           "retryable",
+          "auto_retry_at",
           "push_dry_run",
           "retried_by_run_id",
           "created_at",

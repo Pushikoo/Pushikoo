@@ -310,6 +310,7 @@ async def dismiss_flow_item(item_id: UUID, db: AsyncSession = Depends(session)):
     if item.status not in ("failed", "uncertain"):
         raise HTTPException(409, "Item not eligible")
     item.status = "dismissed"
+    item.auto_retry_at = None
     await db.execute(
         update(PushDelivery)
         .where(PushDelivery.item_id == item_id, PushDelivery.status.in_(["failed", "uncertain"]))

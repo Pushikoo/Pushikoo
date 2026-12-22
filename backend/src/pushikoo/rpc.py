@@ -20,17 +20,44 @@ def now():
 
 class Fault(Exception):
     def __init__(
-        self, message, code="node_failed", retryable=False, action_url=None, uncertain=False
+        self,
+        message,
+        code="node_failed",
+        retryable=False,
+        action_url=None,
+        uncertain=False,
+        migration_pending=False,
     ):
         super().__init__(message)
         self.code = code
         self.retryable = retryable
         self.action_url = action_url
         self.uncertain = uncertain
+        self.migration_pending = migration_pending
+
+    @property
+    def stored_code(self):
+        """The code persisted with a failure; a pending migration is not a broken config."""
+        return "migration_pending" if self.migration_pending else self.code
 
     @classmethod
     def error(cls, error):
         return cls(error.message, error.code, error.retryable, error.action_url)
+
+
+def temporary(code, uncertain):
+    """Whether a failure surely delivered nothing and ends by itself."""
+    return not uncertain and code in ("plugin_offline", "draining", "migration_pending")
+
+
+def online(state, plugin):
+    token = state.tokens.get(plugin.name)
+    return bool(
+        token
+        and plugin.status == "online"
+        and plugin.manifest
+        and digest(token) == plugin.session_token_hash
+    )
 
 
 async def invalidate(state, name, token):
@@ -59,16 +86,16 @@ async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None
         if not row:
             raise Fault("Instance no longer exists")
         instance, plugin = row
-        token = state.tokens.get(plugin.name)
-        if (
-            not token
-            or plugin.status != "online"
-            or not plugin.manifest
-            or digest(token) != plugin.session_token_hash
-        ):
+        if not online(state, plugin):
             raise Fault("Plugin unavailable", "plugin_offline")
+        token = state.tokens[plugin.name]
         if plugin.migration_pending or instance.migration_pending:
-            raise Fault("Configuration migration pending", "config_invalid", retryable=True)
+            raise Fault(
+                "Configuration migration pending",
+                "config_invalid",
+                retryable=True,
+                migration_pending=True,
+            )
         if plugin.needs_config_fix or instance.needs_config_fix:
             raise Fault("Configuration needs repair", "config_invalid")
         if not operation.startswith("/" + plugin.role + "/"):
@@ -150,6 +177,9 @@ async def send(state, operation, prepared):
                 raise Fault("Plugin restarting", "draining", True)
             raise Fault.error(error)
         return validate(operation, response.json(), payload.get("ids"))
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        # No connection, so the plugin cannot have received the request.
+        raise Fault("Plugin unreachable", "plugin_offline") from exc
     except (httpx.TimeoutException, TimeoutError) as exc:
         raise Fault("Plugin timed out", uncertain=pushing) from exc
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
@@ -183,6 +213,8 @@ async def migrate_config(state, name, url, token, timeout_seconds, *, scope, fro
         if not isinstance(data, dict) or not isinstance(data.get("config"), dict):
             raise Fault("Invalid plugin migration response")
         return data["config"]
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        raise Fault("Plugin unreachable", "plugin_offline", retryable=True) from exc
     except (httpx.TimeoutException, TimeoutError) as exc:
         raise Fault("Plugin migration timed out", retryable=True) from exc
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:

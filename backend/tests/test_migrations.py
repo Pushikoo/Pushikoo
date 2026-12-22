@@ -195,3 +195,42 @@ def test_paginated_index_migration_round_trip(database_url, monkeypatch):
         command.check(config)
     finally:
         command.downgrade(config, "base")
+
+
+def test_auto_retry_migration_round_trip(database_url, monkeypatch):
+    import asyncio
+
+    from sqlalchemy import inspect
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = alembic()
+    command.upgrade(config, "25b454d77661")
+
+    async def columns():
+        engine = create_async_engine(database_url)
+        try:
+            async with engine.connect() as conn:
+                return await conn.run_sync(
+                    lambda sync: {
+                        (table, column["name"])
+                        for table in ("flow_items", "push_deliveries")
+                        for column in inspect(sync).get_columns(table)
+                    }
+                )
+        finally:
+            await engine.dispose()
+
+    added = {("flow_items", "error_code"), ("push_deliveries", "error_code")} | {
+        ("flow_items", name) for name in ("auto_retries", "auto_retry_at", "auto_retry_since")
+    }
+    try:
+        assert not added & asyncio.run(columns())
+        command.upgrade(config, "head")
+        assert added <= asyncio.run(columns())
+        command.check(config)
+        command.downgrade(config, "-1")
+        assert not added & asyncio.run(columns())
+        command.upgrade(config, "head")
+        command.check(config)
+    finally:
+        command.downgrade(config, "base")

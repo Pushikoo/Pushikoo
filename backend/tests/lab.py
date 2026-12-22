@@ -9,7 +9,7 @@ import httpx
 import pytest
 from test_auth_and_api import client_for
 
-from pushikoo import alerts, runtime
+from pushikoo import alerts, engine, runtime
 from pushikoo.rpc import now
 
 
@@ -147,6 +147,17 @@ class Lab:
                     return run
                 await asyncio.sleep(0.02)
 
+    async def settle(self):
+        """Wait until no run is left to execute, including ones just spawned."""
+        async with asyncio.timeout(12):
+            while True:
+                if not self.state.active_runs and not (
+                    await self.api("flows/instances?status=waiting")
+                    or await self.api("flows/instances?status=running")
+                ):
+                    return
+                await asyncio.sleep(0.02)
+
     async def run(self, *ids, flow=None, include=None):
         self.ids = list(ids)
         run = await self.api(f"flows/{flow or self.flow}/execute", {"include_nodes": include})
@@ -189,6 +200,14 @@ async def alert_clock(lab, monkeypatch):
     monkeypatch.setattr(alerts, "now", lambda: clock.current)
     monkeypatch.setattr(runtime, "now", lambda: clock.current)
     return clock
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Move the engine clock forward without touching stored timestamps."""
+    offset = [timedelta()]
+    monkeypatch.setattr(engine, "now", lambda: now() + offset[0])
+    return offset
 
 
 @pytest.fixture

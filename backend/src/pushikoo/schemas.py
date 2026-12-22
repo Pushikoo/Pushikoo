@@ -246,7 +246,9 @@ class FlowItemOut(APIModel):
     current_node_id: UUID | None
     current_node_label: str | None
     last_error: str | None
+    error_code: str | None
     retryable: bool
+    auto_retry_at: datetime | None
     push_dry_run: bool
     retried_by_run_id: UUID | None
     snapshots: list[NodeSnapshotOut] = Field(default_factory=list)

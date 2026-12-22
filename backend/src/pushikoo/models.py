@@ -295,7 +295,12 @@ class FlowItem(Base):
         choice(ItemStatus, "status"), server_default="pending"
     )
     last_error: Mapped[str | None]
+    error_code: Mapped[str | None]
     retryable: Mapped[bool] = mapped_column(server_default=sa.false())
+    auto_retries: Mapped[int] = mapped_column(server_default="0")
+    auto_retry_at: Mapped[datetime | None]
+    # Creation time of the item an automatic retry chain started from.
+    auto_retry_since: Mapped[datetime | None]
     retried_by_run_id: Mapped[UUID | None] = mapped_column(
         sa.ForeignKey("flow_runs.id", ondelete="SET NULL")
     )
@@ -341,6 +346,7 @@ class PushDelivery(Base):
     attempts: Mapped[int] = mapped_column(server_default="0")
     retryable: Mapped[bool] = mapped_column(server_default=sa.false())
     last_error: Mapped[str | None]
+    error_code: Mapped[str | None]
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
     updated_at: Mapped[Updated]
