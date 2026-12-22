@@ -535,7 +535,10 @@ async def report_abandoned(db, run, reasons, *, expired):
         if not expired and code in ("plugin_offline", "migration_pending", "config_invalid"):
             continue  # Already reported against the plugin.
         failure = Fault(message, "action_required" if code == "action_required" else "node_failed")
-        await alerts.report(db, failure, run.nodes[index], abandoned=True, expired=expired)
+        # Stored failures have no action URL; only a fresh plugin response can replace it.
+        await alerts.report(
+            db, failure, run.nodes[index], abandoned=True, expired=expired, preserve_action_url=True
+        )
 
 
 def failed_deliveries(deliveries):

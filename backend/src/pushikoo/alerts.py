@@ -216,7 +216,16 @@ async def _make_notification(db, events, stage):
 
 
 async def issue(
-    db, kind, message, *, plugin=None, iid=None, flow=None, action_url=None, expired=False
+    db,
+    kind,
+    message,
+    *,
+    plugin=None,
+    iid=None,
+    flow=None,
+    action_url=None,
+    expired=False,
+    preserve_action_url=False,
 ):
     if iid and not plugin:
         instance = await db.get(Instance, iid)
@@ -262,7 +271,7 @@ async def issue(
             index_where=text("status = 'open'"),
             set_={
                 "message": updated_message,
-                "action_url": Alert.action_url if expired and not action_url else action_url,
+                "action_url": Alert.action_url if preserve_action_url else action_url,
                 "occurrence_count": Alert.occurrence_count + 1,
                 "last_occurred_at": now(),
                 "severity": "critical" if severity == "critical" else Alert.severity,
@@ -283,7 +292,16 @@ async def issue(
     return row
 
 
-async def report(db, exc, node, default="node_failed", *, abandoned=False, expired=False):
+async def report(
+    db,
+    exc,
+    node,
+    default="node_failed",
+    *,
+    abandoned=False,
+    expired=False,
+    preserve_action_url=False,
+):
     kind = default
     if exc.uncertain:
         kind = "push_uncertain"
@@ -300,6 +318,7 @@ async def report(db, exc, node, default="node_failed", *, abandoned=False, expir
         plugin=node.get("plugin_name"),
         action_url=exc.action_url,
         expired=expired,
+        preserve_action_url=preserve_action_url,
     )
 
 

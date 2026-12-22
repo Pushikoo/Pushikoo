@@ -9,6 +9,7 @@ import httpx
 import pytest
 from alembic import command
 from lab import fetched
+from pushikoo_sdk.markdown import to_text
 from sqlalchemy import select, text
 from test_alert_events import notifications
 from test_auto_retry import (
@@ -346,6 +347,49 @@ async def test_newly_reached_target_does_not_inherit_processer_alert_age(lab, ti
     timer.advance(minutes=50)
     await sweep(lab)
     assert [event["kind"] for event in await lab.api("alerts")] == ["node_failed"]
+
+
+@pytest.mark.parametrize("expired", [False, True], ids=["mixed", "expired"])
+async def test_abandonment_preserves_login_url(lab, timer, expired):
+    _, a, b = await pipeline(lab, GETTER, PUSHER, OTHER)
+    url = "https://example.test/login"
+
+    async def login(data):
+        return httpx.Response(
+            502,
+            json={
+                "code": "action_required",
+                "message": "Login expired",
+                "retryable": True,
+                "action_url": url,
+            },
+        )
+
+    async def event():
+        return next(e for e in await lab.api("alerts") if e["kind"] == "action_required")
+
+    handlers = {a: login}
+    if not expired:
+        handlers[b] = reply(400)
+    lab.responses["/pusher/push"] = by_instance(**handlers)
+    await lab.run("x")
+    if expired:
+        await timer.tick(60)
+        (item,) = await rows(lab)
+        timer.current = item.created_at + timedelta(hours=24)
+        await sweep(lab)
+    alert = await event()
+    assert "已放弃" in alert["message"] and alert["action_url"] == url
+    await timer.tick(60)
+    notice = [n for n in await notifications(lab) if n.kind == "action_required"][-1]
+    assert notice.stage == ("reminder" if expired else "opened")
+    assert "已放弃" in notice.message and url in to_text(notice.message)
+
+    if not expired:
+        for key, url in [("y", "https://example.test/new"), ("z", None)]:
+            await lab.run(key)
+            current = await event()
+            assert current["id"] == alert["id"] and current["action_url"] == url
 
 
 async def test_mixed_failure_alerts_for_both_targets_without_replay(lab, timer):
