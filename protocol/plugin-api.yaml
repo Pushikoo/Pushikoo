@@ -144,7 +144,7 @@ paths:
       operationId: pushMessage
       summary: Deliver a normalized message to this pusher instance
       description: Each pusher has its own outcome. A timeout is uncertain; never automatically resend it.
-      requestBody: {$ref: '#/components/requestBodies/PushCall'}
+      requestBody: {$ref: '#/components/requestBodies/MessageCall'}
       responses:
         '200':
           description: Push accepted
@@ -178,11 +178,6 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/MessageRequest'}
-    PushCall:
-      required: true
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/PushRequest'}
   schemas:
     MigrateConfigRequest:
       type: object
@@ -343,9 +338,6 @@ components:
           type: object
           required: [files]
         message: {$ref: '#/components/schemas/Message'}
-    PushRequest:
-      allOf:
-        - $ref: '#/components/schemas/MessageRequest'
     Pushed:
       type: object
       required: [result]
