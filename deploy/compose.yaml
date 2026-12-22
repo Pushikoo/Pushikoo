@@ -74,16 +74,18 @@ x-backup-script: &backup-script |
         for f in /backups/daily-*.dump; do
           if [ -f "$$f" ]; then latest="$$f"; fi
         done
+        wait=0
         if [ -n "$$latest" ]; then
           age=$$(( $$(date -u +%s) - $$(stat -c %Y "$$latest") ))
-          if [ "$$age" -lt 86400 ]; then
-            wait=$$(( 86400 - age ))
-            if [ "$$wait" -gt 0 ]; then sleep "$$wait"; fi
-          fi
+          if [ "$$age" -lt 86400 ]; then wait=$$(( 86400 - age )); fi
+        fi
+        if [ "$$wait" -gt 600 ]; then wait=600; fi
+        if [ "$$wait" -gt 0 ]; then
+          sleep "$$wait"
+          continue
         fi
         if dump daily; then
           prune daily 14
-          sleep 86400
         else
           sleep 3600
         fi
