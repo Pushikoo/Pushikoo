@@ -102,6 +102,39 @@ async def test_partial_fetch_old_and_consecutive_failures(lab, clock):
     assert [a["kind"] for a in await lab.api("alerts")] == ["fetch_failed"]
 
 
+async def test_expired_messages_are_counted_on_the_getter_execution(lab):
+    await lab.setup(("getter", "pusher"))
+    await lab.run()
+    policy = (await lab.api("system/settings"))["policy"]
+
+    async def fetch(data):
+        results = []
+        for key in data["ids"]:
+            result = fetched([key])
+            if key.startswith("old"):
+                result["message"]["ts"] = (now() - timedelta(days=31)).isoformat()
+            results.append(result)
+        return httpx.Response(200, json={"results": results})
+
+    lab.responses["/getter/fetch"] = fetch
+    await lab.api("system/settings", {"policy": {**policy, "article_max_days": 30}}, "PATCH")
+    run = await lab.run("old-1", "old-2", "new")
+    getter, pusher = run["node_executions"]
+    assert (getter["items_in"], getter["items_out"], getter["items_expired"]) == (3, 1, 2)
+    assert getter["status"] == "success" and getter["article_max_days"] == 30
+    assert (pusher["items_expired"], pusher["article_max_days"]) == (0, None)
+    assert len(lab.sent()) == 1
+    assert not await lab.api("alerts")
+    listed = await lab.api(f"flows/instances?flow_id={lab.flow}")
+    assert listed[0]["node_executions"][0]["items_expired"] == 2
+
+    await lab.api("system/settings", {"policy": policy}, "PATCH")
+    run = await lab.run("old-1", "old-3")
+    getter = run["node_executions"][0]
+    assert (getter["items_expired"], getter["article_max_days"]) == (0, 180)
+    assert len(lab.sent()) == 2
+
+
 async def test_timeout_no_auto_replay_and_manual_dry_resend(lab):
     g, p1, p2 = await lab.setup(("getter", "pusher", "pusher"))
     await lab.run()

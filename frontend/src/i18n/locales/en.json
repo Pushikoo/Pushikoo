@@ -414,6 +414,7 @@
     "nodeTimeline": "Node timeline",
     "itemsIn": "In {{count}}",
     "itemsOut": "Out {{count}}",
+    "itemsExpired": "Skipped {{count}} older than {{days}} days",
     "baselineNote": "Baseline run: IDs were marked read without pushing.",
     "relatedItems": "Related sync items",
     "deliveryCount": "{{count}} delivery(s)",

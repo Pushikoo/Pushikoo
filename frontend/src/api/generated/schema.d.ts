@@ -1383,6 +1383,8 @@ export interface components {
         };
         /** NodeExecutionOut */
         NodeExecutionOut: {
+            /** Article Max Days */
+            article_max_days: number | null;
             /** Duration Ms */
             duration_ms: number | null;
             /** Error Message */
@@ -1401,6 +1403,8 @@ export interface components {
             instance_id: string;
             /** Instance Label */
             instance_label: string;
+            /** Items Expired */
+            items_expired: number;
             /** Items In */
             items_in: number;
             /** Items Out */

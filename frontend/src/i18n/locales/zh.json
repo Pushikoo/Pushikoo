@@ -414,6 +414,7 @@
     "nodeTimeline": "节点执行时间线",
     "itemsIn": "输入 {{count}}",
     "itemsOut": "输出 {{count}}",
+    "itemsExpired": "因超过 {{days}} 天跳过 {{count}} 条",
     "baselineNote": "本次为基线运行，仅标记已读不推送。",
     "relatedItems": "关联同步条目",
     "deliveryCount": "{{count}} 条投递",

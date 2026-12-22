@@ -181,6 +181,8 @@ class NodeExecutionOut(APIModel):
     duration_ms: int | None
     items_in: int
     items_out: int
+    items_expired: int
+    article_max_days: int | None
     message: str | None
     error_message: str | None
     retryable: bool

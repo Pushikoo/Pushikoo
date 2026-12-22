@@ -42,6 +42,8 @@ Plugin configuration is stored in plain text. The API never returns `writeOnly` 
 
 The first run of a getter in a flow records a baseline and pushes nothing. Later runs fetch IDs that the flow has not read yet. Read marks are kept per flow and getter instance.
 
+A fetched message older than `article_max_days` is marked read and not pushed, without an alert. The getter's node log counts these messages together with the limit in force.
+
 A plugin error is retried only if the plugin sets `retryable: true`.
 
 | Failure | Handling |

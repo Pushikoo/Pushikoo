@@ -904,6 +904,14 @@ function RunDetailDialog({
                         <span>
                           {t("executions.itemsOut", { count: ne.items_out })}
                         </span>
+                        {ne.items_expired > 0 && (
+                          <span>
+                            {t("executions.itemsExpired", {
+                              count: ne.items_expired,
+                              days: ne.article_max_days,
+                            })}
+                          </span>
+                        )}
                       </div>
                       {ne.message && (
                         <p className="text-xs text-muted-foreground">

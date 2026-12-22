@@ -149,18 +149,18 @@ async def consume(state, policy, run, index, result, call_id, start):
     if isinstance(result, wire.Gone):
         async with state.sessions.begin() as db:
             await source(db, run, iid, result.id, "gone")
-        return 0, None
+        return 0, None, 0
     if isinstance(result, wire.FetchError):
         error = Fault.error(result.error)
         async with state.sessions.begin() as db:
             await detail_failure(db, run, node, [result.id], error)
-        return 0, error
+        return 0, error, 0
     m = result.message
     if m.ts < now() - timedelta(days=policy.article_max_days):
         async with state.sessions.begin() as db:
             for key in result.covers:
                 await source(db, run, iid, key, "expired")
-        return 0, None
+        return 0, None, 1
     payload, refs, failures = await normalize(
         state, policy, call_id, m.model_dump(mode="json"), set(), run.image_mode == "strict"
     )
@@ -192,7 +192,7 @@ async def consume(state, policy, run, index, result, call_id, start):
         await attach(db, refs, message=msg.id, item=item.id)
         if failures:
             await alerts.issue(db, "image_degraded", image_warning(failures), iid=iid)
-    return 1, None
+    return 1, None, 0
 
 
 def unusable(exc):
@@ -222,7 +222,7 @@ async def getter(state, run, index, policy):
                 await db.execute(
                     update(FlowRun).where(FlowRun.id == run.id).values(is_baseline=True)
                 )
-                return "baseline", len(ids), 0, None
+                return "baseline", len(ids), 0, None, 0
             cutoff = now() + DETAIL_TOLERANCE
             records = await db.scalars(
                 select(SourceRecord)
@@ -241,22 +241,23 @@ async def getter(state, run, index, policy):
                 elif record.failures:
                     fresh[record.source_id] = None
         if not fresh:
-            return "success", len(ids), 0, None
+            return "success", len(ids), 0, None, 0
         # Transport-level retryable failures are distinct from per-ID errors across polls.
         delays = [min(2 ** min(n, 5), 30) for n in range(policy.getter_fetch_retries)]
         results, key = await rpc.call(state, iid, "/getter/fetch", delays, ids=list(fresh))
-        created = 0
+        created = expired = 0
         failure = None
         for result in results:
             try:
-                count, error = await consume(state, policy, run, index, result, key, start)
+                count, error, old = await consume(state, policy, run, index, result, key, start)
                 created += count
+                expired += old
                 failure = error or failure
             except (DownloadFailure, ValueError) as exc:
                 failure = Fault(unusable(exc), retryable=True)
                 async with state.sessions.begin() as db:
                     await detail_failure(db, run, node, result.covers, failure)
-        return "failed" if failure else "success", len(ids), created, failure
+        return "failed" if failure else "success", len(ids), created, failure, expired
 
 
 async def failure_persisted(db, item, index):
@@ -665,9 +666,10 @@ async def run_nodes(state, run, policy):
                     attempt=(prev or 0) + 1,
                 )
             )
+        expired = 0
         try:
             if node["role"] == "getter":
-                outcome = await getter(state, run, index, policy)
+                *outcome, expired = await getter(state, run, index, policy)
                 async with state.sessions.begin() as db:
                     await alerts.reset_failed_rounds(db, UUID(node["instance_id"]))
             else:
@@ -684,6 +686,9 @@ async def run_nodes(state, run, policy):
             record.duration_ms = elapsed(start)
             record.items_in = received
             record.items_out = produced
+            if node["role"] == "getter":
+                record.items_expired = expired
+                record.article_max_days = policy.article_max_days
             record.retryable = bool(error and error.retryable)
             record.error_message = str(error) if error else None
             did_work = did_real_work(

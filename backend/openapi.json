@@ -1685,6 +1685,17 @@
       },
       "NodeExecutionOut": {
         "properties": {
+          "article_max_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article Max Days"
+          },
           "duration_ms": {
             "anyOf": [
               {
@@ -1732,6 +1743,10 @@
           "instance_label": {
             "title": "Instance Label",
             "type": "string"
+          },
+          "items_expired": {
+            "title": "Items Expired",
+            "type": "integer"
           },
           "items_in": {
             "title": "Items In",
@@ -1799,6 +1814,8 @@
           "duration_ms",
           "items_in",
           "items_out",
+          "items_expired",
+          "article_max_days",
           "message",
           "error_message",
           "retryable"

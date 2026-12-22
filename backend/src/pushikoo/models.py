@@ -273,6 +273,9 @@ class NodeExecution(NodeIdentity, Base):
     duration_ms: Mapped[int | None] = mapped_column(sa.BigInteger)
     items_in: Mapped[int] = mapped_column(server_default="0")
     items_out: Mapped[int] = mapped_column(server_default="0")
+    # Getter only: messages skipped as older than article_max_days at that time.
+    items_expired: Mapped[int] = mapped_column(server_default="0")
+    article_max_days: Mapped[int | None]
     message: Mapped[str | None]
     error_message: Mapped[str | None]
     retryable: Mapped[bool] = mapped_column(server_default=sa.false())

@@ -219,3 +219,83 @@ describe("ExecutionsPage auto-retry hints", () => {
     unmount();
   });
 });
+
+describe("ExecutionsPage node timeline", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows messages skipped as too old only on the node that skipped them", async () => {
+    const user = userEvent.setup();
+    const node = {
+      instance_label: "pushikoo-getter-arkann / 1",
+      role: "getter" as const,
+      status: "success" as const,
+      started_at: now,
+      finished_at: now,
+      duration_ms: 1200,
+      message: null,
+      error_message: null,
+      retryable: false,
+    };
+    const run: FlowRun = {
+      ...sampleRun,
+      status: "completed",
+      item_counts: { done: 1 },
+      node_executions: [
+        {
+          ...node,
+          id: "ne-getter",
+          node_index: 0,
+          instance_id: "inst-g1",
+          items_in: 3,
+          items_out: 1,
+          items_expired: 2,
+          article_max_days: 180,
+        },
+        {
+          ...node,
+          id: "ne-pusher",
+          node_index: 1,
+          instance_id: "inst-p1",
+          instance_label: "pushikoo-pusher-onebot / demo",
+          role: "pusher",
+          items_in: 1,
+          items_out: 1,
+          items_expired: 0,
+          article_max_days: null,
+        },
+      ],
+    };
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listFlows: vi.fn().mockResolvedValue([]),
+      getSummary: vi.fn().mockResolvedValue({
+        items_failed: 0,
+        items_uncertain: 0,
+        alerts_open: 0,
+        alerts_open_critical: 0,
+        alert_deliveries_failed: 0,
+      }),
+      listFlowRuns: vi.fn().mockResolvedValue({ items: [run], total: 1 }),
+      listFlowItems: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    } as unknown as clientModule.PushikooApiClient);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TooltipProvider>
+          <Toaster>
+            <MemoryRouter initialEntries={["/executions?tab=runs"]}>
+              <ExecutionsPage />
+            </MemoryRouter>
+          </Toaster>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByText("官号"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("因超过 180 天跳过 2 条")).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/跳过 \d+ 条/)).toHaveLength(1);
+  });
+});

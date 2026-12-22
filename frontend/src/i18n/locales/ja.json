@@ -414,6 +414,7 @@
     "nodeTimeline": "ノード実行タイムライン",
     "itemsIn": "入力 {{count}}",
     "itemsOut": "出力 {{count}}",
+    "itemsExpired": "{{days}} 日より古い {{count}} 件をスキップ",
     "baselineNote": "ベースライン実行：既読記録のみ行い、配信しません。",
     "relatedItems": "関連する同期アイテム",
     "deliveryCount": "{{count}} 件配信",
