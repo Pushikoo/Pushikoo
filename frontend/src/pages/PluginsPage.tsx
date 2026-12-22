@@ -500,13 +500,26 @@ function PluginConfigDialog({
     plugin && plugin.registered ? plugin.name : null,
   );
   const saveCfg = useSavePluginConfigMutation();
-  const [draft, setDraft] = useState<unknown>({});
+  const [draftState, setDraftState] = useState<{
+    key: string | null;
+    value: unknown;
+  }>({ key: null, value: undefined });
+
+  const loadedKey =
+    plugin && cfgQuery.data
+      ? `${plugin.name}:${cfgQuery.dataUpdatedAt}`
+      : null;
 
   useEffect(() => {
-    if (cfgQuery.data) {
-      setDraft(cfgQuery.data.data);
+    if (loadedKey && cfgQuery.data) {
+      setDraftState({ key: loadedKey, value: cfgQuery.data.data });
     }
-  }, [cfgQuery.data]);
+  }, [loadedKey, cfgQuery.data]);
+
+  const draft = draftState.key === loadedKey ? draftState.value : undefined;
+  const setDraft = (next: unknown) => {
+    setDraftState({ key: loadedKey, value: next });
+  };
 
   const schema = plugin?.config_schema ?? null;
   const hasProps =
@@ -537,7 +550,7 @@ function PluginConfigDialog({
           <DialogDescription>{t("plugins.configDesc")}</DialogDescription>
         </DialogHeader>
 
-        {cfgQuery.isLoading ? (
+        {cfgQuery.isLoading || (hasProps && loadedKey && draft === undefined) ? (
           <LoadingState className="py-8" />
         ) : cfgQuery.isError ? (
           <ErrorState
@@ -550,10 +563,12 @@ function PluginConfigDialog({
           </p>
         ) : (
           plugin &&
-          schema && (
+          schema &&
+          loadedKey && (
             <ScrollArea className="-mx-4 -mb-4 max-h-[64vh] border-t border-border/60 bg-background/40">
               <div className="px-5 py-4">
                 <JsonSchemaForm
+                  key={loadedKey}
                   schema={schema}
                   value={draft}
                   onChange={setDraft}
