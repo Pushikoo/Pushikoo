@@ -146,7 +146,7 @@
     "pluginHealth": "插件状态",
     "duplicateWarning": "检测到重复实例",
     "partialErrorTitle": "部分数据加载失败",
-    "partialErrorDesc": "标记为「加载失败」的项目暂时无法获取最新数据，其余内容正常显示。"
+    "partialErrorDesc": "标为「加载失败」的内容没有取到，其他内容可能不是最新的。"
   },
   "plugins": {
     "title": "插件状态",

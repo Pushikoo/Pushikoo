@@ -146,7 +146,7 @@
     "pluginHealth": "Plugin status",
     "duplicateWarning": "Duplicate instance detected",
     "partialErrorTitle": "Some overview data failed to load",
-    "partialErrorDesc": "Sections marked as failed could not be loaded. Other sections remain available."
+    "partialErrorDesc": "Sections marked \"Failed to load\" are unavailable; other sections may be out of date."
   },
   "plugins": {
     "title": "Plugins",

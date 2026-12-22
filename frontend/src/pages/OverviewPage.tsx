@@ -94,16 +94,27 @@ export function OverviewPage() {
   const runsQuery = useFlowRunsQuery({ limit: 6, offset: 0 });
   const summaryQuery = useSummaryQuery();
 
-  const isLoading =
-    pluginsQuery.isLoading ||
-    flowsQuery.isLoading ||
-    runsQuery.isLoading ||
-    instancesQuery.isLoading ||
-    summaryQuery.isLoading;
+  const isInitialLoading = (q: {
+    data: unknown;
+    errorUpdateCount: number;
+    isLoading: boolean;
+  }) => q.isLoading && q.data === undefined && q.errorUpdateCount === 0;
 
-  if (isLoading) {
+  if (
+    isInitialLoading(pluginsQuery) ||
+    isInitialLoading(flowsQuery) ||
+    isInitialLoading(runsQuery) ||
+    isInitialLoading(instancesQuery) ||
+    isInitialLoading(summaryQuery)
+  ) {
     return <OverviewSkeleton />;
   }
+
+  const hasFailedWithoutData = (q: {
+    data: unknown;
+    isError: boolean;
+    errorUpdateCount: number;
+  }) => q.data === undefined && (q.isError || q.errorUpdateCount > 0);
 
   const failedQueries = [
     pluginsQuery,
@@ -112,14 +123,13 @@ export function OverviewPage() {
     cronsQuery,
     runsQuery,
     summaryQuery,
-  ].filter((q) => q.isError);
-  const pluginsFailed = pluginsQuery.isError && pluginsQuery.data === undefined;
-  const instancesFailed =
-    instancesQuery.isError && instancesQuery.data === undefined;
-  const flowsFailed = flowsQuery.isError && flowsQuery.data === undefined;
-  const cronsFailed = cronsQuery.isError && cronsQuery.data === undefined;
-  const runsFailed = runsQuery.isError && runsQuery.data === undefined;
-  const summaryFailed = summaryQuery.isError && summaryQuery.data === undefined;
+  ].filter((q) => q.isError || hasFailedWithoutData(q));
+  const pluginsFailed = hasFailedWithoutData(pluginsQuery);
+  const instancesFailed = hasFailedWithoutData(instancesQuery);
+  const flowsFailed = hasFailedWithoutData(flowsQuery);
+  const cronsFailed = hasFailedWithoutData(cronsQuery);
+  const runsFailed = hasFailedWithoutData(runsQuery);
+  const summaryFailed = hasFailedWithoutData(summaryQuery);
   const isRetryingFailed = failedQueries.some((q) => q.isFetching);
 
   const handleRetryFailed = () => {

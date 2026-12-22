@@ -198,14 +198,81 @@ describe("OverviewPage partial query failures", () => {
 
     expect(await screen.findByText("1 不确定 · 2 失败")).toBeInTheDocument();
 
-    // Next refetch fails, but cached data must remain visible
+    // Next refetch fails, cached data must remain visible AND top banner must explain stale state
     mocks.getSummary.mockRejectedValueOnce(new Error("transient outage"));
     await act(async () => {
       await qc.refetchQueries({ queryKey: queryKeys.summary });
     });
 
+    expect(
+      await screen.findByText(
+        "标为「加载失败」的内容没有取到，其他内容可能不是最新的。",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("1 不确定 · 2 失败")).toBeInTheDocument();
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.queryByText("加载失败")).not.toBeInTheDocument();
+  });
+
+  it("keeps healthy cards, 加载失败 placeholders, and a disabled retry button while retrying a failed query", async () => {
+    const user = userEvent.setup();
+    const mocks = makeBaseMocks();
+    let resolveRetry!: (val: {
+      items_failed: number;
+      items_uncertain: number;
+      alerts_open: number;
+      alerts_open_critical: number;
+      alert_deliveries_failed: number;
+    }) => void;
+    const pendingRetry = new Promise<{
+      items_failed: number;
+      items_uncertain: number;
+      alerts_open: number;
+      alerts_open_critical: number;
+      alert_deliveries_failed: number;
+    }>((resolve) => {
+      resolveRetry = resolve;
+    });
+
+    mocks.getSummary
+      .mockRejectedValueOnce(new Error("summary boom"))
+      .mockImplementationOnce(() => pendingRetry);
+
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue(
+      mocks as unknown as clientModule.PushikooApiClient,
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderOverview(qc);
+
+    expect(await screen.findByText("部分数据加载失败")).toBeInTheDocument();
+    expect(screen.getAllByText("加载失败")).toHaveLength(2);
+
+    // Click Retry while 2nd request stays pending
+    await user.click(screen.getByRole("button", { name: "重试" }));
+
+    // Healthy cards MUST NOT disappear into skeleton
+    expect(screen.getByText("0 个定时任务启用中")).toBeInTheDocument();
+    expect(screen.getByText("全部在线")).toBeInTheDocument();
+    // Failed cards & top banner stay visible with Retry disabled
+    expect(screen.getByText("部分数据加载失败")).toBeInTheDocument();
+    expect(screen.getAllByText("加载失败")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "重试" })).toBeDisabled();
+
+    // Once retry resolves, cards recover cleanly
+    await act(async () => {
+      resolveRetry({
+        items_failed: 7,
+        items_uncertain: 2,
+        alerts_open: 5,
+        alerts_open_critical: 1,
+        alert_deliveries_failed: 0,
+      });
+      await pendingRetry;
+    });
+
+    expect(await screen.findByText("2 不确定 · 7 失败")).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.queryByText("部分数据加载失败")).not.toBeInTheDocument();
   });
 });
