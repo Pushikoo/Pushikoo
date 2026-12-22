@@ -27,6 +27,7 @@ class Fault(Exception):
         action_url=None,
         uncertain=False,
         migration_pending=False,
+        from_plugin=False,
     ):
         super().__init__(message)
         self.code = code
@@ -34,6 +35,7 @@ class Fault(Exception):
         self.action_url = action_url
         self.uncertain = uncertain
         self.migration_pending = migration_pending
+        self.from_plugin = from_plugin
 
     @property
     def stored_code(self):
@@ -41,13 +43,30 @@ class Fault(Exception):
         return "migration_pending" if self.migration_pending else self.code
 
     @classmethod
-    def error(cls, error):
-        return cls(error.message, error.code, error.retryable, error.action_url)
+    def error(cls, error, *, pushing=False):
+        uncertain = pushing and error.code == "push_uncertain"
+        return cls(
+            error.message,
+            error.code,
+            error.retryable and not uncertain,
+            error.action_url,
+            uncertain=uncertain,
+            from_plugin=True,
+        )
+
+    @property
+    def replayable(self):
+        # Persist the decision before losing the origin of an open-set plugin code.
+        return not self.uncertain and (self.retryable or temporary(self))
 
 
-def temporary(code, uncertain):
-    """Whether a failure surely delivered nothing and ends by itself."""
-    return not uncertain and code in ("plugin_offline", "draining", "migration_pending")
+def temporary(fault):
+    return not fault.from_plugin and fault.stored_code in (
+        "plugin_offline",
+        "plugin_unreachable",
+        "draining",
+        "migration_pending",
+    )
 
 
 def online(state, plugin):
@@ -175,11 +194,11 @@ async def send(state, operation, prepared):
             error = wire.Error.model_validate_json(response.content)
             if response.status_code == 503 and error.code == "draining":
                 raise Fault("Plugin restarting", "draining", True)
-            raise Fault.error(error)
+            raise Fault.error(error, pushing=pushing)
         return validate(operation, response.json(), payload.get("ids"))
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         # No connection, so the plugin cannot have received the request.
-        raise Fault("Plugin unreachable", "plugin_offline") from exc
+        raise Fault("Plugin unreachable", "plugin_unreachable", retryable=True) from exc
     except (httpx.TimeoutException, TimeoutError) as exc:
         raise Fault("Plugin timed out", uncertain=pushing) from exc
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
@@ -227,6 +246,6 @@ async def call(state, iid, operation, delays=(), **kwargs):
         try:
             return await send(state, operation, prepared), prepared[3]["context"]["call_id"]
         except Fault as exc:
-            if not exc.retryable or attempt == len(delays):
+            if not exc.retryable or exc.code == "action_required" or attempt == len(delays):
                 raise
             await asyncio.sleep(delays[attempt])

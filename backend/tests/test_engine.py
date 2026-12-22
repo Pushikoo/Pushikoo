@@ -56,7 +56,7 @@ async def test_manual_subset_and_new_getter_baseline(lab):
     assert await lab.api("flows") == []
 
 
-async def test_partial_fetch_old_and_consecutive_failures(lab):
+async def test_partial_fetch_old_and_consecutive_failures(lab, clock):
     await lab.setup()
     await lab.run()
 
@@ -79,7 +79,8 @@ async def test_partial_fetch_old_and_consecutive_failures(lab):
         return httpx.Response(200, json={"results": results})
 
     lab.responses["/getter/fetch"] = mixed
-    for _ in range(4):
+    for minutes in (0, 5, 3 * 24 * 60, 3 * 24 * 60 + 5):
+        clock[0] = timedelta(minutes=minutes)
         await lab.run("gone", "retry", "old", "ok")
     assert len(lab.sent()) == 1
     assert [r["ids"] for p, r in lab.calls if p == "/getter/fetch"] == [

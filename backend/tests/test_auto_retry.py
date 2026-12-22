@@ -121,19 +121,19 @@ async def test_offline_processer_is_replayed_through_the_rest_of_the_flow(lab, c
 
 
 @pytest.mark.parametrize("error", [httpx.ConnectError, httpx.ConnectTimeout])
-async def test_no_connection_is_offline_and_replayed(lab, clock, error):
+async def test_no_connection_is_unreachable_and_replayed(lab, timer, error):
     await pipeline(lab, GETTER, PUSHER)
     lab.responses["/pusher/push"] = fail(error)
     run = await lab.run("a")
     (item,) = await lab.items(run)
     (target,) = item["deliveries"]
     assert run["status"] == "failed" and target["status"] == "failed"
-    assert item["error_code"] == "plugin_offline" and item["auto_retry_at"]
+    assert item["error_code"] == "plugin_unreachable" and item["auto_retry_at"]
     lab.responses.clear()
-    clock[0] = timedelta(seconds=31)
+    timer.advance(seconds=31)
     await sweep(lab)
     assert [i.status for i in await rows(lab)] == ["retried", "done"]
-    assert len(lab.sent()) == 2  # The refused attempt and the delivered one.
+    assert len(lab.sent()) == 4  # Three refused attempts and one successful replay.
 
 
 @pytest.mark.parametrize("error", [httpx.ReadTimeout, httpx.ReadError, httpx.RemoteProtocolError])
@@ -329,42 +329,42 @@ async def test_item_older_than_a_day_is_left_to_the_user(lab, clock, back):
     assert not await retry_runs(lab) and not lab.sent()
 
 
-async def test_replays_keep_the_original_day_limit(lab, clock):
+async def test_replays_keep_the_original_day_limit(lab, timer):
     await pipeline(lab, GETTER, PUSHER)
     lab.responses["/pusher/push"] = fail(httpx.ConnectError)
     await lab.run("a")
 
     async def a_day_passes(data):
-        clock[0] = timedelta(hours=24, seconds=1)
+        timer.advance(minutes=1, seconds=1)
         raise httpx.ConnectError("refused")
 
     lab.responses["/pusher/push"] = a_day_passes
-    clock[0] = timedelta(hours=23, minutes=59)
+    timer.advance(hours=23, minutes=59)
     await sweep(lab)
     old, new = await rows(lab)
-    assert (new.status, new.error_code, new.auto_retry_at) == ("failed", "plugin_offline", None)
+    assert (new.status, new.error_code, new.auto_retry_at) == ("failed", "plugin_unreachable", None)
     assert new.auto_retry_since == old.created_at
 
 
-async def test_backoff_and_five_replays_at_most(lab, clock):
+async def test_backoff_caps_delay_not_replays(lab, timer):
     await pipeline(lab, GETTER, PUSHER)
     lab.responses["/pusher/push"] = fail(httpx.ConnectError)
     await lab.run("a")
     delays = []
-    for hour in range(1, 9):
+    for _ in range(8):
         item = (await rows(lab))[-1]
         if item.auto_retry_at:
             async with lab.state.sessions() as db:
                 run = await db.get(FlowRun, item.run_id)
             delays.append((item.auto_retry_at - run.finished_at).total_seconds())
-        clock[0] = timedelta(hours=hour)
+        timer.advance(hours=1)
         await sweep(lab)
-    assert delays == [30, 60, 120, 240, 480]
+    assert delays == [30, 60, 120, 240, 480, 960, 1920, 3600]
     items = await rows(lab)
-    assert len(lab.sent()) == len(items) == 6
-    assert [i.auto_retries for i in items] == list(range(6))
-    assert [i.status for i in items] == ["retried"] * 5 + ["failed"]
-    assert items[-1].auto_retry_at is None
+    assert len(items) == 9 and len(lab.sent()) == 3 * len(items)
+    assert [i.auto_retries for i in items] == list(range(9))
+    assert [i.status for i in items] == ["retried"] * 8 + ["failed"]
+    assert items[-1].auto_retry_at is not None
     assert {i.auto_retry_since for i in items[1:]} == {items[0].created_at}
 
 

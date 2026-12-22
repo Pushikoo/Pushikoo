@@ -4,12 +4,13 @@ import asyncio
 import json
 import secrets
 from datetime import timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from test_auth_and_api import client_for
 
-from pushikoo import alerts, engine, runtime
+from pushikoo import alerts, engine, markdown, rpc, runtime
 from pushikoo.rpc import now
 
 
@@ -200,6 +201,25 @@ async def alert_clock(lab, monkeypatch):
     monkeypatch.setattr(alerts, "now", lambda: clock.current)
     monkeypatch.setattr(runtime, "now", lambda: clock.current)
     return clock
+
+
+@pytest.fixture
+async def timer(alert_clock, monkeypatch):
+    monkeypatch.setattr(engine, "now", lambda: alert_clock.current)
+    alert_clock.sleeps = []
+
+    async def sleep(seconds):
+        alert_clock.sleeps.append(seconds)
+        alert_clock.advance(seconds=seconds)
+        await asyncio.sleep(0)
+
+    for module in (engine, rpc, markdown):
+        monkeypatch.setattr(
+            module,
+            "asyncio",
+            SimpleNamespace(sleep=sleep, timeout=asyncio.timeout, to_thread=asyncio.to_thread),
+        )
+    return alert_clock
 
 
 @pytest.fixture

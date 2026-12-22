@@ -6,7 +6,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from pushikoo_sdk.markdown import escape
-from sqlalchemy import delete, exists, or_, select, text, update
+from sqlalchemy import case, delete, exists, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .models import (
@@ -21,6 +21,7 @@ from .models import (
     FlowRun,
     Instance,
     Plugin,
+    SourceRecord,
     SystemSettings,
 )
 from .rpc import Fault, now, prepare, send
@@ -28,6 +29,8 @@ from .rpc import Fault, now, prepare, send
 MERGE_WINDOW = timedelta(seconds=60)
 ESCALATION_AFTER = timedelta(minutes=10)
 REMINDER_AFTER = timedelta(hours=6)
+RETRY_ALERT_AFTER = timedelta(hours=1)
+ABANDONED = "已放弃："
 EVENT_RETENTION = timedelta(days=30)
 ONE_SHOT_RETENTION = timedelta(hours=24)
 
@@ -42,8 +45,8 @@ SUGGESTIONS = {
     "plugin_offline": "请检查插件容器是否在运行。",
     "config_invalid": "请打开插件配置并修正错误。",
     "action_required": "请按链接完成人工处理。",
-    "fetch_failed": "请检查抓取插件和来源；失败内容不会自动补发。",
-    "node_failed": "请检查流程执行记录；失败内容不会自动补发。",
+    "fetch_failed": "请检查抓取插件和来源；临时失败会自动重试，最长 3 天。",
+    "node_failed": "请检查流程执行记录；临时失败会自动重试，最长 24 小时。",
     "push_uncertain": "请检查推送插件的投递状态。",
     "duplicate_instance": "请停止重复运行的插件实例。",
     "image_degraded": "请检查图片来源或网络设置。",
@@ -120,6 +123,7 @@ def _reason(message):
     return {
         "Three missed heartbeats": "连续三次心跳未收到",
         "Plugin unavailable": "插件不可用",
+        "Plugin unreachable": "主程序无法连接插件，请检查插件地址和网络",
         "Plugin timed out": "插件请求超时",
         "Run or recovery timed out": "流程或恢复等待超时",
     }.get(message, message)
@@ -211,7 +215,9 @@ async def _make_notification(db, events, stage):
     return notification
 
 
-async def issue(db, kind, message, *, plugin=None, iid=None, flow=None, action_url=None):
+async def issue(
+    db, kind, message, *, plugin=None, iid=None, flow=None, action_url=None, expired=False
+):
     if iid and not plugin:
         instance = await db.get(Instance, iid)
         plugin = instance.plugin_name if instance else None
@@ -220,6 +226,17 @@ async def issue(db, kind, message, *, plugin=None, iid=None, flow=None, action_u
     message = _reason(message)
     severity = _severity(kind)
     key = _merge_key(kind, plugin, iid, flow)
+    # A later transient failure in the same batch must not hide a final loss.
+    updated_message = message
+    if not message.startswith(ABANDONED) and kind in (
+        "fetch_failed",
+        "node_failed",
+        "action_required",
+    ):
+        updated_message = case(
+            (Alert.pending_stage.is_not(None) & Alert.message.startswith(ABANDONED), Alert.message),
+            else_=message,
+        )
     stmt = (
         insert(Alert)
         .values(
@@ -244,8 +261,8 @@ async def issue(db, kind, message, *, plugin=None, iid=None, flow=None, action_u
             index_elements=["merge_key"],
             index_where=text("status = 'open'"),
             set_={
-                "message": message,
-                "action_url": action_url,
+                "message": updated_message,
+                "action_url": Alert.action_url if expired and not action_url else action_url,
                 "occurrence_count": Alert.occurrence_count + 1,
                 "last_occurred_at": now(),
                 "severity": "critical" if severity == "critical" else Alert.severity,
@@ -254,23 +271,35 @@ async def issue(db, kind, message, *, plugin=None, iid=None, flow=None, action_u
         .returning(Alert.id)
     )
     alert_id = await db.scalar(stmt)
-    return await db.get(Alert, alert_id)
+    row = await db.get(Alert, alert_id, populate_existing=True)
+    if (
+        expired
+        and row.last_notified_at
+        and not row.pending_stage
+        and now() - row.last_notified_at >= RETRY_ALERT_AFTER
+    ):
+        row.pending_stage = "reminder"
+        row.pending_since = now()
+    return row
 
 
-async def report(db, exc, node, default="node_failed"):
-    code = exc.code if isinstance(exc, Fault) else default
-    kind = (
-        code
-        if code in ("action_required", "plugin_offline", "config_invalid", "push_uncertain")
-        else default
-    )
+async def report(db, exc, node, default="node_failed", *, abandoned=False, expired=False):
+    kind = default
+    if exc.uncertain:
+        kind = "push_uncertain"
+    elif exc.code in ("action_required", "config_invalid"):
+        kind = exc.code
+    elif exc.code == "plugin_offline" and not exc.from_plugin:
+        kind = "plugin_offline"
+    message = _reason(str(exc))
     await issue(
         db,
         kind,
-        str(exc),
+        ABANDONED + message if abandoned else message,
         iid=node.get("instance_id"),
         plugin=node.get("plugin_name"),
-        action_url=getattr(exc, "action_url", None),
+        action_url=exc.action_url,
+        expired=expired,
     )
 
 
@@ -294,7 +323,18 @@ async def resolve(db, alert, *, notify=True):
     return alert
 
 
-async def resolve_instance(db, iid, kinds=("action_required", "fetch_failed", "node_failed")):
+async def resolve_instance(db, iid, *, getter=False):
+    kinds = ("action_required", "fetch_failed", "node_failed")
+    if getter and await db.scalar(
+        select(
+            exists().where(
+                SourceRecord.getter_instance_id == iid,
+                SourceRecord.read_at.is_(None),
+                SourceRecord.failures > 0,
+            )
+        )
+    ):
+        kinds = ("node_failed",)
     rows = list(
         await db.scalars(
             select(Alert).where(
@@ -495,7 +535,7 @@ async def notify(state, key, manual=False):
             lock.release()
     except (TimeoutError, Fault, ValueError) as exc:
         error = str(exc) or "Recipient lock timeout"
-        terminal = isinstance(exc, Fault) and not exc.retryable and exc.code != "plugin_offline"
+        terminal = isinstance(exc, Fault) and not exc.replayable
     finally:
         state.sending_alerts.discard(delivery.lease_id)
     async with state.sessions.begin() as db:

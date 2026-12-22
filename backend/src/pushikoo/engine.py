@@ -31,7 +31,9 @@ log = logging.getLogger(__name__)
 
 STUCK_AFTER = timedelta(seconds=60)
 AUTO_RETRY_DELAY = timedelta(seconds=30)
-AUTO_RETRY_LIMIT = 5
+AUTO_RETRY_CAP = timedelta(hours=1)
+DETAIL_WINDOW = timedelta(days=3)
+DETAIL_TOLERANCE = timedelta(seconds=30)
 AUTO_RETRY_WINDOW = timedelta(hours=24)
 AUTO_RETRY_BATCH = 20
 
@@ -78,6 +80,7 @@ def snapshot(
             **identity(run.nodes[index], index),
             item_id=item.id,
             status=status,
+            recorded_at=now(),
             payload=item.payload if payload is None else payload,
             duration_ms=elapsed(start),
             call_id=call_id,
@@ -94,15 +97,47 @@ async def source(db, run, iid, key, reason=None, error=None):
     if not rec:
         rec = SourceRecord(flow_id=run.flow_id, getter_instance_id=iid, source_id=key, failures=0)
         db.add(rec)
+    current = now()
     if error:
         rec.failures += 1
-        rec.last_error = error.message
-        if not error.retryable or rec.failures >= 3:
+        rec.last_error = str(error)
+        if error.retryable:
+            rec.first_failed_at = rec.first_failed_at or current
+            deadline = rec.first_failed_at + DETAIL_WINDOW
+            if current < deadline:
+                cap = 30 if error.code == "action_required" else 360
+                minutes = min(5 * 2 ** min(rec.failures - 1, 7), cap)
+                rec.next_attempt_at = min(current + timedelta(minutes=minutes), deadline)
+            else:
+                reason = "failed"
+        else:
             reason = "failed"
     if reason:
-        rec.read_at = now()
+        rec.read_at = current
         rec.reason = reason
+        rec.next_attempt_at = None
     return rec
+
+
+async def detail_failure(db, run, node, ids, error):
+    if error.code == "draining":
+        return
+    iid = UUID(node["instance_id"])
+    records = [await source(db, run, iid, key, error=error) for key in ids]
+    abandoned = any(r.read_at for r in records)
+    if (
+        abandoned
+        or error.code == "action_required"
+        or any(now() - r.first_failed_at >= alerts.RETRY_ALERT_AFTER for r in records)
+    ):
+        await alerts.report(
+            db,
+            error,
+            node,
+            "fetch_failed",
+            abandoned=abandoned,
+            expired=abandoned and error.retryable,
+        )
 
 
 async def consume(state, policy, run, index, result, call_id, start):
@@ -113,13 +148,10 @@ async def consume(state, policy, run, index, result, call_id, start):
             await source(db, run, iid, result.id, "gone")
         return 0, None
     if isinstance(result, wire.FetchError):
-        error = result.error
+        error = Fault.error(result.error)
         async with state.sessions.begin() as db:
-            if error.code != "draining":
-                rec = await source(db, run, iid, result.id, error=error)
-                if rec.read_at or error.code == "action_required":
-                    await alerts.report(db, Fault.error(error), node, "fetch_failed")
-        return 0, Fault.error(error)
+            await detail_failure(db, run, node, [result.id], error)
+        return 0, error
     m = result.message
     if m.ts < now() - timedelta(days=policy.article_max_days):
         async with state.sessions.begin() as db:
@@ -181,22 +213,28 @@ async def getter(state, run, index, policy):
                     update(FlowRun).where(FlowRun.id == run.id).values(is_baseline=True)
                 )
                 return "baseline", len(ids), 0, None
-            seen = set(
-                await db.scalars(
-                    select(SourceRecord.source_id).where(
-                        SourceRecord.flow_id == run.flow_id,
-                        SourceRecord.getter_instance_id == iid,
-                        SourceRecord.read_at.is_not(None),
-                        SourceRecord.source_id.in_(ids),
-                    )
+            cutoff = now() + DETAIL_TOLERANCE
+            records = await db.scalars(
+                select(SourceRecord)
+                .where(
+                    SourceRecord.flow_id == run.flow_id,
+                    SourceRecord.getter_instance_id == iid,
+                    SourceRecord.source_id.in_(ids)
+                    | (SourceRecord.read_at.is_(None) & (SourceRecord.failures > 0)),
                 )
+                .order_by(SourceRecord.source_id)
             )
-        fresh = [k for k in ids if k not in seen]
+            fresh = dict.fromkeys(ids)
+            for record in records:
+                if record.read_at or (record.next_attempt_at and record.next_attempt_at > cutoff):
+                    fresh.pop(record.source_id, None)
+                elif record.failures:
+                    fresh[record.source_id] = None
         if not fresh:
             return "success", len(ids), 0, None
         # Transport-level retryable failures are distinct from per-ID errors across polls.
         delays = [min(2 ** min(n, 5), 30) for n in range(policy.getter_fetch_retries)]
-        results, key = await rpc.call(state, iid, "/getter/fetch", delays, ids=fresh)
+        results, key = await rpc.call(state, iid, "/getter/fetch", delays, ids=list(fresh))
         created = 0
         failure = None
         for result in results:
@@ -204,13 +242,50 @@ async def getter(state, run, index, policy):
                 count, error = await consume(state, policy, run, index, result, key, start)
                 created += count
                 failure = error or failure
-            except (DownloadFailure, ValueError) as exc:
-                failure = Fault(
-                    "Message normalization failed", retryable=isinstance(exc, DownloadFailure)
-                )
+            except (DownloadFailure, ValueError):
+                failure = Fault("Message normalization failed", retryable=True)
                 async with state.sessions.begin() as db:
-                    await alerts.report(db, failure, node, "fetch_failed")
+                    await detail_failure(db, run, node, result.covers, failure)
         return "failed" if failure else "success", len(ids), created, failure
+
+
+async def failure_persisted(db, item, index):
+    # A processer can block a later position for hours before its very first failure.
+    # Follow only automatic parents and count failures of this exact position.
+    if not item.auto_retries:
+        return False
+    columns = (FlowItem.id, FlowItem.run_id, FlowItem.auto_retries)
+    chain = select(*columns).where(FlowItem.id == item.id).cte(recursive=True)
+    chain = chain.union_all(
+        select(*columns)
+        .select_from(chain)
+        .join(FlowRun, FlowRun.id == chain.c.run_id)
+        .join(FlowItem, FlowItem.run_id == FlowRun.parent_run_id)
+        .where(chain.c.auto_retries > 0, FlowItem.retried_by_run_id == chain.c.run_id)
+    )
+    overdue = (
+        select(NodeSnapshot.id)
+        .join(chain, chain.c.id == NodeSnapshot.item_id)
+        .where(
+            NodeSnapshot.node_index == index,
+            NodeSnapshot.status == "failed",
+            NodeSnapshot.recorded_at <= now() - alerts.RETRY_ALERT_AFTER,
+        )
+    )
+    return await db.scalar(select(overdue.exists()))
+
+
+async def report_downstream(db, item, index, failure, node):
+    # A mixed failure can still cancel replay in finish, even before the threshold.
+    if (
+        not failure.replayable
+        or failure.code in ("action_required", "config_invalid")
+        or (failure.code == "plugin_offline" and not failure.from_plugin)
+        or await failure_persisted(db, item, index)
+    ):
+        await alerts.report(
+            db, failure, node, abandoned=not failure.replayable and not failure.uncertain
+        )
 
 
 async def process(state, run, index, item, policy):
@@ -259,10 +334,10 @@ async def process(state, run, index, item, policy):
             current.status = "failed"
             current.last_error = str(failure)
             current.error_code = failure.stored_code
-            current.retryable = failure.retryable
+            current.retryable = failure.replayable
             current.cursor = index
             snapshot(db, run, index, current, "failed", start, key, error=str(failure))
-            await alerts.report(db, failure, node)
+            await report_downstream(db, current, index, failure, node)
         return False, failure
 
 
@@ -320,7 +395,7 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
             delivery.last_error = str(preflight_error)
             delivery.error_code = preflight_error.stored_code
             delivery.finished_at = now()
-            delivery.retryable = False
+            delivery.retryable = preflight_error.replayable
             snapshot(
                 db,
                 run,
@@ -332,7 +407,7 @@ async def mark_delivery(state, run, index, item, node, key, start, preflight_err
                 attempt=delivery.attempts + 1,
                 payload=delivery.payload,
             )
-            await alerts.report(db, preflight_error, node)
+            await report_downstream(db, current, index, preflight_error, node)
             return False
         delivery.call_id = key
         delivery.attempts += 1
@@ -380,9 +455,14 @@ async def push(state, run, index, item):
                 record.finished_at = now()
                 record.last_error = str(failure) if failure else None
                 record.error_code = failure.stored_code if failure else None
-                record.retryable = bool(failure and failure.retryable)
-                # Only an explicit retryable rejection is safe to replay. A lost ACK is not.
-                retry = record.retryable and not failure.uncertain and record.attempts < 3
+                record.retryable = bool(failure and failure.replayable)
+                retry = bool(
+                    failure
+                    and failure.retryable
+                    and not failure.uncertain
+                    and failure.code != "action_required"
+                    and record.attempts < 3
+                )
                 if failure:
                     outcome = "uncertain" if failure.uncertain else "failed"
                     record.status = "pending" if retry else outcome
@@ -399,12 +479,7 @@ async def push(state, run, index, item):
                         payload=record.payload,
                     )
                     if not retry:
-                        await alerts.report(
-                            db,
-                            failure,
-                            node,
-                            "push_uncertain" if failure.uncertain else "node_failed",
-                        )
+                        await report_downstream(db, current, index, failure, node)
                 else:
                     record.status = "sent"
                     snapshot(
@@ -453,6 +528,24 @@ async def downstream(state, run, index, policy):
     return status, len(items), count, failure
 
 
+async def report_abandoned(db, run, reasons, *, expired):
+    for index, code, message, replayable in reasons:
+        if not replayable and not expired:
+            continue  # Already reported at the node.
+        if not expired and code in ("plugin_offline", "migration_pending", "config_invalid"):
+            continue  # Already reported against the plugin.
+        failure = Fault(message, "action_required" if code == "action_required" else "node_failed")
+        await alerts.report(db, failure, run.nodes[index], abandoned=True, expired=expired)
+
+
+def failed_deliveries(deliveries):
+    return [
+        (d.node_index, d.error_code, d.last_error, d.retryable)
+        for d in deliveries
+        if d.status == "failed"
+    ]
+
+
 async def finish(db, run, abort=None):
     current = now()
     for item in await db.scalars(
@@ -467,12 +560,11 @@ async def finish(db, run, abort=None):
                 .order_by(PushDelivery.node_index)
             )
         )
-        # Every reason the item failed: the processer, each failed delivery and an abort.
-        reasons = [item.error_code] if item.status == "failed" else []
-        reasons += [d.error_code for d in deliveries if d.status == "failed"]
-        if abort and item.status == "pending" and item.cursor < len(run.nodes):
-            reasons.append(None)
-        uncertain = any(d.status == "uncertain" for d in deliveries)
+        # Keep the processer failure before the displayed error is replaced by a delivery.
+        reasons = failed_deliveries(deliveries)
+        if item.status == "failed":
+            reasons.append((item.cursor, item.error_code, item.last_error, item.retryable))
+        interrupted_item = abort and item.status == "pending" and item.cursor < len(run.nodes)
         problem = next((d for d in deliveries if d.status == "uncertain"), None) or next(
             (d for d in deliveries if d.status == "failed"), None
         )
@@ -492,16 +584,22 @@ async def finish(db, run, abort=None):
                 item.retryable = True
             else:
                 item.status = "done"
-        if (
-            item.status == "failed"
-            and reasons
-            and all(rpc.temporary(code, uncertain) for code in reasons)
-            and not run.push_dry_run
-            and not item.push_dry_run
-            and item.auto_retries < AUTO_RETRY_LIMIT
-            and current - (item.auto_retry_since or item.created_at) < AUTO_RETRY_WINDOW
-        ):
-            item.auto_retry_at = current + AUTO_RETRY_DELAY * 2**item.auto_retries
+        if reasons:
+            since = item.auto_retry_since or item.created_at
+            deadline = since + AUTO_RETRY_WINDOW
+            eligible = (
+                item.status == "failed"
+                and not interrupted_item
+                and not run.push_dry_run
+                and not item.push_dry_run
+                and all(replayable for _, _, _, replayable in reasons)
+            )
+            expired = eligible and current >= deadline
+            if eligible and not expired:
+                delay = min(AUTO_RETRY_DELAY * 2 ** min(item.auto_retries, 7), AUTO_RETRY_CAP)
+                item.auto_retry_at = min(current + delay, deadline)
+            else:
+                await report_abandoned(db, run, reasons, expired=expired)
     statuses = set(await db.scalars(select(FlowItem.status).where(FlowItem.run_id == run.id)))
     failed = await db.scalar(
         select(NodeExecution.id)
@@ -582,7 +680,9 @@ async def run_nodes(state, run, policy):
                 await db.scalar(select(FlowRun.push_dry_run).where(FlowRun.id == run.id)),
             )
             if did_work:
-                await alerts.resolve_instance(db, UUID(node["instance_id"]))
+                await alerts.resolve_instance(
+                    db, UUID(node["instance_id"]), getter=node["role"] == "getter"
+                )
             await advance(db, run.id, index)
     async with state.sessions.begin() as db:
         current = await db.get(FlowRun, run.id)
@@ -709,6 +809,24 @@ async def retry_due(state, key):
         if not item or item.status != "failed" or not item.auto_retry_at:
             return None
         if now() - (item.auto_retry_since or item.created_at) >= AUTO_RETRY_WINDOW:
+            run = await db.get(FlowRun, item.run_id)
+            reasons = failed_deliveries(
+                await db.scalars(select(PushDelivery).where(PushDelivery.item_id == item.id))
+            )
+            if not reasons:
+                reasons.append((item.cursor, item.error_code, item.last_error, True))
+            elif item.cursor < len(run.nodes) and run.nodes[item.cursor]["role"] == "processer":
+                # A delivery masks a later failed processer's display error.
+                error = await db.scalar(
+                    select(NodeSnapshot.error).where(
+                        NodeSnapshot.item_id == item.id,
+                        NodeSnapshot.node_index == item.cursor,
+                        NodeSnapshot.status == "failed",
+                    )
+                )
+                if error:
+                    reasons.append((item.cursor, None, error, True))
+            await report_abandoned(db, run, reasons, expired=True)
             item.auto_retry_at = None
             await db.commit()
             return None
@@ -719,7 +837,7 @@ async def retry_due(state, key):
 
 
 async def auto_retry(state):
-    """Replay items that failed only because a plugin was temporarily unavailable."""
+    """Replay due items whose failures were all safe to retry."""
     async with state.sessions() as db:
         keys = list(
             await db.scalars(
