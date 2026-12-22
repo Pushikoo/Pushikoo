@@ -36,7 +36,7 @@ HTTP 503 仅表示插件正在 drain（错误码 `draining`）；是否重试以
 - `context` 里的 ID 是不透明字符串，`deadline`、`message.ts` 为带时区的 RFC 3339 时间。`timezone` 是主程序当前系统设置中的 IANA 时区，供插件按用户时区渲染；设置变化后的下一次调用立即使用新值。`proxy` 是按协议名索引的代理 URL 字典或 null；`public_ui_url` 是带末尾斜杠的页面根地址或 null。涉及输入消息的请求必须有 `context.files`，无引用时为 `{}`。
 - `list` 直接返回 ID 数组。宿主按 `(流程, getter 实例, 来源 ID)` 去重，每个流程内的 getter 第一次只建基线。`fetch` 必须可冷调用；`results` 的每个 message 满足 `id == message.source_id`，`covers` 含该 ID。所有 covers 及 gone/error 的单个 ID **不重不漏地覆盖请求 IDs**，被聚合的其他 ID 不另列。该跨对象约束由工具补充验证。整批失败走 HTTP 错误；部分失败用 HTTP 200，单项 `{"id":"…","status":"error","error":{"code":"…","message":"…","retryable":true}}`。
 - Message 的可选 `details: string[]` 只用于按顺序展示补充信息（如地区），会随消息、节点快照和 API 一起持久化；它不代替正文或 `extra`。
-- processer 返回 `{"result":"message","message":…}` 或 `{"result":"drop","reason":"…"}`。pusher 成功返回 `{"result":"ok"}`。各 pusher 单独记结果；超时标不确定，不自动重发。`call_id` 仅供追踪和短时去重。
+- processer 返回 `{"result":"message","message":…}` 或 `{"result":"drop","reason":"…"}`。pusher 成功返回 `{"result":"ok"}`。各 pusher 单独记结果；超时标不确定，不自动重发。pusher 无法确认是否送达时返回 `code: push_uncertain`，主程序不会自动重发。`call_id` 仅供追踪和短时去重。
 - 要人工处理时返回 `code: action_required`，`action_url` 可省略、为 null 或为完整 HTTP(S) 地址。无链接仍由主程序告警；插件无主动发告警接口。
 - 上传用 `multipart/form-data`，文本字段 `call_id` 和二进制字段 `file`。201 返回 `id` 和对应的 `uri`。文件关联当前调用；并非知道文件 UUID 就可在输出中引用。下载通过 `internal_url` 取原始字节。公开签名地址是另一种可选访问方式，不是插件协议端点。
 
