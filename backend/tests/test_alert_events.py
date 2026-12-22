@@ -41,6 +41,26 @@ async def notifications(lab):
 
 
 @pytest.mark.asyncio
+async def test_notification_preparation_is_serialized(lab, monkeypatch):
+    active = 0
+    peak = 0
+
+    async def prepare(_state):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0)
+        active -= 1
+
+    monkeypatch.setattr(alerts, "_prepare_notifications_unlocked", prepare)
+    await asyncio.gather(
+        alerts._prepare_notifications(lab.state),
+        alerts._prepare_notifications(lab.state),
+    )
+    assert peak == 1
+
+
+@pytest.mark.asyncio
 async def test_fourteen_offline_events_batch_escalate_resolve_and_filter(lab, monkeypatch):
     critical = await add_recipient(lab, severity="critical")
     await lab.register("pusher", name="normal-alerts")
