@@ -12,12 +12,14 @@ import {
 import { toast } from "@/components/ui/toast";
 import { useFilesQuery } from "@/api/hooks";
 import type { FileRecord, FileStatus } from "@/api/types";
+import { PaginationBar } from "@/components/common/PaginationBar";
 import {
   EmptyState,
   ErrorState,
   PageHeader,
   TableSkeleton,
 } from "@/components/common/StateViews";
+import { useClampPage, usePaginationParams } from "@/hooks/usePaginationParams";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -80,10 +82,32 @@ export function FilesPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [previewFile, setPreviewFile] = useState<FileRecord | null>(null);
 
+  const pagination = usePaginationParams();
   const filesQuery = useFilesQuery({
     status: statusFilter === "all" ? undefined : statusFilter,
     search: search.trim() || undefined,
+    limit: pagination.limit,
+    offset: pagination.offset,
   });
+
+  const total = filesQuery.data?.total ?? 0;
+  useClampPage(
+    pagination.page,
+    pagination.pageSize,
+    filesQuery.data?.total,
+    !filesQuery.isLoading && !filesQuery.isPlaceholderData,
+    pagination.setPage,
+  );
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    pagination.resetPage();
+  };
+
+  const handleStatusChange = (value: "all" | FileStatus) => {
+    setStatusFilter(value);
+    pagination.resetPage();
+  };
 
   const statusItems = [
     { value: "all", label: t("common.all") },
@@ -101,7 +125,7 @@ export function FilesPage() {
     }
   };
 
-  const files = filesQuery.data ?? [];
+  const files = filesQuery.data?.items ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,7 +139,7 @@ export function FilesPage() {
             </InputGroupAddon>
             <InputGroupInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder={t("files.searchPlaceholder")}
             />
           </InputGroup>
@@ -123,7 +147,7 @@ export function FilesPage() {
             items={statusItems}
             value={statusFilter}
             onValueChange={(v) =>
-              v && setStatusFilter(v as "all" | FileStatus)
+              v && handleStatusChange(v as "all" | FileStatus)
             }
           >
             <SelectTrigger className="h-9 w-44 rounded-lg bg-card">
@@ -352,6 +376,20 @@ export function FilesPage() {
               ))}
             </TableBody>
           </Table>
+        </Card>
+      )}
+
+      {!filesQuery.isLoading && !filesQuery.isError && (
+        <Card className="gap-0 overflow-hidden py-0">
+          <PaginationBar
+            className="border-t-0"
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={total}
+            disabled={filesQuery.isFetching}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         </Card>
       )}
 

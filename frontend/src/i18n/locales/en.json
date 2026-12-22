@@ -93,6 +93,12 @@
     "name": "Name",
     "description": "Description"
   },
+  "pagination": {
+    "rangeTotal": "Showing {{start}}–{{end}} of {{total}}",
+    "emptyTotal": "0 total",
+    "perPage": "{{count}} / page",
+    "pageSizeLabel": "Items per page"
+  },
   "roles": {
     "getter": "Getter",
     "processer": "Processer",
@@ -483,7 +489,8 @@
     "imageUnavailable": "File preview unavailable: {{id}}",
     "noExtra": "No extra metadata",
     "selectedCount": "{{count}} selected",
-    "resendSelected": "Resend selected"
+    "resendSelected": "Resend selected",
+    "clearSelection": "Clear selection"
   },
   "alerts": {
     "title": "Alerts",

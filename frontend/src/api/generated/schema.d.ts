@@ -53,7 +53,8 @@ export interface paths {
         delete: operations["remove_alert_recipient_api_v1_alerts_recipients__instance_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Alert Recipient */
+        patch: operations["update_alert_recipient_api_v1_alerts_recipients__instance_id__patch"];
         trace?: never;
     };
     "/api/v1/alerts/{alert_id}/deliveries/{delivery_id}/retry": {
@@ -67,6 +68,23 @@ export interface paths {
         put?: never;
         /** Retry Alert */
         post: operations["retry_alert_api_v1_alerts__alert_id__deliveries__delivery_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{alert_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Alert */
+        post: operations["resolve_alert_api_v1_alerts__alert_id__resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -594,6 +612,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_v1_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/prune": {
         parameters: {
             query?: never;
@@ -751,6 +786,11 @@ export interface components {
             /** Next Retry At */
             next_retry_at: string | null;
             /**
+             * Notification Id
+             * Format: uuid
+             */
+            notification_id: string;
+            /**
              * Recipient Instance Id
              * Format: uuid
              */
@@ -759,6 +799,11 @@ export interface components {
             recipient_label: string;
             /** Sent At */
             sent_at: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "opened" | "escalated" | "reminder" | "resolved";
             /**
              * Status
              * @enum {string}
@@ -776,6 +821,10 @@ export interface components {
             created_at: string;
             /** Deliveries */
             deliveries?: components["schemas"]["AlertDeliveryOut"][];
+            /** Delivery Count */
+            delivery_count: number;
+            /** Flow Id */
+            flow_id: string | null;
             /**
              * Id
              * Format: uuid
@@ -788,10 +837,37 @@ export interface components {
              * @enum {string}
              */
             kind: "action_required" | "duplicate_instance" | "plugin_offline" | "image_degraded" | "push_uncertain" | "fetch_failed" | "config_invalid" | "node_failed";
+            /** Last Notified At */
+            last_notified_at: string | null;
+            /**
+             * Last Occurred At
+             * Format: date-time
+             */
+            last_occurred_at: string;
+            /** Merge Key */
+            merge_key: string;
             /** Message */
             message: string;
+            /** Occurrence Count */
+            occurrence_count: number;
+            /** Pending Since */
+            pending_since: string | null;
+            /** Pending Stage */
+            pending_stage: ("opened" | "escalated" | "reminder" | "resolved") | null;
             /** Plugin Name */
             plugin_name: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "normal" | "critical";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "resolved";
             /** Title */
             title: string;
         };
@@ -802,6 +878,17 @@ export interface components {
              * Format: uuid
              */
             instance_id: string;
+            /**
+             * Min Severity
+             * @default normal
+             * @enum {string}
+             */
+            min_severity: "normal" | "critical";
+            /**
+             * Notify Resolved
+             * @default true
+             */
+            notify_resolved: boolean;
         };
         /** AlertRecipientOut */
         AlertRecipientOut: {
@@ -817,8 +904,22 @@ export interface components {
              * Format: uuid
              */
             instance_id: string;
+            /**
+             * Min Severity
+             * @enum {string}
+             */
+            min_severity: "normal" | "critical";
+            /** Notify Resolved */
+            notify_resolved: boolean;
             /** Plugin Name */
             plugin_name: string;
+        };
+        /** AlertRecipientUpdate */
+        AlertRecipientUpdate: {
+            /** Min Severity */
+            min_severity?: ("normal" | "critical") | null;
+            /** Notify Resolved */
+            notify_resolved?: boolean | null;
         };
         /** AuthSessionOut */
         AuthSessionOut: {
@@ -1378,6 +1479,41 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /** Page[AlertOut] */
+        Page_AlertOut_: {
+            /** Items */
+            items: components["schemas"]["AlertOut"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[FileOut] */
+        Page_FileOut_: {
+            /** Items */
+            items: components["schemas"]["FileOut"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[FlowItemOut] */
+        Page_FlowItemOut_: {
+            /** Items */
+            items: components["schemas"]["FlowItemOut"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[FlowRunOut] */
+        Page_FlowRunOut_: {
+            /** Items */
+            items: components["schemas"]["FlowRunOut"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[MessageOut] */
+        Page_MessageOut_: {
+            /** Items */
+            items: components["schemas"]["MessageOut"][];
+            /** Total */
+            total: number;
+        };
         /** PluginConfigInput */
         PluginConfigInput: {
             [key: string]: unknown;
@@ -1573,6 +1709,19 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Alert Deliveries Failed */
+            alert_deliveries_failed: number;
+            /** Alerts Open */
+            alerts_open: number;
+            /** Alerts Open Critical */
+            alerts_open_critical: number;
+            /** Items Failed */
+            items_failed: number;
+            /** Items Uncertain */
+            items_uncertain: number;
+        };
         /** SystemPolicy */
         SystemPolicy: {
             /** Article Max Days */
@@ -1643,7 +1792,12 @@ export type $defs = Record<string, never>;
 export interface operations {
     list_alerts_api_v1_alerts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: ("open" | "resolved") | null;
+                severity?: ("info" | "normal" | "critical") | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1656,7 +1810,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlertOut"][];
+                    "application/json": components["schemas"]["Page_AlertOut_"];
                 };
             };
             /** @description Bad Request */
@@ -1977,6 +2131,95 @@ export interface operations {
             };
         };
     };
+    update_alert_recipient_api_v1_alerts_recipients__instance_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRecipientUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRecipientOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     retry_alert_api_v1_alerts__alert_id__deliveries__delivery_id__retry_post: {
         parameters: {
             query?: never;
@@ -1984,6 +2227,91 @@ export interface operations {
             path: {
                 alert_id: string;
                 delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    resolve_alert_api_v1_alerts__alert_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
             };
             cookie?: never;
         };
@@ -2827,6 +3155,8 @@ export interface operations {
             query?: {
                 status?: ("pending" | "attached") | null;
                 search?: string | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -2840,7 +3170,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FileOut"][];
+                    "application/json": components["schemas"]["Page_FileOut_"];
                 };
             };
             /** @description Bad Request */
@@ -3254,6 +3584,8 @@ export interface operations {
                 flow_id?: string | null;
                 status?: ("waiting" | "running" | "completed" | "failed" | "uncertain" | "cancelled") | null;
                 kind?: ("scheduled" | "manual" | "retry") | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -3267,7 +3599,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FlowRunOut"][];
+                    "application/json": components["schemas"]["Page_FlowRunOut_"];
                 };
             };
             /** @description Bad Request */
@@ -3426,6 +3758,8 @@ export interface operations {
                 flow_id?: string | null;
                 run_id?: string | null;
                 status?: ("pending" | "done" | "dropped" | "failed" | "uncertain" | "dismissed" | "retried") | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -3439,7 +3773,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FlowItemOut"][];
+                    "application/json": components["schemas"]["Page_FlowItemOut_"];
                 };
             };
             /** @description Bad Request */
@@ -4646,7 +4980,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"][];
+                    "application/json": components["schemas"]["Page_MessageOut_"];
                 };
             };
             /** @description Bad Request */
@@ -5285,6 +5619,89 @@ export interface operations {
                 };
             };
             /** @description Plugin not registered, or resource in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    summary_api_v1_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

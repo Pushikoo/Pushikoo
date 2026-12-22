@@ -239,6 +239,11 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
       if (!res.response.ok) handleError(res.response.status, res.error);
     },
 
+    // Summary
+    async getSummary() {
+      return unwrap(await client.GET("/api/v1/summary"));
+    },
+
     // Executions & FlowItems
     async listFlowRuns(params) {
       const data = unwrap(
@@ -246,7 +251,10 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
           params: { query: params },
         }),
       );
-      return data.map(adaptFlowRun);
+      return {
+        items: data.items.map(adaptFlowRun),
+        total: data.total,
+      };
     },
 
     async listFlowItems(params) {
@@ -329,8 +337,20 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
     },
 
     // Alerts
-    async listAlerts() {
-      return unwrap(await client.GET("/api/v1/alerts"));
+    async listAlerts(params) {
+      return unwrap(
+        await client.GET("/api/v1/alerts", {
+          params: { query: params },
+        }),
+      );
+    },
+
+    async resolveAlert(alertId) {
+      return unwrap(
+        await client.POST("/api/v1/alerts/{alert_id}/resolve", {
+          params: { path: { alert_id: alertId } },
+        }),
+      );
     },
 
     async retryAlertDelivery(alertId, deliveryId) {
@@ -350,10 +370,19 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
       return unwrap(await client.GET("/api/v1/alerts/recipients"));
     },
 
-    async addAlertRecipient(instanceId) {
+    async addAlertRecipient(input) {
       return unwrap(
         await client.POST("/api/v1/alerts/recipients", {
-          body: { instance_id: instanceId },
+          body: input,
+        }),
+      );
+    },
+
+    async updateAlertRecipient(instanceId, patch) {
+      return unwrap(
+        await client.PATCH("/api/v1/alerts/recipients/{instance_id}", {
+          params: { path: { instance_id: instanceId } },
+          body: patch,
         }),
       );
     },

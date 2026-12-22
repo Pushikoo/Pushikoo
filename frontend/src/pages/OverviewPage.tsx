@@ -14,13 +14,12 @@ import {
   Wrench,
 } from "lucide-react";
 import {
-  useAlertsQuery,
   useCronsQuery,
-  useFlowItemsQuery,
   useFlowRunsQuery,
   useFlowsQuery,
   useInstancesQuery,
   usePluginsQuery,
+  useSummaryQuery,
 } from "@/api/hooks";
 import type { PluginRole } from "@/api/types";
 import { EmptyState, PageHeader } from "@/components/common/StateViews";
@@ -92,15 +91,15 @@ export function OverviewPage() {
   const instancesQuery = useInstancesQuery();
   const flowsQuery = useFlowsQuery();
   const cronsQuery = useCronsQuery();
-  const runsQuery = useFlowRunsQuery();
-  const itemsQuery = useFlowItemsQuery();
-  const alertsQuery = useAlertsQuery();
+  const runsQuery = useFlowRunsQuery({ limit: 6, offset: 0 });
+  const summaryQuery = useSummaryQuery();
 
   const isLoading =
     pluginsQuery.isLoading ||
     flowsQuery.isLoading ||
     runsQuery.isLoading ||
-    instancesQuery.isLoading;
+    instancesQuery.isLoading ||
+    summaryQuery.isLoading;
 
   if (isLoading) {
     return <OverviewSkeleton />;
@@ -110,9 +109,8 @@ export function OverviewPage() {
   const instances = instancesQuery.data ?? [];
   const flows = flowsQuery.data ?? [];
   const crons = cronsQuery.data ?? [];
-  const runs = runsQuery.data ?? [];
-  const items = itemsQuery.data ?? [];
-  const alerts = alertsQuery.data ?? [];
+  const runs = runsQuery.data?.items ?? [];
+  const summary = summaryQuery.data;
 
   const onlineCount = plugins.filter((p) => p.status === "online").length;
   const offlineCount = plugins.filter((p) => p.status === "offline").length;
@@ -125,13 +123,10 @@ export function OverviewPage() {
   ).length;
   const duplicatePlugins = plugins.filter((p) => p.duplicate_instance);
   const needsFix = instances.filter((i) => i.needs_config_fix);
-  const uncertainItems = items.filter((i) => i.status === "uncertain");
-  const failedItems = items.filter((i) => i.status === "failed");
-  const failedDeliveries = alerts.reduce(
-    (sum, a) =>
-      sum + (a.deliveries ?? []).filter((d) => d.status === "failed").length,
-    0,
-  );
+  const uncertainCount = summary?.items_uncertain ?? 0;
+  const failedCount = summary?.items_failed ?? 0;
+  const openAlertsCount = summary?.alerts_open ?? 0;
+  const failedDeliveries = summary?.alert_deliveries_failed ?? 0;
   const enabledCrons = crons.filter((c) => c.enabled).length;
 
   const pluginIssueParts: string[] = [];
@@ -156,7 +151,7 @@ export function OverviewPage() {
     );
   }
   const hasPluginIssues = pluginIssueParts.length > 0;
-  const attentionTotal = uncertainItems.length + failedItems.length;
+  const attentionTotal = uncertainCount + failedCount;
   const hasAttention = attentionTotal > 0;
 
   const totalPlugins = Math.max(plugins.length, 1);
@@ -281,8 +276,8 @@ export function OverviewPage() {
             {hasAttention ? (
               <span className="text-xs text-muted-foreground tabular-nums">
                 {t("overview.attentionDetail", {
-                  uncertain: uncertainItems.length,
-                  failed: failedItems.length,
+                  uncertain: uncertainCount,
+                  failed: failedCount,
                 })}
               </span>
             ) : (
@@ -315,7 +310,7 @@ export function OverviewPage() {
           </div>
           <div className="flex flex-col gap-1.5">
             <div className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-              {alerts.length}
+              {openAlertsCount}
             </div>
             {failedDeliveries > 0 ? (
               <span className="text-xs font-medium text-destructive tabular-nums">
@@ -330,14 +325,14 @@ export function OverviewPage() {
 
       {/* Compact left-accented actionable banners */}
       {(needsFix.length > 0 ||
-        uncertainItems.length > 0 ||
+        uncertainCount > 0 ||
         duplicatePlugins.length > 0) && (
         <div className="flex flex-col gap-2">
-          {uncertainItems.length > 0 && (
+          {uncertainCount > 0 && (
             <Alert variant="warning">
               <AlertTriangle />
               <AlertTitle className="text-[13px] tabular-nums">
-                {t("overview.uncertainTitle")} ({uncertainItems.length})
+                {t("overview.uncertainTitle")} ({uncertainCount})
               </AlertTitle>
               <AlertDescription>{t("overview.uncertainDesc")}</AlertDescription>
               <AlertAction>

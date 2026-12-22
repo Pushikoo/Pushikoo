@@ -1,38 +1,69 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { getApiClient } from "./client";
 import type {
+  AlertSeverity,
+  AlertStatus,
+  CreateAlertRecipientInput,
   CreateInstanceInput,
   FileStatus,
   FlowItemStatus,
+  FlowRunKind,
   FlowRunStatus,
   ManualSendInput,
   SaveCronInput,
   SaveFlowInput,
   SystemSettings,
+  UpdateAlertRecipientInput,
 } from "./types";
 
 export const queryKeys = {
   session: ["auth", "session"] as const,
+  summary: ["summary"] as const,
   plugins: ["plugins"] as const,
   pluginConfig: (name: string) => ["plugins", name, "config"] as const,
   instances: ["instances"] as const,
   instanceConfig: (id: string) => ["instances", id, "config"] as const,
   flows: ["flows"] as const,
   crons: ["crons"] as const,
-  flowRuns: (params?: { flow_id?: string; status?: FlowRunStatus }) =>
-    ["flowRuns", params ?? {}] as const,
-  flowItems: (params?: {
+  flowRuns: (params: {
+    flow_id?: string;
+    status?: FlowRunStatus;
+    kind?: FlowRunKind;
+    limit: number;
+    offset: number;
+  }) => ["flowRuns", params] as const,
+  flowItems: (params: {
     flow_id?: string;
     run_id?: string;
     status?: FlowItemStatus;
-  }) => ["flowItems", params ?? {}] as const,
-  messages: (params?: { search?: string; getter_instance_id?: string }) =>
-    ["messages", params ?? {}] as const,
+    limit: number;
+    offset: number;
+  }) => ["flowItems", params] as const,
+  messages: (params: {
+    search?: string;
+    getter_instance_id?: string;
+    limit: number;
+    offset: number;
+  }) => ["messages", params] as const,
   message: (id: string) => ["messages", id] as const,
-  files: (params?: { status?: FileStatus; search?: string }) =>
-    ["files", params ?? {}] as const,
+  files: (params: {
+    status?: FileStatus;
+    search?: string;
+    limit: number;
+    offset: number;
+  }) => ["files", params] as const,
   file: (id: string) => ["files", id] as const,
-  alerts: ["alerts"] as const,
+  alerts: (params: {
+    status?: AlertStatus;
+    severity?: AlertSeverity;
+    limit: number;
+    offset: number;
+  }) => ["alerts", params] as const,
   alertRecipients: ["alertRecipients"] as const,
   system: ["system"] as const,
 };
@@ -283,25 +314,44 @@ export function useDeleteCronMutation() {
   });
 }
 
+// Summary
+export function useSummaryQuery() {
+  return useQuery({
+    queryKey: queryKeys.summary,
+    queryFn: () => getApiClient().getSummary(),
+  });
+}
+
 // Executions & FlowItems
-export function useFlowRunsQuery(params?: {
+export function useFlowRunsQuery(params: {
   flow_id?: string;
   status?: FlowRunStatus;
+  kind?: FlowRunKind;
+  limit: number;
+  offset: number;
 }) {
   return useQuery({
     queryKey: queryKeys.flowRuns(params),
     queryFn: () => getApiClient().listFlowRuns(params),
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useFlowItemsQuery(params?: {
-  flow_id?: string;
-  run_id?: string;
-  status?: FlowItemStatus;
-}) {
+export function useFlowItemsQuery(
+  params: {
+    flow_id?: string;
+    run_id?: string;
+    status?: FlowItemStatus;
+    limit: number;
+    offset: number;
+  },
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: queryKeys.flowItems(params),
     queryFn: () => getApiClient().listFlowItems(params),
+    placeholderData: keepPreviousData,
+    enabled: options?.enabled ?? true,
   });
 }
 
@@ -312,6 +362,7 @@ export function useRetryFlowItemMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["flowRuns"] });
       void qc.invalidateQueries({ queryKey: ["flowItems"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
     },
   });
 }
@@ -322,6 +373,7 @@ export function useDismissFlowItemMutation() {
     mutationFn: (itemId: string) => getApiClient().dismissFlowItem(itemId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["flowItems"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
     },
   });
 }
@@ -333,6 +385,7 @@ export function useResendUncertainItemMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["flowItems"] });
       void qc.invalidateQueries({ queryKey: ["flowRuns"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
     },
   });
 }
@@ -343,18 +396,22 @@ export function useManualSendMutation() {
     mutationFn: (input: ManualSendInput) => getApiClient().manualSend(input),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["flowRuns"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
     },
   });
 }
 
 // Messages
-export function useMessagesQuery(params?: {
+export function useMessagesQuery(params: {
   search?: string;
   getter_instance_id?: string;
+  limit: number;
+  offset: number;
 }) {
   return useQuery({
     queryKey: queryKeys.messages(params),
     queryFn: () => getApiClient().listMessages(params),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -367,18 +424,41 @@ export function useMessageQuery(messageId: string | null) {
 }
 
 // Files
-export function useFilesQuery(params?: { status?: FileStatus; search?: string }) {
+export function useFilesQuery(params: {
+  status?: FileStatus;
+  search?: string;
+  limit: number;
+  offset: number;
+}) {
   return useQuery({
     queryKey: queryKeys.files(params),
     queryFn: () => getApiClient().listFiles(params),
+    placeholderData: keepPreviousData,
   });
 }
 
 // Alerts
-export function useAlertsQuery() {
+export function useAlertsQuery(params: {
+  status?: AlertStatus;
+  severity?: AlertSeverity;
+  limit: number;
+  offset: number;
+}) {
   return useQuery({
-    queryKey: queryKeys.alerts,
-    queryFn: () => getApiClient().listAlerts(),
+    queryKey: queryKeys.alerts(params),
+    queryFn: () => getApiClient().listAlerts(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useResolveAlertMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (alertId: string) => getApiClient().resolveAlert(alertId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
+    },
   });
 }
 
@@ -393,7 +473,8 @@ export function useRetryAlertDeliveryMutation() {
       deliveryId: string;
     }) => getApiClient().retryAlertDelivery(alertId, deliveryId),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.alerts });
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
     },
   });
 }
@@ -408,8 +489,24 @@ export function useAlertRecipientsQuery() {
 export function useAddAlertRecipientMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (instanceId: string) =>
-      getApiClient().addAlertRecipient(instanceId),
+    mutationFn: (input: CreateAlertRecipientInput) =>
+      getApiClient().addAlertRecipient(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.alertRecipients });
+    },
+  });
+}
+
+export function useUpdateAlertRecipientMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      instanceId,
+      patch,
+    }: {
+      instanceId: string;
+      patch: UpdateAlertRecipientInput;
+    }) => getApiClient().updateAlertRecipient(instanceId, patch),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.alertRecipients });
     },
@@ -423,6 +520,7 @@ export function useRemoveAlertRecipientMutation() {
       getApiClient().removeAlertRecipient(instanceId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.alertRecipients });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
     },
   });
 }
@@ -453,6 +551,9 @@ export function usePruneExecutionsMutation() {
     mutationFn: () => getApiClient().pruneExecutions(),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["flowRuns"] });
+      void qc.invalidateQueries({ queryKey: ["flowItems"] });
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary });
     },
   });
 }

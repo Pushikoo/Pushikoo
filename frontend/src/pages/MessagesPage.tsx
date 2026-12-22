@@ -6,15 +6,18 @@ import {
   MessageSquareText,
   Search,
   Send,
+  X,
 } from "lucide-react";
 import { useInstancesQuery, useMessagesQuery } from "@/api/hooks";
 import type { Message } from "@/api/types";
+import { PaginationBar } from "@/components/common/PaginationBar";
 import {
   EmptyState,
   ErrorState,
   PageHeader,
   TableSkeleton,
 } from "@/components/common/StateViews";
+import { useClampPage, usePaginationParams } from "@/hooks/usePaginationParams";
 import { ManualSendDialog } from "@/components/common/ManualSendDialog";
 import { MarkdownView } from "@/components/markdown/MarkdownView";
 import { Badge } from "@/components/ui/badge";
@@ -67,11 +70,23 @@ export function MessagesPage() {
   const [viewingMsg, setViewingMsg] = useState<Message | null>(null);
   const [resendIds, setResendIds] = useState<string[] | null>(null);
 
+  const pagination = usePaginationParams();
   const instancesQuery = useInstancesQuery();
   const messagesQuery = useMessagesQuery({
     search: search.trim() || undefined,
     getter_instance_id: getterFilter === "all" ? undefined : getterFilter,
+    limit: pagination.limit,
+    offset: pagination.offset,
   });
+
+  const total = messagesQuery.data?.total ?? 0;
+  useClampPage(
+    pagination.page,
+    pagination.pageSize,
+    messagesQuery.data?.total,
+    !messagesQuery.isLoading && !messagesQuery.isPlaceholderData,
+    pagination.setPage,
+  );
 
   const getters = useMemo(
     () =>
@@ -90,7 +105,27 @@ export function MessagesPage() {
     [getters, t],
   );
 
-  const messages = messagesQuery.data ?? [];
+  const messages = messagesQuery.data?.items ?? [];
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const currentPageSelectedCount = messages.filter((m) =>
+    selectedSet.has(m.id),
+  ).length;
+  const allCurrentPageSelected =
+    messages.length > 0 && currentPageSelectedCount === messages.length;
+  const someCurrentPageSelected =
+    currentPageSelectedCount > 0 && !allCurrentPageSelected;
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setSelectedIds([]);
+    pagination.resetPage();
+  };
+
+  const handleGetterChange = (value: string) => {
+    setGetterFilter(value);
+    setSelectedIds([]);
+    pagination.resetPage();
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -98,8 +133,17 @@ export function MessagesPage() {
     );
   };
 
-  const toggleAll = (checked: boolean) => {
-    setSelectedIds(checked ? messages.map((m) => m.id) : []);
+  const toggleAllCurrentPage = (checked: boolean) => {
+    const pageIds = messages.map((m) => m.id);
+    const pageIdSet = new Set(pageIds);
+    setSelectedIds((prev) => {
+      if (checked) {
+        const merged = new Set(prev);
+        for (const id of pageIds) merged.add(id);
+        return Array.from(merged);
+      }
+      return prev.filter((id) => !pageIdSet.has(id));
+    });
   };
 
   return (
@@ -108,10 +152,20 @@ export function MessagesPage() {
         title={t("messages.title")}
         actions={
           selectedIds.length > 0 ? (
-            <Button size="sm" onClick={() => setResendIds(selectedIds)}>
-              <Send data-icon="inline-start" />
-              {t("messages.resendSelected")} ({selectedIds.length})
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setSelectedIds([])}
+              >
+                <X data-icon="inline-start" />
+                {t("messages.clearSelection")}
+              </Button>
+              <Button size="sm" onClick={() => setResendIds(selectedIds)}>
+                <Send data-icon="inline-start" />
+                {t("messages.resendSelected")} ({selectedIds.length})
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -124,14 +178,14 @@ export function MessagesPage() {
             </InputGroupAddon>
             <InputGroupInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder={t("messages.searchPlaceholder")}
             />
           </InputGroup>
           <Select
             items={getterItems}
             value={getterFilter}
-            onValueChange={(v) => v && setGetterFilter(v)}
+            onValueChange={(v) => v && handleGetterChange(v)}
           >
             <SelectTrigger className="h-9 w-60 rounded-lg bg-card">
               <SelectValue />
@@ -149,9 +203,9 @@ export function MessagesPage() {
             </SelectContent>
           </Select>
         </div>
-        {messages.length > 0 && (
+        {total > 0 && (
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {messages.length}
+            {t("common.totalCount", { count: total })}
           </span>
         )}
       </div>
@@ -184,11 +238,9 @@ export function MessagesPage() {
               <TableRow>
                 <TableHead className="w-10 pl-4">
                   <Checkbox
-                    checked={
-                      messages.length > 0 &&
-                      selectedIds.length === messages.length
-                    }
-                    onCheckedChange={(v) => toggleAll(Boolean(v))}
+                    checked={allCurrentPageSelected}
+                    indeterminate={someCurrentPageSelected}
+                    onCheckedChange={(v) => toggleAllCurrentPage(Boolean(v))}
                     aria-label={t("common.selectAll")}
                   />
                 </TableHead>
@@ -279,6 +331,16 @@ export function MessagesPage() {
               ))}
             </TableBody>
           </Table>
+        )}
+        {!messagesQuery.isLoading && !messagesQuery.isError && (
+          <PaginationBar
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={total}
+            disabled={messagesQuery.isFetching}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         )}
       </Card>
 

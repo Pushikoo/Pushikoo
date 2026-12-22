@@ -62,9 +62,9 @@ import { BrandMark } from "./BrandMark";
 import { useTheme } from "@/lib/theme";
 import { setAppLocale } from "@/i18n";
 import {
-  useFlowItemsQuery,
   useInstancesQuery,
   useLogoutMutation,
+  useSummaryQuery,
   useSystemSettingsQuery,
 } from "@/api/hooks";
 import { isMockMode } from "@/api/client";
@@ -226,16 +226,15 @@ export function AppLayout() {
   }, []);
 
   const instancesQuery = useInstancesQuery();
-  const itemsQuery = useFlowItemsQuery();
+  const summaryQuery = useSummaryQuery();
   const systemQuery = useSystemSettingsQuery();
   const pushDryRun = Boolean(systemQuery.data?.push_dry_run);
 
   const needsFixCount =
     instancesQuery.data?.filter((i) => i.needs_config_fix).length ?? 0;
   const attentionCount =
-    itemsQuery.data?.filter(
-      (i) => i.status === "uncertain" || i.status === "failed",
-    ).length ?? 0;
+    (summaryQuery.data?.items_uncertain ?? 0) +
+    (summaryQuery.data?.items_failed ?? 0);
 
   const groups: { titleKey: string; items: NavItem[] }[] = [
     {

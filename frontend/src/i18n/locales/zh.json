@@ -93,6 +93,12 @@
     "name": "名称",
     "description": "描述"
   },
+  "pagination": {
+    "rangeTotal": "第 {{start}}–{{end}} 条，共 {{total}} 条",
+    "emptyTotal": "共 0 条",
+    "perPage": "每页 {{count}} 条",
+    "pageSizeLabel": "每页条数"
+  },
   "roles": {
     "getter": "Getter",
     "processer": "Processer",
@@ -483,7 +489,8 @@
     "imageUnavailable": "文件预览不可用：{{id}}",
     "noExtra": "无附加元数据",
     "selectedCount": "已选 {{count}} 条",
-    "resendSelected": "批量重发"
+    "resendSelected": "批量重发",
+    "clearSelection": "清除选择"
   },
   "alerts": {
     "title": "告警中心",

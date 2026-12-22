@@ -55,11 +55,29 @@ export type MessageAuthor = Schemas["MessageAuthor"];
 export type Message = Schemas["MessageOut"];
 export type FileStatus = Schemas["FileOut"]["status"];
 export type FileRecord = Schemas["FileOut"];
+export interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+export interface PaginationParams {
+  limit: number;
+  offset: number;
+}
+
+export type Summary = Schemas["SummaryOut"];
+
 export type AlertKind = Schemas["AlertOut"]["kind"];
+export type AlertSeverity = Schemas["AlertOut"]["severity"];
+export type AlertStatus = Schemas["AlertOut"]["status"];
+export type AlertStage = Schemas["AlertDeliveryOut"]["stage"];
 export type AlertDeliveryStatus = Schemas["AlertDeliveryOut"]["status"];
 export type AlertDelivery = Schemas["AlertDeliveryOut"];
 export type AlertRecord = Schemas["AlertOut"];
 export type AlertRecipient = Schemas["AlertRecipientOut"];
+export type AlertRecipientMinSeverity = Schemas["AlertRecipientOut"]["min_severity"];
+export type CreateAlertRecipientInput = Schemas["AlertRecipientCreate"];
+export type UpdateAlertRecipientInput = Schemas["AlertRecipientUpdate"];
 export type SystemPolicy = Schemas["SystemPolicy"];
 export type HostCapabilities = Schemas["HostCapabilities"];
 export type PruneResult = Schemas["PruneOut"];

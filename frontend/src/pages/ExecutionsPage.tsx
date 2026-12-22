@@ -19,6 +19,7 @@ import {
   useFlowsQuery,
   useResendUncertainItemMutation,
   useRetryFlowItemMutation,
+  useSummaryQuery,
 } from "@/api/hooks";
 import type {
   FlowItem,
@@ -26,6 +27,7 @@ import type {
   FlowRun,
   FlowRunStatus,
 } from "@/api/types";
+import { PaginationBar } from "@/components/common/PaginationBar";
 import {
   EmptyState,
   ErrorState,
@@ -34,6 +36,11 @@ import {
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ManualSendDialog } from "@/components/common/ManualSendDialog";
+import {
+  DEFAULT_PAGE_SIZE,
+  useClampPage,
+  usePaginationParams,
+} from "@/hooks/usePaginationParams";
 import {
   ItemStatusBadge,
   NodeStatusBadge,
@@ -129,26 +136,49 @@ export function ExecutionsPage() {
     action: "resend" | "ignore";
   } | null>(null);
 
+  const runsPagination = usePaginationParams("runs");
+  const itemsPagination = usePaginationParams("items");
+
   const flowsQuery = useFlowsQuery();
+  const summaryQuery = useSummaryQuery();
   const runsQuery = useFlowRunsQuery({
     flow_id: flowFilter === "all" ? undefined : flowFilter,
     status: runStatusFilter === "all" ? undefined : runStatusFilter,
+    limit: runsPagination.limit,
+    offset: runsPagination.offset,
   });
   const itemsQuery = useFlowItemsQuery({
     flow_id: flowFilter === "all" ? undefined : flowFilter,
     status: itemStatusFilter === "all" ? undefined : itemStatusFilter,
+    limit: itemsPagination.limit,
+    offset: itemsPagination.offset,
   });
+
+  const runs = runsQuery.data?.items ?? [];
+  const runsTotal = runsQuery.data?.total ?? 0;
+  const items = itemsQuery.data?.items ?? [];
+  const itemsTotal = itemsQuery.data?.total ?? 0;
+
+  useClampPage(
+    runsPagination.page,
+    runsPagination.pageSize,
+    runsQuery.data?.total,
+    !runsQuery.isLoading && !runsQuery.isPlaceholderData,
+    runsPagination.setPage,
+  );
+  useClampPage(
+    itemsPagination.page,
+    itemsPagination.pageSize,
+    itemsQuery.data?.total,
+    !itemsQuery.isLoading && !itemsQuery.isPlaceholderData,
+    itemsPagination.setPage,
+  );
 
   const retryItem = useRetryFlowItemMutation();
   const dismissItem = useDismissFlowItemMutation();
   const resendUncertain = useResendUncertainItemMutation();
 
-  const uncertainCount = useMemo(
-    () =>
-      (itemsQuery.data ?? []).filter((item) => item.status === "uncertain")
-        .length,
-    [itemsQuery.data],
-  );
+  const uncertainCount = summaryQuery.data?.items_uncertain ?? 0;
 
   const flowItems = useMemo(
     () => [
@@ -176,9 +206,48 @@ export function ExecutionsPage() {
 
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
-    const next = new URLSearchParams(searchParams);
-    next.set("tab", tab);
-    setSearchParams(next, { replace: true });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("tab", tab);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const handleFlowFilterChange = (value: string) => {
+    setFlowFilter(value);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "all") next.delete("flow");
+        else next.set("flow", value);
+        next.delete("runs_page");
+        next.delete("items_page");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const handleRunStatusChange = (value: "all" | FlowRunStatus) => {
+    setRunStatusFilter(value);
+    runsPagination.resetPage();
+  };
+
+  const handleItemStatusChange = (value: "all" | FlowItemStatus) => {
+    setItemStatusFilter(value);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "all") next.delete("status");
+        else next.set("status", value);
+        next.delete("items_page");
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   const handleUncertainConfirm = async () => {
@@ -253,7 +322,7 @@ export function ExecutionsPage() {
             <Select
               items={flowItems}
               value={flowFilter}
-              onValueChange={(v) => v && setFlowFilter(v)}
+              onValueChange={(v) => v && handleFlowFilterChange(v)}
             >
               <SelectTrigger className="h-9 w-48 rounded-lg bg-card">
                 <SelectValue />
@@ -274,7 +343,7 @@ export function ExecutionsPage() {
                 items={runStatusItems}
                 value={runStatusFilter}
                 onValueChange={(v) =>
-                  v && setRunStatusFilter(v as "all" | FlowRunStatus)
+                  v && handleRunStatusChange(v as "all" | FlowRunStatus)
                 }
               >
                 <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
@@ -295,7 +364,7 @@ export function ExecutionsPage() {
                 items={itemStatusItems}
                 value={itemStatusFilter}
                 onValueChange={(v) =>
-                  v && setItemStatusFilter(v as "all" | FlowItemStatus)
+                  v && handleItemStatusChange(v as "all" | FlowItemStatus)
                 }
               >
                 <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
@@ -325,7 +394,7 @@ export function ExecutionsPage() {
                 error={runsQuery.error}
                 onRetry={() => void runsQuery.refetch()}
               />
-            ) : (runsQuery.data ?? []).length === 0 ? (
+            ) : runs.length === 0 ? (
               <EmptyState
                 icon={<Activity />}
                 title={t("executions.emptyRuns")}
@@ -346,7 +415,7 @@ export function ExecutionsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(runsQuery.data ?? []).map((run) => {
+                  {runs.map((run) => {
                     const countEntries = (
                       Object.entries(run.item_counts) as [
                         FlowItemStatus,
@@ -420,6 +489,16 @@ export function ExecutionsPage() {
                 </TableBody>
               </Table>
             )}
+            {!runsQuery.isLoading && !runsQuery.isError && (
+              <PaginationBar
+                page={runsPagination.page}
+                pageSize={runsPagination.pageSize}
+                total={runsTotal}
+                disabled={runsQuery.isFetching}
+                onPageChange={runsPagination.setPage}
+                onPageSizeChange={runsPagination.setPageSize}
+              />
+            )}
           </Card>
         </TabsContent>
 
@@ -433,7 +512,7 @@ export function ExecutionsPage() {
                 error={itemsQuery.error}
                 onRetry={() => void itemsQuery.refetch()}
               />
-            ) : (itemsQuery.data ?? []).length === 0 ? (
+            ) : items.length === 0 ? (
               <EmptyState
                 icon={<Activity />}
                 title={t("executions.emptyItems")}
@@ -452,7 +531,7 @@ export function ExecutionsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(itemsQuery.data ?? []).map((item) => (
+                  {items.map((item) => (
                     <TableRow
                       key={item.id}
                       className={cn(
@@ -609,6 +688,16 @@ export function ExecutionsPage() {
                 </TableBody>
               </Table>
             )}
+            {!itemsQuery.isLoading && !itemsQuery.isError && (
+              <PaginationBar
+                page={itemsPagination.page}
+                pageSize={itemsPagination.pageSize}
+                total={itemsTotal}
+                disabled={itemsQuery.isFetching}
+                onPageChange={itemsPagination.setPage}
+                onPageSizeChange={itemsPagination.setPageSize}
+              />
+            )}
           </Card>
         </TabsContent>
       </Tabs>
@@ -673,7 +762,37 @@ function RunDetailDialog({
   onInspectItem: (item: FlowItem) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const itemsQuery = useFlowItemsQuery(run ? { run_id: run.id } : undefined);
+  const [pager, setPager] = useState<{
+    runId: string | null;
+    page: number;
+    pageSize: number;
+  }>({ runId: null, page: 1, pageSize: DEFAULT_PAGE_SIZE });
+
+  const activeRunId = run?.id ?? null;
+  const page = pager.runId === activeRunId ? pager.page : 1;
+  const pageSize =
+    pager.runId === activeRunId ? pager.pageSize : DEFAULT_PAGE_SIZE;
+
+  const itemsQuery = useFlowItemsQuery(
+    {
+      run_id: activeRunId ?? undefined,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    },
+    { enabled: Boolean(activeRunId) },
+  );
+  const runItems = itemsQuery.data?.items ?? [];
+  const runItemsTotal = itemsQuery.data?.total ?? 0;
+
+  useClampPage(
+    page,
+    pageSize,
+    itemsQuery.data?.total,
+    Boolean(activeRunId) &&
+      !itemsQuery.isLoading &&
+      !itemsQuery.isPlaceholderData,
+    (nextPage) => setPager({ runId: activeRunId, page: nextPage, pageSize }),
+  );
 
   const copyRunId = async (id: string) => {
     try {
@@ -794,64 +913,78 @@ function RunDetailDialog({
                 </div>
               </div>
 
-              {(itemsQuery.data ?? []).length > 0 && (
+              {runItemsTotal > 0 && (
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-xs font-medium tracking-wide text-muted-foreground">
                       {t("executions.relatedItems")}
                     </h4>
                     <Badge variant="muted" className="h-4.5 px-1.5 font-mono text-[10px] tabular-nums">
-                      {(itemsQuery.data ?? []).length}
+                      {runItemsTotal}
                     </Badge>
                   </div>
-                  <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-card-border bg-card">
-                    {(itemsQuery.data ?? []).map((item) => {
-                      const title =
-                        item.preview_title?.trim() ||
-                        item.preview_excerpt?.trim() ||
-                        t("messages.untitled");
-                      const metaParts = [
-                        item.current_node_label?.trim() || null,
-                        item.deliveries.length > 0
-                          ? t("executions.deliveryCount", {
-                              count: item.deliveries.length,
-                            })
-                          : null,
-                        item.id.slice(0, 8),
-                      ].filter(Boolean);
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-muted/35"
-                        >
-                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span
-                              className={cn(
-                                "truncate text-[13px] font-medium",
-                                !item.preview_title?.trim() &&
-                                  !item.preview_excerpt?.trim() &&
-                                  "text-muted-foreground",
-                              )}
-                            >
-                              {title}
-                            </span>
-                            <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
-                              {metaParts.join(" · ")}
-                            </span>
+                  <div className="flex flex-col overflow-hidden rounded-lg border border-card-border bg-card">
+                    <div className="flex flex-col divide-y divide-border/60">
+                      {runItems.map((item) => {
+                        const title =
+                          item.preview_title?.trim() ||
+                          item.preview_excerpt?.trim() ||
+                          t("messages.untitled");
+                        const metaParts = [
+                          item.current_node_label?.trim() || null,
+                          item.deliveries.length > 0
+                            ? t("executions.deliveryCount", {
+                                count: item.deliveries.length,
+                              })
+                            : null,
+                          item.id.slice(0, 8),
+                        ].filter(Boolean);
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-muted/35"
+                          >
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <span
+                                className={cn(
+                                  "truncate text-[13px] font-medium",
+                                  !item.preview_title?.trim() &&
+                                    !item.preview_excerpt?.trim() &&
+                                    "text-muted-foreground",
+                                )}
+                              >
+                                {title}
+                              </span>
+                              <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                                {metaParts.join(" · ")}
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <ItemStatusBadge status={item.status} />
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() => onInspectItem(item)}
+                              >
+                                {t("executions.viewSnapshots")}
+                              </Button>
+                            </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            <ItemStatusBadge status={item.status} />
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              onClick={() => onInspectItem(item)}
-                            >
-                              {t("executions.viewSnapshots")}
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                    <PaginationBar
+                      page={page}
+                      pageSize={pageSize}
+                      total={runItemsTotal}
+                      disabled={itemsQuery.isFetching}
+                      onPageChange={(nextPage) =>
+                        setPager({ runId: activeRunId, page: nextPage, pageSize })
+                      }
+                      onPageSizeChange={(nextSize) =>
+                        setPager({ runId: activeRunId, page: 1, pageSize: nextSize })
+                      }
+                    />
                   </div>
                 </div>
               )}

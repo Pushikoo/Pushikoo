@@ -1,8 +1,10 @@
 import type { PushikooApiClient } from "@/api/client";
 import type {
+  AlertRecord,
   AuthSession,
   FlowItem,
   FlowRun,
+  Page,
   SecretAwareConfig,
 } from "@/api/types";
 import { deepClone } from "@/lib/utils";
@@ -25,6 +27,33 @@ function makeId(prefix: string): string {
 
 export function resolveMockFileUrl(fileId: string): string | null {
   return MOCK_FILE_PREVIEWS[fileId] ?? null;
+}
+
+function paginate<T>(list: T[], limit = 50, offset = 0): Page<T> {
+  const safeLimit = Math.min(Math.max(1, limit), 200);
+  const safeOffset = Math.max(0, offset);
+  return {
+    items: deepClone(list.slice(safeOffset, safeOffset + safeLimit)),
+    total: list.length,
+  };
+}
+
+function formatAlertOut(alert: AlertRecord): AlertRecord {
+  const copy = deepClone(alert);
+  const all = [...(copy.deliveries ?? [])];
+  const totalCount = Math.max(copy.delivery_count ?? 0, all.length);
+  const latest20 = all.slice(-20);
+  return {
+    ...copy,
+    deliveries: latest20,
+    delivery_count: totalCount,
+  };
+}
+
+function compareDesc(a: string, b: string, idA: string, idB: string): number {
+  const diff = b.localeCompare(a);
+  if (diff !== 0) return diff;
+  return idB.localeCompare(idA);
 }
 
 export function createMockApiClient(): PushikooApiClient {
@@ -388,22 +417,58 @@ export function createMockApiClient(): PushikooApiClient {
       state.crons = state.crons.filter((c) => c.id !== cronId);
     },
 
+    // Summary
+    async getSummary() {
+      await delay(50);
+      let items_failed = 0;
+      let items_uncertain = 0;
+      for (const item of state.flowItems) {
+        if (item.status === "failed") items_failed += 1;
+        else if (item.status === "uncertain") items_uncertain += 1;
+      }
+      let alerts_open = 0;
+      let alerts_open_critical = 0;
+      const failedDeliveryIds = new Set<string>();
+      for (const alert of state.alerts) {
+        if (alert.status === "open") {
+          alerts_open += 1;
+          if (alert.severity === "critical") alerts_open_critical += 1;
+        }
+        for (const del of alert.deliveries ?? []) {
+          if (del.status === "failed") {
+            failedDeliveryIds.add(del.id);
+          }
+        }
+      }
+      return {
+        items_failed,
+        items_uncertain,
+        alerts_open,
+        alerts_open_critical,
+        alert_deliveries_failed: failedDeliveryIds.size,
+      };
+    },
+
     // Executions & FlowItems
     async listFlowRuns(params) {
       await delay(90);
-      let items = state.flowRuns;
+      let items = [...state.flowRuns];
       if (params?.flow_id) {
         items = items.filter((r) => r.flow_id === params.flow_id);
       }
       if (params?.status) {
         items = items.filter((r) => r.status === params.status);
       }
-      return deepClone(items);
+      if (params?.kind) {
+        items = items.filter((r) => r.kind === params.kind);
+      }
+      items.sort((a, b) => compareDesc(a.created_at, b.created_at, a.id, b.id));
+      return paginate(items, params.limit, params.offset);
     },
 
     async listFlowItems(params) {
       await delay(90);
-      let items = state.flowItems;
+      let items = [...state.flowItems];
       if (params?.flow_id) {
         items = items.filter((i) => i.flow_id === params.flow_id);
       }
@@ -413,7 +478,8 @@ export function createMockApiClient(): PushikooApiClient {
       if (params?.status) {
         items = items.filter((i) => i.status === params.status);
       }
-      return deepClone(items);
+      items.sort((a, b) => compareDesc(a.created_at, b.created_at, a.id, b.id));
+      return paginate(items, params.limit, params.offset);
     },
 
     async retryFlowItem(itemId) {
@@ -544,7 +610,7 @@ export function createMockApiClient(): PushikooApiClient {
     // Messages
     async listMessages(params) {
       await delay(90);
-      let list = state.messages;
+      let list = [...state.messages];
       if (params?.getter_instance_id) {
         list = list.filter(
           (m) => m.getter_instance_id === params.getter_instance_id,
@@ -560,7 +626,8 @@ export function createMockApiClient(): PushikooApiClient {
             m.source_id.toLowerCase().includes(q),
         );
       }
-      return deepClone(list);
+      list.sort((a, b) => compareDesc(a.ts, b.ts, a.id, b.id));
+      return paginate(list, params.limit, params.offset);
     },
 
     async getMessage(messageId) {
@@ -573,7 +640,7 @@ export function createMockApiClient(): PushikooApiClient {
     // Files
     async listFiles(params) {
       await delay(80);
-      let list = state.files;
+      let list = [...state.files];
       if (params?.status) {
         list = list.filter((f) => f.status === params.status);
       }
@@ -586,7 +653,8 @@ export function createMockApiClient(): PushikooApiClient {
             f.mime.toLowerCase().includes(q),
         );
       }
-      return deepClone(list);
+      list.sort((a, b) => compareDesc(a.created_at, b.created_at, a.id, b.id));
+      return paginate(list, params.limit, params.offset);
     },
 
     async getFile(fileId) {
@@ -597,9 +665,44 @@ export function createMockApiClient(): PushikooApiClient {
     },
 
     // Alerts
-    async listAlerts() {
+    async listAlerts(params) {
       await delay(90);
-      return deepClone(state.alerts);
+      let list = [...state.alerts];
+      if (params?.status) {
+        list = list.filter((a) => a.status === params.status);
+      }
+      if (params?.severity) {
+        list = list.filter((a) => a.severity === params.severity);
+      }
+      list.sort((a, b) => {
+        if (a.status !== b.status) {
+          return a.status === "open" ? -1 : 1;
+        }
+        return compareDesc(
+          a.last_occurred_at,
+          b.last_occurred_at,
+          a.id,
+          b.id,
+        );
+      });
+      const page = paginate(list, params.limit, params.offset);
+      return {
+        items: page.items.map(formatAlertOut),
+        total: page.total,
+      };
+    },
+
+    async resolveAlert(alertId) {
+      await delay(120);
+      const alert = state.alerts.find((a) => a.id === alertId);
+      if (!alert) throw new Error(`Alert not found: ${alertId}`);
+      if (alert.status === "open") {
+        alert.status = "resolved";
+        alert.resolved_at = new Date().toISOString();
+        alert.pending_stage = null;
+        alert.pending_since = null;
+      }
+      return formatAlertOut(alert);
     },
 
     async retryAlertDelivery(alertId, deliveryId) {
@@ -608,10 +711,17 @@ export function createMockApiClient(): PushikooApiClient {
       if (!alert) throw new Error(`Alert not found: ${alertId}`);
       const delivery = (alert.deliveries ?? []).find((d) => d.id === deliveryId);
       if (!delivery) throw new Error(`Delivery not found: ${deliveryId}`);
-      delivery.status = "pending";
-      delivery.next_retry_at = new Date(Date.now() + 30_000).toISOString();
-      delivery.last_error = null;
-      return deepClone(alert);
+      // Update any sibling events sharing this merged notification delivery
+      for (const candidate of state.alerts) {
+        for (const d of candidate.deliveries ?? []) {
+          if (d.id === deliveryId) {
+            d.status = "pending";
+            d.next_retry_at = new Date(Date.now() + 30_000).toISOString();
+            d.last_error = null;
+          }
+        }
+      }
+      return formatAlertOut(alert);
     },
 
     async listAlertRecipients() {
@@ -619,25 +729,45 @@ export function createMockApiClient(): PushikooApiClient {
       return deepClone(state.alertRecipients);
     },
 
-    async addAlertRecipient(instanceId) {
+    async addAlertRecipient(input) {
       await delay(120);
-      const inst = state.instances.find((i) => i.id === instanceId);
-      if (!inst) throw new Error(`Instance not found: ${instanceId}`);
+      const inst = state.instances.find((i) => i.id === input.instance_id);
+      if (!inst) throw new Error(`Instance not found: ${input.instance_id}`);
       if (inst.plugin_role !== "pusher") {
         throw new Error("Only pusher instances can receive alerts");
       }
       const existing = state.alertRecipients.find(
-        (r) => r.instance_id === instanceId,
+        (r) => r.instance_id === input.instance_id,
       );
       if (existing) return deepClone(existing);
       const recipient = {
         instance_id: inst.id,
         plugin_name: inst.plugin_name,
         identifier: inst.identifier,
+        min_severity: input.min_severity ?? "normal",
+        notify_resolved: input.notify_resolved ?? true,
         added_at: new Date().toISOString(),
       };
       state.alertRecipients.push(recipient);
       return deepClone(recipient);
+    },
+
+    async updateAlertRecipient(instanceId, patch) {
+      await delay(100);
+      const rec = state.alertRecipients.find(
+        (r) => r.instance_id === instanceId,
+      );
+      if (!rec) throw new Error(`Recipient not found: ${instanceId}`);
+      if (patch.min_severity !== undefined && patch.min_severity !== null) {
+        rec.min_severity = patch.min_severity;
+      }
+      if (
+        patch.notify_resolved !== undefined &&
+        patch.notify_resolved !== null
+      ) {
+        rec.notify_resolved = patch.notify_resolved;
+      }
+      return deepClone(rec);
     },
 
     async removeAlertRecipient(instanceId) {

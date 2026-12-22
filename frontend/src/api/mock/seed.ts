@@ -11,6 +11,7 @@ import type {
   PluginInstance,
   SystemSettings,
 } from "@/api/types";
+import { deepClone } from "@/lib/utils";
 import { makeSvgDataUrl } from "./images";
 
 const now = Date.now();
@@ -1947,23 +1948,124 @@ export function createInitialMockState(): MockState {
       instance_id: "inst-dt-cloud",
       plugin_name: "pushikoo-pusher-dingtalk",
       identifier: "cloud",
+      min_severity: "normal",
+      notify_resolved: true,
       added_at: daysAgo(30),
     },
     {
       instance_id: "inst-em-emergency",
       plugin_name: "pushikoo-pusher-email",
       identifier: "emergency",
+      min_severity: "normal",
+      notify_resolved: true,
       added_at: daysAgo(30),
     },
     {
       instance_id: "inst-sms-emergency",
       plugin_name: "pushikoo-evative7cloud-aliyunsms-alert",
       identifier: "emergency",
+      min_severity: "critical",
+      notify_resolved: false,
       added_at: daysAgo(30),
     },
   ];
 
+  // Shared merged deliveries for two offline plugins (same notification_id & delivery IDs)
+  const mergedOfflineDeliveries = [
+    {
+      id: "del-offline-dt",
+      notification_id: "notif-offline-merged",
+      stage: "opened" as const,
+      recipient_instance_id: "inst-dt-cloud",
+      recipient_label: "pushikoo-pusher-dingtalk / cloud",
+      dry_run: false,
+      status: "sent" as const,
+      attempts: 1,
+      next_retry_at: null,
+      sent_at: minsAgo(27),
+      last_error: null,
+    },
+    {
+      id: "del-offline-sms",
+      notification_id: "notif-offline-merged",
+      stage: "escalated" as const,
+      recipient_instance_id: "inst-sms-emergency",
+      recipient_label: "pushikoo-evative7cloud-aliyunsms-alert / emergency",
+      dry_run: false,
+      status: "failed" as const,
+      attempts: 3,
+      next_retry_at: new Date(now + 10 * 60_000).toISOString(),
+      sent_at: null,
+      last_error: "SMS gateway timeout",
+    },
+  ];
+
+  // Event with 25 total deliveries (latest 20 embedded)
+  const manyDeliveries = Array.from({ length: 20 }, (_, idx) => {
+    const seq = idx + 6;
+    const isLast = seq === 25;
+    return {
+      id: `del-many-${seq}`,
+      notification_id: `notif-many-${seq}`,
+      stage: (seq === 6 ? "opened" : "reminder") as "opened" | "reminder",
+      recipient_instance_id: "inst-dt-cloud",
+      recipient_label: "pushikoo-pusher-dingtalk / cloud",
+      dry_run: false,
+      status: "sent" as const,
+      attempts: 1,
+      next_retry_at: null,
+      sent_at: hoursAgo((25 - seq) * 6 + (isLast ? 0.5 : 0)),
+      last_error: null,
+    };
+  });
+
   const alerts: AlertRecord[] = [
+    {
+      id: "alert-offline-bili",
+      kind: "plugin_offline",
+      title: "插件离线：pushikoo-getter-bilibili",
+      message:
+        "pushikoo-getter-bilibili 已连续 3 个心跳周期未响应（合并告警：2 个插件离线超过 10 分钟）。请检查插件容器是否在运行。",
+      plugin_name: "pushikoo-getter-bilibili",
+      instance_id: null,
+      flow_id: null,
+      action_url: null,
+      severity: "critical",
+      status: "open",
+      merge_key: "plugin_offline:pushikoo-getter-bilibili",
+      occurrence_count: 5,
+      created_at: minsAgo(28),
+      last_occurred_at: minsAgo(2),
+      resolved_at: null,
+      last_notified_at: minsAgo(17),
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: mergedOfflineDeliveries.length,
+      deliveries: deepClone(mergedOfflineDeliveries),
+    },
+    {
+      id: "alert-offline-ncm",
+      kind: "plugin_offline",
+      title: "插件离线：pushikoo-getter-ncm",
+      message:
+        "pushikoo-getter-ncm 已连续 3 个心跳周期未响应（合并告警：2 个插件离线超过 10 分钟）。请检查插件容器是否在运行。",
+      plugin_name: "pushikoo-getter-ncm",
+      instance_id: null,
+      flow_id: null,
+      action_url: null,
+      severity: "critical",
+      status: "open",
+      merge_key: "plugin_offline:pushikoo-getter-ncm",
+      occurrence_count: 4,
+      created_at: minsAgo(28),
+      last_occurred_at: minsAgo(3),
+      resolved_at: null,
+      last_notified_at: minsAgo(17),
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: mergedOfflineDeliveries.length,
+      deliveries: deepClone(mergedOfflineDeliveries),
+    },
     {
       id: "alert-1",
       kind: "action_required",
@@ -1971,11 +2073,24 @@ export function createInitialMockState(): MockState {
       message: "pushikoo-weibo-getter / ArkNGroup 返回 action_required，需要人工重新扫码登录。",
       plugin_name: "pushikoo-weibo-getter",
       instance_id: "inst-wb-ark",
+      flow_id: "flow-official",
       action_url: "/plugins/pushikoo-weibo-getter/ui/login",
-      created_at: minsAgo(32),
+      severity: "normal",
+      status: "open",
+      merge_key: "action_required:inst-wb-ark",
+      occurrence_count: 3,
+      created_at: minsAgo(48),
+      last_occurred_at: minsAgo(6),
+      resolved_at: null,
+      last_notified_at: minsAgo(31.8),
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: 3,
       deliveries: [
         {
           id: "del-1-1",
+          notification_id: "notif-action-1",
+          stage: "opened",
           recipient_instance_id: "inst-dt-cloud",
           recipient_label: "pushikoo-pusher-dingtalk / cloud",
           dry_run: false,
@@ -1987,6 +2102,8 @@ export function createInitialMockState(): MockState {
         },
         {
           id: "del-1-2",
+          notification_id: "notif-action-1",
+          stage: "opened",
           recipient_instance_id: "inst-em-emergency",
           recipient_label: "pushikoo-pusher-email / emergency",
           dry_run: false,
@@ -1998,6 +2115,8 @@ export function createInitialMockState(): MockState {
         },
         {
           id: "del-1-3",
+          notification_id: "notif-action-1",
+          stage: "reminder",
           recipient_instance_id: "inst-sms-emergency",
           recipient_label: "pushikoo-evative7cloud-aliyunsms-alert / emergency",
           dry_run: false,
@@ -2010,52 +2129,282 @@ export function createInitialMockState(): MockState {
       ],
     },
     {
-      id: "alert-2",
-      kind: "duplicate_instance",
-      title: "检测到重复插件实例：pushikoo-weibo-getter",
-      message: "同一心跳周期内收到不同启动 nonce (n-wb-8f31, n-wb-2e09)，当前仅认最后注册的实例。",
-      plugin_name: "pushikoo-weibo-getter",
-      instance_id: null,
-      action_url: null,
-      created_at: hoursAgo(1.5),
-      deliveries: [
-        {
-          id: "del-2-1",
-          recipient_instance_id: "inst-dt-cloud",
-          recipient_label: "pushikoo-pusher-dingtalk / cloud",
-          dry_run: false,
-          status: "sent",
-          attempts: 1,
-          next_retry_at: null,
-          sent_at: hoursAgo(1.49),
-          last_error: null,
-        },
-      ],
-    },
-    {
       id: "alert-3",
       kind: "push_uncertain",
       title: "推送结果不确定：AmiyaToLangwo",
       message: "FlowItem item-904-1 推送超时，已标记为「不确定」等待人工决定重发或忽略。",
       plugin_name: "pushikoo-pusher-onebot",
       instance_id: "inst-ob-langwo",
+      flow_id: "flow-official",
       action_url: null,
+      severity: "normal",
+      status: "open",
+      merge_key: "push_uncertain:inst-ob-langwo",
+      occurrence_count: 1,
       created_at: minsAgo(18.7),
+      last_occurred_at: minsAgo(18.7),
+      resolved_at: null,
+      last_notified_at: minsAgo(18.6),
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: 1,
       deliveries: [
         {
           id: "del-3-1",
+          notification_id: "notif-uncertain-1",
+          stage: "opened",
           recipient_instance_id: "inst-dt-cloud",
           recipient_label: "pushikoo-pusher-dingtalk / cloud",
-          dry_run: false,
-          status: "sent",
-          attempts: 1,
+          dry_run: true,
+          status: "dry_run",
+          attempts: 0,
           next_retry_at: null,
           sent_at: minsAgo(18.6),
           last_error: null,
         },
       ],
     },
+    {
+      id: "alert-info-img",
+      kind: "image_degraded",
+      title: "图片下载降级：weibo / ArkNGroup",
+      message: "1 张图片下载失败，已降级为纯文本链接。",
+      plugin_name: "pushikoo-weibo-getter",
+      instance_id: "inst-wb-ark",
+      flow_id: "flow-official",
+      action_url: null,
+      severity: "info",
+      status: "open",
+      merge_key: "image_degraded:inst-wb-ark",
+      occurrence_count: 2,
+      created_at: hoursAgo(2),
+      last_occurred_at: minsAgo(25),
+      resolved_at: null,
+      last_notified_at: null,
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: 0,
+      deliveries: [],
+    },
+    {
+      id: "alert-many-del",
+      kind: "node_failed",
+      title: "节点持续失败：pushikoo-pusher-email / emergency",
+      message: "连续 6 天未恢复，已累计触发 25 次提醒投递。",
+      plugin_name: "pushikoo-pusher-email",
+      instance_id: "inst-em-emergency",
+      flow_id: "flow-hourly",
+      action_url: null,
+      severity: "normal",
+      status: "open",
+      merge_key: "node_failed:inst-em-emergency",
+      occurrence_count: 19,
+      created_at: daysAgo(6),
+      last_occurred_at: minsAgo(40),
+      resolved_at: null,
+      last_notified_at: minsAgo(30),
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: 25,
+      deliveries: manyDeliveries,
+    },
+    {
+      id: "alert-2",
+      kind: "duplicate_instance",
+      title: "检测到重复插件实例：pushikoo-weibo-getter",
+      message: "同一心跳周期内收到不同启动 nonce (n-wb-8f31, n-wb-2e09)，当前仅认最后注册的实例。",
+      plugin_name: "pushikoo-weibo-getter",
+      instance_id: null,
+      flow_id: null,
+      action_url: null,
+      severity: "normal",
+      status: "resolved",
+      merge_key: "duplicate_instance:pushikoo-weibo-getter",
+      occurrence_count: 2,
+      created_at: hoursAgo(5),
+      last_occurred_at: hoursAgo(4),
+      resolved_at: hoursAgo(3),
+      last_notified_at: hoursAgo(3),
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: 2,
+      deliveries: [
+        {
+          id: "del-2-1",
+          notification_id: "notif-dup-1",
+          stage: "opened",
+          recipient_instance_id: "inst-dt-cloud",
+          recipient_label: "pushikoo-pusher-dingtalk / cloud",
+          dry_run: false,
+          status: "sent",
+          attempts: 1,
+          next_retry_at: null,
+          sent_at: hoursAgo(4.9),
+          last_error: null,
+        },
+        {
+          id: "del-2-2",
+          notification_id: "notif-dup-2",
+          stage: "resolved",
+          recipient_instance_id: "inst-dt-cloud",
+          recipient_label: "pushikoo-pusher-dingtalk / cloud",
+          dry_run: false,
+          status: "sent",
+          attempts: 1,
+          next_retry_at: null,
+          sent_at: hoursAgo(3),
+          last_error: null,
+        },
+      ],
+    },
   ];
+
+  // Append deterministic historical records so every growing list spans multiple pages (>50)
+  for (let i = 1; i <= 54; i++) {
+    const started = hoursAgo(2 + i * 2);
+    const finished = new Date(new Date(started).getTime() + 1850 + i * 20).toISOString();
+    flowRuns.push({
+      id: `run-hist-${String(i).padStart(3, "0")}`,
+      flow_id: i % 2 === 0 ? "flow-official" : "flow-hourly",
+      flow_name: i % 2 === 0 ? "官号" : "音乐与动态",
+      kind: i % 7 === 0 ? "manual" : "scheduled",
+      status: i % 11 === 0 ? "failed" : "completed",
+      parent_run_id: null,
+      is_baseline: false,
+      push_dry_run: false,
+      node_executions: [
+        {
+          id: `ne-hist-${i}-0`,
+          node_index: 0,
+          instance_id: "inst-arkann-1",
+          instance_label: "pushikoo-getter-arkann / 1",
+          role: "getter",
+          status: "success",
+          started_at: started,
+          finished_at: finished,
+          duration_ms: 1850 + i * 20,
+          items_in: 1,
+          items_out: 1,
+          message: null,
+          error_message: null,
+          retryable: false,
+        },
+      ],
+      item_counts: i % 11 === 0 ? { failed: 1 } : { done: 1 },
+      started_at: started,
+      finished_at: finished,
+      duration_ms: 1850 + i * 20,
+      created_at: started,
+    });
+  }
+
+  for (let i = 1; i <= 56; i++) {
+    const ts = hoursAgo(2 + i * 1.5);
+    const isFailed = i % 14 === 0;
+    flowItems.push({
+      id: `item-hist-${String(i).padStart(3, "0")}`,
+      run_id: i <= 24 ? "run-904" : `run-hist-${String(((i - 1) % 54) + 1).padStart(3, "0")}`,
+      flow_id: i % 2 === 0 ? "flow-official" : "flow-hourly",
+      message_id: `msg-hist-${String(i).padStart(3, "0")}`,
+      preview_title: `历史同步条目 #${i}`,
+      preview_excerpt: `用于分页验证的模拟条目记录（第 ${i} 条）。`,
+      status: isFailed ? "failed" : i % 5 === 0 ? "dropped" : "done",
+      current_node_id: "inst-ob-langwo",
+      current_node_label: "pushikoo-pusher-onebot / AmiyaToLangwo",
+      last_error: isFailed ? "Timeout waiting for pusher" : null,
+      retryable: isFailed,
+      push_dry_run: false,
+      retried_by_run_id: null,
+      deliveries: [],
+      snapshots: [],
+      created_at: ts,
+      updated_at: ts,
+    });
+  }
+
+  for (let i = 1; i <= 60; i++) {
+    const ts = hoursAgo(3 + i * 2);
+    const isWeibo = i % 2 === 0;
+    messages.push({
+      id: `msg-hist-${String(i).padStart(3, "0")}`,
+      getter_instance_id: isWeibo ? "inst-wb-ark" : "inst-arkann-1",
+      getter_instance_label: isWeibo
+        ? "pushikoo-weibo-getter / ArkNGroup"
+        : "pushikoo-getter-arkann / 1",
+      source_id: `SRC-${1000 + i}`,
+      covers: [`SRC-${1000 + i}`],
+      title: `历史公告消息 #${i}`,
+      body: `这是第 ${i} 条模拟历史消息正文，用于测试分页、跨页勾选与服务端搜索。`,
+      author: { name: isWeibo ? "明日方舟官方微博" : "鹰角网络", id: null },
+      urls: [],
+      details: [],
+      extra: {},
+      getter_plugin: isWeibo ? "pushikoo-weibo-getter" : "pushikoo-getter-arkann",
+      ts,
+      created_at: ts,
+    });
+  }
+
+  for (let i = 1; i <= 50; i++) {
+    const ts = hoursAgo(6 + i * 3);
+    const pending = i % 9 === 0;
+    files.push({
+      id: `00000000-0000-4000-8000-${String(100 + i).padStart(12, "0")}`,
+      filename: `archive-asset-${String(i).padStart(2, "0")}.pdf`,
+      mime: "application/pdf",
+      size: 48_000 + i * 1024,
+      width: null,
+      height: null,
+      blob_sha256: `${String(i).padStart(2, "0")}${"a1b2c3".repeat(10)}ab`,
+      status: pending ? "pending" : "attached",
+      call_id: `call-hist-${i}`,
+      ref_count: pending ? 0 : 1,
+      preview_url: "",
+      public_url: pending ? null : `https://pushikoo.example.com/f/hist-${i}`,
+      created_at: ts,
+    });
+  }
+
+  for (let i = 1; i <= 50; i++) {
+    const ts = daysAgo(1 + Math.floor(i / 2));
+    const resolvedAt = hoursAgo(10 + i);
+    alerts.push({
+      id: `alert-hist-${String(i).padStart(3, "0")}`,
+      kind: i % 3 === 0 ? "fetch_failed" : i % 3 === 1 ? "node_failed" : "config_invalid",
+      title: `已恢复历史事件 #${i}`,
+      message: `第 ${i} 条已关闭的历史告警事件，用于多页分页展示。`,
+      plugin_name: i % 2 === 0 ? "pushikoo-getter-arkann" : "pushikoo-getter-ncm",
+      instance_id: null,
+      flow_id: "flow-official",
+      action_url: null,
+      severity: i % 5 === 0 ? "critical" : "normal",
+      status: "resolved",
+      merge_key: `hist:${i}`,
+      occurrence_count: i % 4 === 0 ? 3 : 1,
+      created_at: ts,
+      last_occurred_at: ts,
+      resolved_at: resolvedAt,
+      last_notified_at: ts,
+      pending_stage: null,
+      pending_since: null,
+      delivery_count: 1,
+      deliveries: [
+        {
+          id: `del-hist-${i}`,
+          notification_id: `notif-hist-${i}`,
+          stage: "opened",
+          recipient_instance_id: "inst-dt-cloud",
+          recipient_label: "pushikoo-pusher-dingtalk / cloud",
+          dry_run: false,
+          status: "sent",
+          attempts: 1,
+          next_retry_at: null,
+          sent_at: ts,
+          last_error: null,
+        },
+      ],
+    });
+  }
 
   const system: SystemSettings = {
     proxy: {

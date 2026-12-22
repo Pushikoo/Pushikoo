@@ -12,6 +12,7 @@ import {
 } from "@/api/hooks";
 import { isMockMode } from "@/api/client";
 import type { AlertRecipient } from "@/api/types";
+import { PaginationBar } from "@/components/common/PaginationBar";
 import {
   EmptyState,
   ErrorState,
@@ -19,6 +20,7 @@ import {
   TableSkeleton,
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { useClampPage, usePaginationParams } from "@/hooks/usePaginationParams";
 import { DeliveryStatusBadge } from "@/components/common/StatusBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +45,20 @@ import { formatDateTime, getIntlLocale } from "@/lib/utils";
 
 export function AlertsPage() {
   const { t, i18n } = useTranslation();
-  const alertsQuery = useAlertsQuery();
+  const pagination = usePaginationParams();
+  const alertsQuery = useAlertsQuery({
+    limit: pagination.limit,
+    offset: pagination.offset,
+  });
+  const alerts = alertsQuery.data?.items ?? [];
+  const alertsTotal = alertsQuery.data?.total ?? 0;
+  useClampPage(
+    pagination.page,
+    pagination.pageSize,
+    alertsQuery.data?.total,
+    !alertsQuery.isLoading && !alertsQuery.isPlaceholderData,
+    pagination.setPage,
+  );
   const recipientsQuery = useAlertRecipientsQuery();
   const instancesQuery = useInstancesQuery();
   const retryDelivery = useRetryAlertDeliveryMutation();
@@ -84,7 +99,11 @@ export function AlertsPage() {
   const handleAddRecipient = async () => {
     if (!selectedPusher) return;
     try {
-      await addRecipient.mutateAsync(selectedPusher);
+      await addRecipient.mutateAsync({
+        instance_id: selectedPusher,
+        min_severity: "normal",
+        notify_resolved: true,
+      });
       toast.add({ title: t("alerts.recipientAdded"), type: "success" });
       setSelectedPusher(null);
     } catch {
@@ -127,7 +146,7 @@ export function AlertsPage() {
                 onRetry={() => void alertsQuery.refetch()}
               />
             </Card>
-          ) : (alertsQuery.data ?? []).length === 0 ? (
+          ) : alerts.length === 0 ? (
             <Card className="gap-0 py-0">
               <EmptyState
                 icon={<Bell />}
@@ -136,7 +155,7 @@ export function AlertsPage() {
             </Card>
           ) : (
             <div className="flex flex-col gap-3.5">
-              {(alertsQuery.data ?? []).map((alert) => {
+              {alerts.map((alert) => {
                 const isCritical =
                   alert.kind === "duplicate_instance" ||
                   alert.kind === "plugin_offline";
@@ -292,6 +311,17 @@ export function AlertsPage() {
                   </Card>
                 );
               })}
+              <Card className="gap-0 overflow-hidden py-0">
+                <PaginationBar
+                  className="border-t-0"
+                  page={pagination.page}
+                  pageSize={pagination.pageSize}
+                  total={alertsTotal}
+                  disabled={alertsQuery.isFetching}
+                  onPageChange={pagination.setPage}
+                  onPageSizeChange={pagination.setPageSize}
+                />
+              </Card>
             </div>
           )}
         </TabsContent>

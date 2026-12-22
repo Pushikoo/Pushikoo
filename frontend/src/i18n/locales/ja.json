@@ -93,6 +93,12 @@
     "name": "名前",
     "description": "説明"
   },
+  "pagination": {
+    "rangeTotal": "{{start}}–{{end}} 件目 / 全 {{total}} 件",
+    "emptyTotal": "全 0 件",
+    "perPage": "{{count}} 件 / ページ",
+    "pageSizeLabel": "1 ページあたりの件数"
+  },
   "roles": {
     "getter": "Getter",
     "processer": "Processer",
@@ -483,7 +489,8 @@
     "imageUnavailable": "ファイルを表示できません：{{id}}",
     "noExtra": "追加メタデータなし",
     "selectedCount": "{{count}} 件選択中",
-    "resendSelected": "一括再送"
+    "resendSelected": "一括再送",
+    "clearSelection": "選択をクリア"
   },
   "alerts": {
     "title": "アラート",

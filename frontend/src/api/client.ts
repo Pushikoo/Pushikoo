@@ -1,7 +1,10 @@
 import type {
   AlertRecipient,
   AlertRecord,
+  AlertSeverity,
+  AlertStatus,
   AuthSession,
+  CreateAlertRecipientInput,
   CreateInstanceInput,
   CronSchedule,
   FileRecord,
@@ -10,16 +13,20 @@ import type {
   FlowItem,
   FlowItemStatus,
   FlowRun,
+  FlowRunKind,
   FlowRunStatus,
   ManualSendInput,
   Message,
+  Page,
   PluginInfo,
   PluginInstance,
   PruneResult,
   SaveCronInput,
   SaveFlowInput,
   SecretAwareConfig,
+  Summary,
   SystemSettings,
+  UpdateAlertRecipientInput,
 } from "./types";
 import { createMockApiClient, resolveMockFileUrl } from "./mock/mockClient";
 import { createHttpApiClient } from "./httpClient";
@@ -69,40 +76,62 @@ export interface PushikooApiClient {
   updateCron(cronId: string, patch: Partial<SaveCronInput>): Promise<CronSchedule>;
   deleteCron(cronId: string): Promise<void>;
 
+  // Summary
+  getSummary(): Promise<Summary>;
+
   // Executions & FlowItems
-  listFlowRuns(params?: {
+  listFlowRuns(params: {
     flow_id?: string;
     status?: FlowRunStatus;
-  }): Promise<FlowRun[]>;
-  listFlowItems(params?: {
+    kind?: FlowRunKind;
+    limit: number;
+    offset: number;
+  }): Promise<Page<FlowRun>>;
+  listFlowItems(params: {
     flow_id?: string;
     run_id?: string;
     status?: FlowItemStatus;
-  }): Promise<FlowItem[]>;
+    limit: number;
+    offset: number;
+  }): Promise<Page<FlowItem>>;
   retryFlowItem(itemId: string): Promise<FlowRun>;
   dismissFlowItem(itemId: string): Promise<FlowItem>;
   resendUncertainItem(itemId: string): Promise<FlowItem>;
   manualSend(input: ManualSendInput): Promise<{ run_id: string }>;
 
   // Messages
-  listMessages(params?: {
+  listMessages(params: {
     search?: string;
     getter_instance_id?: string;
-  }): Promise<Message[]>;
+    limit: number;
+    offset: number;
+  }): Promise<Page<Message>>;
   getMessage(messageId: string): Promise<Message>;
 
   // Files
-  listFiles(params?: {
+  listFiles(params: {
     status?: FileStatus;
     search?: string;
-  }): Promise<FileRecord[]>;
+    limit: number;
+    offset: number;
+  }): Promise<Page<FileRecord>>;
   getFile(fileId: string): Promise<FileRecord>;
 
   // Alerts
-  listAlerts(): Promise<AlertRecord[]>;
+  listAlerts(params: {
+    status?: AlertStatus;
+    severity?: AlertSeverity;
+    limit: number;
+    offset: number;
+  }): Promise<Page<AlertRecord>>;
+  resolveAlert(alertId: string): Promise<AlertRecord>;
   retryAlertDelivery(alertId: string, deliveryId: string): Promise<AlertRecord>;
   listAlertRecipients(): Promise<AlertRecipient[]>;
-  addAlertRecipient(instanceId: string): Promise<AlertRecipient>;
+  addAlertRecipient(input: CreateAlertRecipientInput): Promise<AlertRecipient>;
+  updateAlertRecipient(
+    instanceId: string,
+    patch: UpdateAlertRecipientInput,
+  ): Promise<AlertRecipient>;
   removeAlertRecipient(instanceId: string): Promise<void>;
 
   // System
