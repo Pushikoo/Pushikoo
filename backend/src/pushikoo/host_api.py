@@ -145,8 +145,10 @@ async def register(
     settings = await db.get(SystemSettings, 1)
     await db.commit()
     state.tokens[m.name] = token
+    state.migration_retry_attempts.pop(m.name, None)
+    state.migration_retry_next.pop(m.name, None)
     state.registration.set()
-    background_tasks.add_task(migrations.run, state, m.name, token)
+    background_tasks.add_task(migrations.run_tracked, state, m.name, token)
     return {
         "session_token": token,
         "host": {
@@ -194,6 +196,9 @@ async def heartbeat(
         for call in payload.calls
     ]
     await db.commit()
+    await migrations.retry_from_heartbeat(
+        request.app.state, plugin.name, request.app.state.tokens[plugin.name]
+    )
     return {"host_boot_id": request.app.state.boot_id}
 
 

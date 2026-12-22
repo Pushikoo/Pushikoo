@@ -1,6 +1,7 @@
 """Versioned configuration migration without exposing configuration values."""
 
 import logging
+import time
 from copy import deepcopy
 
 from sqlalchemy import select
@@ -10,6 +11,7 @@ from .configuration import document_errors, validate_config
 from .models import Instance, Plugin
 
 log = logging.getLogger(__name__)
+_clock = time.monotonic
 
 
 def _reason(target: int, outcome: str) -> str:
@@ -189,3 +191,56 @@ async def run(state, name: str, token: str):
                 target,
                 instance_schema,
             )
+
+
+_RETRY_DELAYS = (30, 60, 120, 300)
+
+
+async def _has_pending(state, name: str) -> bool:
+    async with state.sessions() as db:
+        plugin = await db.get(Plugin, name)
+        return bool(
+            plugin
+            and plugin.migration_pending
+            or await db.scalar(
+                select(Instance.id).where(
+                    Instance.plugin_name == name, Instance.migration_pending.is_(True)
+                )
+            )
+        )
+
+
+async def run_tracked(state, name: str, token: str, *, reserved: bool = False):
+    """Run one migration and record the next in-process heartbeat retry."""
+    if not reserved:
+        if state.migration_retry_running.get(name) == token:
+            return
+        state.migration_retry_running[name] = token
+    attempt = state.migration_retry_attempts.get(name, 0)
+    try:
+        await run(state, name, token)
+    finally:
+        if state.migration_retry_running.get(name) == token:
+            state.migration_retry_running.pop(name, None)
+        pending = await _has_pending(state, name)
+        if state.tokens.get(name) == token:
+            if pending:
+                state.migration_retry_attempts[name] = min(attempt + 1, len(_RETRY_DELAYS) - 1)
+                state.migration_retry_next[name] = _clock() + _RETRY_DELAYS[attempt]
+            else:
+                state.migration_retry_attempts.pop(name, None)
+                state.migration_retry_next.pop(name, None)
+
+
+async def retry_from_heartbeat(state, name: str, token: str):
+    """Schedule a due retry without making heartbeat wait for the migration."""
+    if state.tokens.get(name) != token or state.migration_retry_running.get(name) == token:
+        return
+    if not await _has_pending(state, name):
+        state.migration_retry_attempts.pop(name, None)
+        state.migration_retry_next.pop(name, None)
+        return
+    if _clock() < state.migration_retry_next.get(name, 0):
+        return
+    state.migration_retry_running[name] = token
+    state.spawn(run_tracked(state, name, token, reserved=True))
