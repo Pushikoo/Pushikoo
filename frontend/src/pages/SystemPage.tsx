@@ -1,13 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Cpu, FlaskConical, Globe, Network, Save, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
+import { Cpu, FlaskConical, Globe, Network, Save, SlidersHorizontal } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { isNotImplementedError } from "@/api/errors";
 import {
-  usePruneExecutionsMutation,
   useSaveSystemSettingsMutation,
   useSystemSettingsQuery,
 } from "@/api/hooks";
@@ -16,13 +15,11 @@ import {
   PageHeader,
   PageSkeleton,
 } from "@/components/common/StateViews";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -64,24 +61,12 @@ export function SystemPage() {
   const { t } = useTranslation();
   const sysQuery = useSystemSettingsQuery();
   const saveSys = useSaveSystemSettingsMutation();
-  const pruneMut = usePruneExecutionsMutation();
-  const [pruneOpen, setPruneOpen] = useState(false);
 
   const schema = z.object({
     http_proxy: z.string(),
     https_proxy: z.string(),
     no_proxy: z.string(),
     article_max_days: z.coerce.number().int().min(1).max(3650),
-    getter_failure_alert_after: z
-      .string()
-      .refine(
-        (s) =>
-          s
-            .split(",")
-            .map((x) => x.trim())
-            .every((x) => /^\d+$/.test(x) && Number(x) > 0),
-        t("system.invalidCounts"),
-      ),
     getter_fetch_retries: z.coerce.number().int().min(0).max(20),
     flow_timeout_seconds: z.coerce.number().int().min(30).max(7200),
     warning_retry_max_hours: z.coerce.number().int().min(1).max(168),
@@ -106,7 +91,6 @@ export function SystemPage() {
       https_proxy: "",
       no_proxy: "",
       article_max_days: 180,
-      getter_failure_alert_after: "5, 10, 50",
       getter_fetch_retries: 3,
       flow_timeout_seconds: 600,
       warning_retry_max_hours: 24,
@@ -125,7 +109,6 @@ export function SystemPage() {
         https_proxy: s.proxy.https_proxy,
         no_proxy: s.proxy.no_proxy,
         article_max_days: s.policy.article_max_days,
-        getter_failure_alert_after: s.policy.getter_failure_alert_after.join(", "),
         getter_fetch_retries: s.policy.getter_fetch_retries,
         flow_timeout_seconds: s.policy.flow_timeout_seconds,
         warning_retry_max_hours: s.policy.warning_retry_max_hours,
@@ -138,10 +121,6 @@ export function SystemPage() {
   }, [sysQuery.data, form]);
 
   const onSubmit = form.handleSubmit(async (values) => {
-    const counts = values.getter_failure_alert_after
-      .split(",")
-      .map((x) => Number(x.trim()))
-      .filter((n) => Number.isFinite(n) && n > 0);
     try {
       await saveSys.mutateAsync({
         proxy: {
@@ -151,7 +130,6 @@ export function SystemPage() {
         },
         policy: {
           article_max_days: values.article_max_days,
-          getter_failure_alert_after: counts,
           getter_fetch_retries: values.getter_fetch_retries,
           flow_timeout_seconds: values.flow_timeout_seconds,
           warning_retry_max_hours: values.warning_retry_max_hours,
@@ -172,24 +150,6 @@ export function SystemPage() {
     }
   });
 
-  const handlePrune = async () => {
-    try {
-      const res = await pruneMut.mutateAsync();
-      toast.add({
-        title: t("system.pruneSuccess", { count: res.pruned_count }),
-        type: "success",
-      });
-      setPruneOpen(false);
-    } catch (err) {
-      toast.add({
-        title: isNotImplementedError(err)
-          ? t("common.notImplementedTitle")
-          : t("common.error"),
-        type: "error",
-      });
-    }
-  };
-
   if (sysQuery.isLoading) return <PageSkeleton />;
   if (sysQuery.isError || !sysQuery.data) {
     return (
@@ -203,7 +163,6 @@ export function SystemPage() {
   }
 
   const caps = sysQuery.data.capabilities;
-  const countsErr = form.formState.errors.getter_failure_alert_after;
   const urlErr = form.formState.errors.public_base_url;
   const dryRunOn = form.watch("push_dry_run");
 
@@ -351,25 +310,6 @@ export function SystemPage() {
                 </FieldDescription>
               </Field>
 
-              <Field data-invalid={Boolean(countsErr) || undefined}>
-                <FieldLabel htmlFor="getter_failure_alert_after">
-                  {t("system.getterFailureAlertAfter")}
-                </FieldLabel>
-                <Input
-                  id="getter_failure_alert_after"
-                  aria-invalid={Boolean(countsErr) || undefined}
-                  className="font-mono text-xs tabular-nums"
-                  {...form.register("getter_failure_alert_after")}
-                />
-                {countsErr ? (
-                  <FieldError>{countsErr.message}</FieldError>
-                ) : (
-                  <FieldDescription>
-                    {t("system.getterFailureAlertAfterDesc")}
-                  </FieldDescription>
-                )}
-              </Field>
-
               <Field>
                 <FieldLabel htmlFor="getter_fetch_retries">
                   {t("system.getterFetchRetries")}
@@ -407,6 +347,9 @@ export function SystemPage() {
                   className="tabular-nums"
                   {...form.register("warning_retry_max_hours")}
                 />
+                <FieldDescription>
+                  {t("system.warningRetryMaxHoursDesc")}
+                </FieldDescription>
               </Field>
 
               <Field
@@ -477,7 +420,7 @@ export function SystemPage() {
         </Card>
 
         {/* Capabilities */}
-        <Card className="gap-0 py-0">
+        <Card className="gap-0 py-0 lg:col-span-2">
           <CardHeader className="border-b border-border/80 bg-muted/20 py-3.5">
             <CardTitle className="flex items-center gap-2 text-[14px] font-semibold">
               <Cpu className="size-4 text-muted-foreground" />
@@ -534,40 +477,8 @@ export function SystemPage() {
           </CardContent>
         </Card>
 
-        {/* Maintenance */}
-        <Card className="gap-0 py-0">
-          <CardHeader className="border-b border-border/80 bg-muted/20 py-3.5">
-            <CardTitle className="flex items-center gap-2 text-[14px] font-semibold">
-              <Wrench className="size-4 text-muted-foreground" />
-              {t("system.sectionMaintenance")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-start gap-3 p-4">
-            <CardDescription className="text-xs leading-relaxed">
-              {t("system.pruneDesc")}
-            </CardDescription>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setPruneOpen(true)}
-            >
-              <Trash2 data-icon="inline-start" />
-              {t("system.pruneButton")}
-            </Button>
-          </CardContent>
-        </Card>
       </div>
 
-      <ConfirmDialog
-        open={pruneOpen}
-        onOpenChange={setPruneOpen}
-        variant="warning"
-        title={t("system.pruneConfirmTitle")}
-        description={t("system.pruneConfirmDesc")}
-        confirmLabel={t("system.pruneButton")}
-        loading={pruneMut.isPending}
-        onConfirm={handlePrune}
-      />
     </form>
   );
 }

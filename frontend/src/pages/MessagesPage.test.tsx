@@ -183,3 +183,45 @@ describe("MessagesPage pagination & cross-page selection", () => {
     });
   });
 });
+
+describe("Message details", () => {
+  it("keeps line breaks, shows every field and previews images", async () => {
+    const user = userEvent.setup();
+    const [message] = makeMessages(1);
+    Object.assign(message!, {
+      body: "first\nsecond\n\n![cover](https://example.test/a.png)",
+      details: ["Reposted"],
+      urls: ["https://example.test/post"],
+      covers: ["SRC-1", "SRC-0"],
+      extra: { mood: "calm" },
+    });
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listInstances: vi.fn().mockResolvedValue([]),
+      listMessages: vi.fn().mockResolvedValue({ items: [message], total: 1 }),
+    } as unknown as clientModule.PushikooApiClient);
+    renderMessages();
+
+    await user.click(await screen.findByText("Message 1"));
+    const paragraph = await screen.findByText(/first/);
+    expect(paragraph.querySelector("br")).not.toBeNull();
+    expect(screen.getByText("Reposted")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "https://example.test/post" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "cover" }));
+    expect(
+      (await screen.findByText("在新标签页打开")).closest("a"),
+    ).toHaveAttribute("href", "https://example.test/a.png");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByText("在新标签页打开")).not.toBeInTheDocument(),
+    );
+
+    // Escape closes only the preview.
+    await user.click(screen.getByRole("tab", { name: "全部字段" }));
+    expect(await screen.findByText("SRC-1, SRC-0")).toBeInTheDocument();
+    expect(screen.getByText(/"mood": "calm"/)).toBeInTheDocument();
+    expect(screen.getByText("msg-1")).toBeInTheDocument();
+  });
+});

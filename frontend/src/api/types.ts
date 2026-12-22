@@ -80,7 +80,6 @@ export type CreateAlertRecipientInput = Schemas["AlertRecipientCreate"];
 export type UpdateAlertRecipientInput = Schemas["AlertRecipientUpdate"];
 export type SystemPolicy = Schemas["SystemPolicy"];
 export type HostCapabilities = Schemas["HostCapabilities"];
-export type PruneResult = Schemas["PruneOut"];
 export type SessionUser = Schemas["SessionUser"];
 export type AuthSession = Schemas["AuthSessionOut"];
 export type CreateInstanceInput = Schemas["InstanceCreate"];

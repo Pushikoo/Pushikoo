@@ -37,7 +37,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -372,100 +371,81 @@ function MessageDetailDialog({
   onResend: (messageId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const locale = getIntlLocale(i18n.language);
 
   return (
     <Dialog open={Boolean(message)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 p-0 sm:max-w-3xl">
+        <DialogHeader className="gap-1.5 border-b px-5 py-4 pr-12">
+          <DialogTitle className="leading-snug">
             {message?.title || t("messages.untitled")}
           </DialogTitle>
           {message && (
-            <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-              <span>{message.author?.name ?? "—"}</span>
-              <span className="font-mono text-xs">
-                {message.getter_instance_label}
-              </span>
-              <span className="font-mono text-xs">
-                {formatDateTime(
-                  message.ts,
-                  getIntlLocale(i18n.language),
-                )}
-              </span>
+            <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
+              {message.author && (
+                <>
+                  <span className="font-medium text-foreground">
+                    {message.author.name}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{formatDateTime(message.ts, locale)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{message.getter_instance_label}</span>
             </DialogDescription>
           )}
         </DialogHeader>
 
         {message && (
-          <ScrollArea className="-mx-4 -mb-4 max-h-[68vh] border-t border-border/60 bg-background/40">
-            <div className="flex flex-col gap-4 px-5 py-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge variant="muted" className="font-mono">
-                  {t("messages.sourceId")}: {message.source_id}
-                </Badge>
-                {message.covers.some((id) => id !== message.source_id) && (
-                  <Badge variant="outline" className="font-mono">
-                    {t("messages.coversIds")}: {message.covers.join(", ")}
-                  </Badge>
-                )}
-                {message.urls.map((url) => (
-                  <Button
-                    key={url}
-                    variant="outline"
-                    size="xs"
-                    nativeButton={false}
-                    render={
-                      <a href={url} target="_blank" rel="noopener noreferrer" />
-                    }
-                  >
-                    <ExternalLink data-icon="inline-start" />
-                    {t("messages.originalLinks")}
-                  </Button>
-                ))}
-              </div>
+          <div className="min-h-0 overflow-y-auto px-5 py-4">
+            <Tabs defaultValue="content" className="gap-4">
+              <TabsList>
+                <TabsTrigger value="content">
+                  {t("messages.tabRendered")}
+                </TabsTrigger>
+                <TabsTrigger value="source">
+                  {t("messages.tabSource")}
+                </TabsTrigger>
+                <TabsTrigger value="fields">
+                  {t("messages.tabFields")}
+                </TabsTrigger>
+              </TabsList>
 
-              <Tabs defaultValue="rendered">
-                <TabsList>
-                  <TabsTrigger value="rendered">
-                    {t("messages.tabRendered")}
-                  </TabsTrigger>
-                  <TabsTrigger value="source">
-                    {t("messages.tabSource")}
-                  </TabsTrigger>
-                  <TabsTrigger value="extra">
-                    {t("messages.tabExtra")}
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="rendered">
-                  <div className="rounded-lg border bg-card p-5">
-                    <MarkdownView content={message.body} />
+              <TabsContent value="content" className="flex flex-col gap-4">
+                <MarkdownView content={message.body} className="max-w-none" />
+                {(message.details.length > 0 || message.urls.length > 0) && (
+                  <div className="flex flex-col gap-2 border-t pt-3 text-xs">
+                    {message.details.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {message.details.map((detail, index) => (
+                          <Badge key={index} variant="muted">
+                            {detail}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    {message.urls.map((url) => (
+                      <MessageLink key={url} url={url} />
+                    ))}
                   </div>
-                </TabsContent>
+                )}
+              </TabsContent>
 
-                <TabsContent value="source">
-                  <pre className="rounded-lg border bg-muted/40 p-4 font-mono text-xs break-words whitespace-pre-wrap">
-                    {message.body}
-                  </pre>
-                </TabsContent>
+              <TabsContent value="source">
+                <pre className="rounded-lg border bg-muted/40 p-4 font-mono text-xs break-words whitespace-pre-wrap">
+                  {message.body}
+                </pre>
+              </TabsContent>
 
-                <TabsContent value="extra">
-                  {Object.keys(message.extra).length === 0 ? (
-                    <p className="py-4 text-sm text-muted-foreground">
-                      {t("messages.noExtra")}
-                    </p>
-                  ) : (
-                    <pre className="rounded-lg border bg-muted/40 p-4 font-mono text-xs whitespace-pre-wrap">
-                      {JSON.stringify(message.extra, null, 2)}
-                    </pre>
-                  )}
-                </TabsContent>
-              </Tabs>
-            </div>
-          </ScrollArea>
+              <TabsContent value="fields">
+                <MessageFields message={message} locale={locale} />
+              </TabsContent>
+            </Tabs>
+          </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="mx-0 mb-0 px-5 py-3">
           <Button variant="outline" onClick={onClose}>
             {t("common.close")}
           </Button>
@@ -478,5 +458,77 @@ function MessageDetailDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function MessageLink({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex w-fit max-w-full items-start gap-1.5 text-primary hover:underline"
+    >
+      <ExternalLink className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-all">{url}</span>
+    </a>
+  );
+}
+
+function MessageFields({
+  message,
+  locale,
+}: {
+  message: Message;
+  locale: string;
+}) {
+  const { t } = useTranslation();
+  const author = message.author
+    ? [message.author.name, message.author.id && `(${message.author.id})`]
+        .filter(Boolean)
+        .join(" ")
+    : null;
+  const rows: [string, React.ReactNode][] = [
+    ["fieldTitle", message.title],
+    ["fieldAuthor", author],
+    ["fieldTs", formatDateTime(message.ts, locale)],
+    ["fieldCreated", formatDateTime(message.created_at, locale)],
+    ["fieldGetter", message.getter_instance_label],
+    ["fieldSourceId", message.source_id],
+    ["fieldCovers", message.covers.length > 1 && message.covers.join(", ")],
+    ["fieldDetails", message.details.join(" · ")],
+    [
+      "fieldUrls",
+      message.urls.length > 0 && (
+        <div className="flex flex-col gap-1">
+          {message.urls.map((url) => (
+            <MessageLink key={url} url={url} />
+          ))}
+        </div>
+      ),
+    ],
+    [
+      "fieldExtra",
+      Object.keys(message.extra).length > 0 && (
+        <pre className="font-mono whitespace-pre-wrap">
+          {JSON.stringify(message.extra, null, 2)}
+        </pre>
+      ),
+    ],
+    ["fieldMessageId", message.id],
+  ];
+
+  return (
+    <dl className="divide-y rounded-lg border text-xs">
+      {rows.map(([key, value]) => (
+        <div
+          key={key}
+          className="grid gap-1 px-3.5 py-2.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-3"
+        >
+          <dt className="text-muted-foreground">{t(`messages.${key}`)}</dt>
+          <dd className="break-words tabular-nums">{value || "—"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

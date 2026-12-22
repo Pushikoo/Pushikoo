@@ -1,15 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import MarkdownIt from "markdown-it";
 import taskLists from "markdown-it-task-lists";
 import { resolveFileUrl } from "@/api/client";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { ImagePreview, type PreviewImage } from "./ImagePreview";
 
 const PUSHIKOO_FILE_PREFIX = "pushikoo://files/";
 
 function createPushikooMarkdown(
   resolveFile: (id: string) => string | null,
   missingText: (id: string) => string,
+  openText: string,
 ): MarkdownIt {
   // Strictly follow pushikoo-md-1 (protocol/markdown.md):
   // - CommonMark + GFM tables + strikethrough + task lists
@@ -19,7 +21,8 @@ function createPushikooMarkdown(
     html: false,
     linkify: false,
     typographer: false,
-    breaks: false,
+    // Pushers send a soft break as a new line, so show it as one here too.
+    breaks: true,
   });
 
   md.use(taskLists, { enabled: false, label: false });
@@ -90,6 +93,9 @@ function createPushikooMarkdown(
         }
       }
     }
+    token.attrSet("tabindex", "0");
+    token.attrSet("role", "button");
+    token.attrSet("title", openText);
     return defaultImage(tokens, idx, options, env, self);
   };
 
@@ -104,18 +110,36 @@ export function MarkdownView({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const [preview, setPreview] = useState<PreviewImage | null>(null);
+
+  const open = (event: React.SyntheticEvent) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement)) return;
+    // An image inside a link previews too; the link itself stays in its text.
+    event.preventDefault();
+    setPreview({ src: image.currentSrc || image.src, alt: image.alt });
+  };
 
   const html = useMemo(() => {
-    const md = createPushikooMarkdown(resolveFileUrl, (id) =>
-      t("messages.imageUnavailable", { id }),
+    const md = createPushikooMarkdown(
+      resolveFileUrl,
+      (id) => t("messages.imageUnavailable", { id }),
+      t("messages.openImage"),
     );
     return md.render(content ?? "");
   }, [content, t]);
 
   return (
-    <div
-      className={cn("pushikoo-prose", className)}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <>
+      <div
+        className={cn("pushikoo-prose", className)}
+        onClick={open}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") open(event);
+        }}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      <ImagePreview image={preview} onClose={() => setPreview(null)} />
+    </>
   );
 }

@@ -544,16 +544,3 @@ export function useSaveSystemSettingsMutation() {
     },
   });
 }
-
-export function usePruneExecutionsMutation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => getApiClient().pruneExecutions(),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["flowRuns"] });
-      void qc.invalidateQueries({ queryKey: ["flowItems"] });
-      void qc.invalidateQueries({ queryKey: ["alerts"] });
-      void qc.invalidateQueries({ queryKey: queryKeys.summary });
-    },
-  });
-}

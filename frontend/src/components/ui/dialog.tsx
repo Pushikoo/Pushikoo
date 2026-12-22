@@ -43,13 +43,16 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  nestedOverlay = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  /** Dim the parent dialog too; nested dialogs have no backdrop by default. */
+  nestedOverlay?: boolean
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay forceRender={nestedOverlay} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(

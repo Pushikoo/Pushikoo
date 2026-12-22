@@ -805,10 +805,5 @@ export function createMockApiClient(): PushikooApiClient {
       }
       return deepClone(state.system);
     },
-
-    async pruneExecutions() {
-      await delay(200);
-      return { pruned_count: 14 };
-    },
   };
 }

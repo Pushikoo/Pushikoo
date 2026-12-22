@@ -2424,7 +2424,6 @@ export function createInitialMockState(): MockState {
     },
     policy: {
       article_max_days: 180,
-      getter_failure_alert_after: [5, 10, 50],
       getter_fetch_retries: 3,
       run_on_startup: false,
       flow_timeout_seconds: 600,

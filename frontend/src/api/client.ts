@@ -20,7 +20,6 @@ import type {
   Page,
   PluginInfo,
   PluginInstance,
-  PruneResult,
   SaveCronInput,
   SaveFlowInput,
   SecretAwareConfig,
@@ -139,7 +138,6 @@ export interface PushikooApiClient {
   saveSystemSettings(
     patch: Omit<SystemSettings, "capabilities">,
   ): Promise<SystemSettings>;
-  pruneExecutions(): Promise<PruneResult>;
 }
 
 const API_MODE = import.meta.env.VITE_API_MODE || "http";

@@ -362,6 +362,14 @@
   border: 1px solid var(--border);
   margin: 0.6em 0;
   display: block;
+  cursor: zoom-in;
+}
+.pushikoo-prose img:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.pushikoo-prose img + br {
+  display: none;
 }
 .pushikoo-prose s,
 .pushikoo-prose del {

@@ -287,7 +287,10 @@ export function ExecutionsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("executions.title")} />
+      <PageHeader
+        title={t("executions.title")}
+        description={t("executions.retentionNote")}
+      />
 
       {uncertainCount > 0 && (
         <Alert variant="warning">

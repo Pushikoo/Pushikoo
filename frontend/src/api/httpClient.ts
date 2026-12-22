@@ -418,9 +418,5 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
       );
       return adaptSystemSettings(data);
     },
-
-    async pruneExecutions() {
-      return unwrap(await client.POST("/api/v1/system/prune"));
-    },
   };
 }
