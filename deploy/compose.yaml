@@ -118,7 +118,7 @@ services:
       retries: 30
 
   pushikoo:
-    image: ghcr.io/pushikoo/pushikoo:1.0.1
+    image: ghcr.io/pushikoo/pushikoo:1.1.0
     restart: unless-stopped
     logging: *logs
     depends_on:
@@ -179,7 +179,7 @@ services:
 
   weibo:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-weibo-getter:3.1.0
+    image: ghcr.io/evative7cloud/pushikoo-weibo-getter:3.1.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://weibo:8000"}
     volumes:
       - type: bind
@@ -188,7 +188,7 @@ services:
 
   bilibili:
     <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-bilibili:1.0.0
+    image: ghcr.io/evative7cloud/pushikoo-getter-bilibili:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://bilibili:8000"}
     volumes:
       - type: bind
@@ -207,7 +207,7 @@ services:
 
   github:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-getter-gh:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-getter-gh:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://github:8000"}
 
   ncm:
@@ -227,7 +227,7 @@ services:
 
   dingtalk:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-pusher-dingtalk:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-pusher-dingtalk:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://dingtalk:8000"}
 
   email:
