@@ -250,7 +250,7 @@ async def retry(db, key, uncertain=False):
     )
     db.add(run)
     await db.flush()
-    # A delivery-only retry should also preview the actual snapshot, not the
+    # A delivery-only retry should use the actual positional snapshot, not the
     # output of a later processer that was not selected for this retry.
     initial = (
         old.payload if remaining and not uncertain else (replay[run.cursor].payload or old.payload)

@@ -36,9 +36,9 @@ async def issue(db, kind, message, *, plugin=None, iid=None, action_url=None):
                 alert_id=alert.id,
                 recipient_instance_id=instance.id,
                 recipient_label=f"{instance.plugin_name}.{instance.identifier}",
-                status="pending",
+                status="dry_run" if dry else "pending",
                 dry_run=dry,
-                next_retry_at=now(),
+                next_retry_at=None if dry else now(),
             )
         )
     return alert
@@ -79,7 +79,13 @@ async def freeze_pending(db, state):
                 AlertDelivery.lease_id.not_in(list(state.sending_alerts)),
             ),
         )
-        .values(dry_run=True)
+        .values(
+            status="dry_run",
+            dry_run=True,
+            next_retry_at=None,
+            lease_id=None,
+            lease_until=None,
+        )
     )
 
 
@@ -95,7 +101,11 @@ async def claim(state, key, manual=False):
             return None
         if not manual and (delivery.status != "pending" or delivery.next_retry_at > now()):
             return None
-        delivery.dry_run = delivery.dry_run or dry
+        if dry:
+            delivery.status = "dry_run"
+            delivery.dry_run = True
+            delivery.next_retry_at = delivery.lease_id = delivery.lease_until = None
+            return None
         delivery.status = "pending"
         delivery.lease_id = uuid4()
         delivery.lease_until = now() + timedelta(minutes=5)
@@ -109,7 +119,6 @@ async def notify(state, key, manual=False):
     iid = delivery.recipient_instance_id
     lock = state.locks[iid]
     error = None
-    preview = None
     terminal = False
     try:
         await asyncio.wait_for(lock.acquire(), timeout=60)
@@ -117,14 +126,10 @@ async def notify(state, key, manual=False):
             async with state.sessions() as db:
                 alert = await db.get(Alert, delivery.alert_id)
                 current = await db.get(AlertDelivery, key)
-                if (
-                    not alert
-                    or not current
-                    or current.lease_id != delivery.lease_id
-                    or not await db.get(AlertRecipient, iid)
-                ):
+                if not current or current.lease_id != delivery.lease_id:
+                    return
+                if not alert or not await db.get(AlertRecipient, iid):
                     raise Fault("Recipient removed")
-                dry_run = current.dry_run
                 body = escape(alert.message)
                 if alert.action_url:
                     body += "\n\n<" + alert.action_url + ">"
@@ -134,13 +139,7 @@ async def notify(state, key, manual=False):
                     "body": body,
                     "ts": alert.created_at.isoformat(),
                 }
-            prepared = await prepare(
-                state,
-                iid,
-                "/pusher/push",
-                message=message,
-                dry_run=dry_run,
-            )
+            prepared = await prepare(state, iid, "/pusher/push", message=message)
             async with state.sessions.begin() as db:
                 dry = await db.scalar(
                     select(SystemSettings.push_dry_run).with_for_update(read=True)
@@ -148,12 +147,14 @@ async def notify(state, key, manual=False):
                 row = await db.get(AlertDelivery, key, with_for_update=True)
                 if not row or row.lease_id != delivery.lease_id:
                     return
-                if dry or row.dry_run:
+                if dry:
+                    row.status = "dry_run"
                     row.dry_run = True
-                    prepared[3]["dry_run"] = True
+                    row.lease_id = row.lease_until = row.next_retry_at = None
+                    return
                 row.lease_until = now() + timedelta(seconds=prepared[-1] + 60)
                 state.sending_alerts.add(delivery.lease_id)
-            preview = await send(state, "/pusher/push", prepared)
+            await send(state, "/pusher/push", prepared)
         finally:
             lock.release()
     except (TimeoutError, Fault, ValueError) as exc:
@@ -168,15 +169,10 @@ async def notify(state, key, manual=False):
             return
         row.lease_id = row.lease_until = None
         row.last_error = error
-        row.preview = preview
-        if not row.dry_run:
-            row.attempts += 1
+        row.attempts += 1
         if error is None:
-            row.status = "dry_run" if row.dry_run else "sent"
-            row.sent_at = None if row.dry_run else now()
-            row.next_retry_at = None
-        elif row.dry_run:
-            row.status = "failed"
+            row.status = "sent"
+            row.sent_at = now()
             row.next_retry_at = None
         elif terminal or now() - row.created_at >= timedelta(hours=policy.warning_retry_max_hours):
             row.status = "failed"

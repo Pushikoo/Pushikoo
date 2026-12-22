@@ -22,25 +22,8 @@ class Processed(sdk.Processed):
     message: Message
 
 
-class PreviewText(BaseModel):
-    type: Literal["text"]
-    text: str
-
-
-class PreviewImage(BaseModel):
-    type: Literal["image"]
-    uri: Annotated[
-        sdk.URI,
-        Field(
-            pattern=r"^(?:https?://[^/?#\s]+[^\s]*|pushikoo://files/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-        ),
-    ]
-    alt: str = ""
-
-
 class Pushed(BaseModel):
     result: Literal["ok"]
-    preview: list[PreviewText | PreviewImage]
 
 
 Gone = sdk.Gone

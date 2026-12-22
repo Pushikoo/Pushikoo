@@ -750,10 +750,6 @@ export interface components {
             last_error: string | null;
             /** Next Retry At */
             next_retry_at: string | null;
-            /** Preview */
-            preview: {
-                [key: string]: unknown;
-            }[] | null;
             /**
              * Recipient Instance Id
              * Format: uuid
@@ -1527,10 +1523,6 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             } | null;
-            /** Preview */
-            preview: {
-                [key: string]: unknown;
-            }[] | null;
             /** Retryable */
             retryable: boolean;
             /** Started At */

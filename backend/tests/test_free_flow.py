@@ -25,9 +25,8 @@ def deliveries(item, dry):
     for d in item["deliveries"]:
         assert d["status"] == ("dry_run" if dry else "sent")
         assert d["attempts"] == (0 if dry else 1)
-        assert d["call_id"]
+        assert (d["call_id"] is None) is dry
         assert d["dry_run"] is dry
-        assert d["preview"]
     return [
         (d["node_index"], d["instance_id"], d["payload"]["body"].strip())
         for d in item["deliveries"]
@@ -136,13 +135,7 @@ async def test_retry_second_pusher_does_not_replay_first_or_processer(lab, dry_r
     async def fail_second(data):
         if data["context"]["instance_id"] == last:
             return await reject(data)
-        return httpx.Response(
-            200,
-            json={
-                "result": "ok",
-                "preview": [{"type": "text", "text": data["message"]["body"]}],
-            },
-        )
+        return httpx.Response(200, json={"result": "ok"})
 
     lab.responses["/pusher/push"] = fail_second
     (failed,) = await lab.items(await lab.run("x"))
@@ -156,7 +149,7 @@ async def test_retry_second_pusher_does_not_replay_first_or_processer(lab, dry_r
     (item,) = await lab.items(run)
     assert run["status"] == "completed"
     assert deliveries(item, dry_retry) == [(3, last, "new article\nprocessed")]
-    assert [p for p, _ in lab.calls] == ["/pusher/push"]
+    assert [p for p, _ in lab.calls] == ([] if dry_retry else ["/pusher/push"])
 
 
 async def test_same_pusher_twice_is_two_deliveries(lab, dry):
@@ -206,7 +199,8 @@ async def test_failed_processer_after_success_retries_without_polling_middle_get
     child = await lab.api("flows/items/" + failed["id"] + "/retry", {})
     (result,) = await lab.items(await lab.finish(child["id"]))
     assert result["status"] == "done" and deliveries(result, dry) == [(4, last, a + "\nprocessed")]
-    assert [p for p, _ in lab.calls] == ["/processer/process", "/pusher/push"]
+    expected = ["/processer/process"] + ([] if dry else ["/pusher/push"])
+    assert [p for p, _ in lab.calls] == expected
 
 
 async def test_replay_each_failed_position_with_its_own_payload(lab):

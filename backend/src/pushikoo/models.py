@@ -314,7 +314,7 @@ class PushDelivery(Base):
     __table_args__ = (
         sa.UniqueConstraint("item_id", "node_index"),
         sa.CheckConstraint(
-            "status <> 'dry_run' OR (attempts = 0 AND payload IS NOT NULL AND preview IS NOT NULL)",
+            "status <> 'dry_run' OR (attempts = 0 AND call_id IS NULL AND payload IS NOT NULL)",
             name="dry_run_no_call",
         ),
     )
@@ -324,7 +324,6 @@ class PushDelivery(Base):
     instance_id: Mapped[UUID]
     instance_label: Mapped[str]
     payload: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
-    preview: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True))
     dry_run: Mapped[bool] = mapped_column(server_default=sa.false())
     status: Mapped[PushStatus] = mapped_column(
         choice(PushStatus, "status"), server_default="pending", index=True
@@ -429,7 +428,6 @@ class AlertDelivery(Base):
     lease_id: Mapped[UUID | None]
     sent_at: Mapped[datetime | None]
     last_error: Mapped[str | None]
-    preview: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True))
     dry_run: Mapped[bool] = mapped_column(server_default=sa.false())
     created_at: Mapped[Created]
     updated_at: Mapped[Updated]

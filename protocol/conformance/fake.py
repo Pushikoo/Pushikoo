@@ -175,12 +175,8 @@ def plugin(role, base, host, secret):
                 )
                 response.raise_for_status()
             message = payload["message"]
-            if not payload.get("dry_run", False):
-                app.state.last_message = message
-            return {
-                "result": "ok",
-                "preview": [{"type": "text", "text": message["body"]}],
-            }
+            app.state.last_message = message
+            return {"result": "ok"}
 
     return app
 

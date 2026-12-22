@@ -39,21 +39,6 @@
             ],
             "title": "Next Retry At"
           },
-          "preview": {
-            "anyOf": [
-              {
-                "items": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preview"
-          },
           "recipient_instance_id": {
             "format": "uuid",
             "title": "Recipient Instance Id",
@@ -95,7 +80,6 @@
           "next_retry_at",
           "sent_at",
           "last_error",
-          "preview",
           "dry_run"
         ],
         "title": "AlertDeliveryOut",
@@ -2144,21 +2128,6 @@
             ],
             "title": "Payload"
           },
-          "preview": {
-            "anyOf": [
-              {
-                "items": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preview"
-          },
           "retryable": {
             "title": "Retryable",
             "type": "boolean"
@@ -2196,7 +2165,6 @@
           "instance_label",
           "status",
           "payload",
-          "preview",
           "dry_run",
           "call_id",
           "attempts",

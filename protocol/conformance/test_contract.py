@@ -90,7 +90,6 @@ def test_body_and_files():
     with pytest.raises(Violation):
         check("plugin", "/pusher/push", data)
     data["context"]["files"] = {}
-    data["dry_run"] = True
     check("plugin", "/pusher/push", data)
     data["context"]["files"][str(uuid4())] = {"mime": "image/png"}
     with pytest.raises(Violation):
@@ -107,13 +106,8 @@ def test_invalid_responses():
             200,
         ),
         ("/processer/process", {"result": "other"}, 200),
-        ("/pusher/push", {"result": "ok"}, 200),
-        (
-            "/pusher/push",
-            {"result": "ok", "preview": [{"type": "image", "uri": "file:///bad"}]},
-            200,
-        ),
-        ("/pusher/push", {"result": "ok", "preview": []}, 201),
+        ("/pusher/push", {"result": "other"}, 200),
+        ("/pusher/push", {"result": "ok"}, 201),
         ("/health", {"status": "ok"}, 503),
         ("/manifest", {"detail": "bad"}, 401),
     ]:
@@ -121,33 +115,15 @@ def test_invalid_responses():
             check("plugin", path, data, status)
 
 
-def test_push_preview_contract():
+def test_push_contract():
     request = {
         "context": {**context(), "files": {}},
         "message": message(),
-        "dry_run": True,
     }
     check("plugin", "/pusher/push", request)
-    preview = {
-        "result": "ok",
-        "preview": [
-            {"type": "text", "text": "before"},
-            {"type": "image", "uri": "https://example.org/a.png", "alt": "a"},
-            {"type": "image", "uri": f"pushikoo://files/{uuid4()}"},
-            {"type": "text", "text": "after"},
-        ],
-    }
-    check("plugin", "/pusher/push", preview, 200)
-    for uri in (
-        "https://",
-        "pushikoo://files/abc",
-        "file:///tmp/a",
-        "data:image/png;base64,AA==",
-        "ftp://example.org/a",
-    ):
-        bad = {**preview, "preview": [{"type": "image", "uri": uri}]}
-        with pytest.raises(Violation):
-            check("plugin", "/pusher/push", bad, 200)
+    check("plugin", "/pusher/push", {"result": "ok"}, 200)
+    with pytest.raises(Violation):
+        check("plugin", "/pusher/push", {}, 200)
 
 
 def test_action_required():

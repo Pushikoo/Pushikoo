@@ -265,15 +265,8 @@ class Probe:
             if role == "processer":
                 self.call("/processer/process", files=files, message=message)
             else:
-                dry = self.call(
-                    "/pusher/push", files=files, message=message, dry_run=True
-                )
-                if dry["result"] != "ok":
-                    raise Violation("Expected a dry-run preview")
                 if allow_push:
-                    self.call(
-                        "/pusher/push", files=files, message=message, dry_run=False
-                    )
+                    self.call("/pusher/push", files=files, message=message)
         if self.host.failures:
             raise Violation(self.host.failures[0])
         print(f"PASS {role} conformance")

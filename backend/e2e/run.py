@@ -104,7 +104,7 @@ def exercise(client):
     finish(key)
     assert api("messages")[0]["covers"] == ["new", "new2"]
     delivery = items(key)[0]["deliveries"][0]
-    assert delivery["status"] == "sent" and delivery["preview"]
+    assert delivery["status"] == "sent"
     assert delivery["dry_run"] is False
     event = wait(lambda: records())[0]
     assert event["call_id"] == delivery["call_id"] and "B mock post" in event["markdown"]
@@ -126,11 +126,12 @@ def exercise(client):
         delivery["status"] == "dry_run"
         and delivery["dry_run"] is True
         and delivery["payload"]["source_id"] == "simulated"
-        and delivery["preview"]
+        and delivery["call_id"] is None
+        and delivery["attempts"] == 0
     )
     api("system/settings", "PATCH", {"push_dry_run": False})
     assert len(records()) == 1
-    print("PASS dry-run rendering preview", flush=True)
+    print("PASS dry run without pusher call", flush=True)
     # Stop the host with a persisted item waiting for processing, not merely between runs.
     compose("pause", "processer")
     try:

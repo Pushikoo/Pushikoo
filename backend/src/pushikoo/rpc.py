@@ -51,7 +51,7 @@ def digest(token):
     return sha256(token.encode()).hexdigest()
 
 
-async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None, dry_run=False):
+async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None):
     async with state.sessions() as db:
         row = (
             await db.execute(select(Instance, Plugin).join(Plugin).where(Instance.id == iid))
@@ -97,8 +97,6 @@ async def prepare(state, iid, operation, *, message=None, ids=None, call_id=None
         if message is not None:
             payload["message"] = message
             context["files"] = await describe(state, db, file_ids(message["body"]), policy)
-        if operation == "/pusher/push":
-            payload["dry_run"] = dry_run
         return plugin.name, plugin.url + operation, token, payload, timeout
 
 
@@ -126,7 +124,8 @@ def validate(operation, data, ids):
         if "result" not in data:
             raise ValueError
         return TypeAdapter(wire.ProcessResponse).validate_python(data)
-    return [part.model_dump(mode="json") for part in wire.Pushed.model_validate(data).preview]
+    wire.Pushed.model_validate(data)
+    return None
 
 
 async def send(state, operation, prepared):
@@ -134,7 +133,7 @@ async def send(state, operation, prepared):
     key = payload["context"]["call_id"]
     if state.tokens.get(name) != token:
         raise Fault("Registration changed", "plugin_offline")
-    pushing = operation == "/pusher/push" and not payload.get("dry_run", False)
+    pushing = operation == "/pusher/push"
     state.starts[key] = now().isoformat()
     state.calls[key] = (name, set(payload["context"].get("files", {})))
     try:

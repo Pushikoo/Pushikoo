@@ -143,14 +143,11 @@ paths:
     post:
       operationId: pushMessage
       summary: Deliver a normalized message to this pusher instance
-      description: |
-        Each pusher has its own outcome. It must render first and return the ordered preview
-        for both real and dry-run calls. dry_run suppresses sending only. A real-send timeout
-        is uncertain; never automatically resend it. Rendering never changes the input message.
+      description: Each pusher has its own outcome. A timeout is uncertain; never automatically resend it.
       requestBody: {$ref: '#/components/requestBodies/PushCall'}
       responses:
         '200':
-          description: Rendering completed; a non-dry-run call was also sent
+          description: Push accepted
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Pushed'}
@@ -349,42 +346,11 @@ components:
     PushRequest:
       allOf:
         - $ref: '#/components/schemas/MessageRequest'
-        - type: object
-          properties:
-            dry_run:
-              type: boolean
-              default: false
-              description: Render and return preview without sending when true
-    PreviewText:
-      type: object
-      required: [type, text]
-      properties:
-        type: {type: string, const: text}
-        text: {type: string}
-    PreviewImage:
-      type: object
-      required: [type, uri]
-      properties:
-        type: {type: string, const: image}
-        uri:
-          type: string
-          format: uri
-          pattern: '^(?:https?://[^/?#\s]+[^\s]*|pushikoo://files/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'
-          description: HTTP(S) or pushikoo file URI; file, data and other schemes are forbidden
-        alt: {type: string, default: ''}
-    PreviewPart:
-      oneOf:
-        - $ref: '#/components/schemas/PreviewText'
-        - $ref: '#/components/schemas/PreviewImage'
     Pushed:
       type: object
-      required: [result, preview]
+      required: [result]
       properties:
         result: {type: string, const: ok}
-        preview:
-          type: array
-          description: Text and images in the exact rendered order
-          items: {$ref: '#/components/schemas/PreviewPart'}
     FetchResponse:
       type: object
       required: [results]

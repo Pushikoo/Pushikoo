@@ -49,18 +49,11 @@ class Lab:
                 "message": {**data["message"], "body": data["message"]["body"] + " processed"},
             }
         else:
-            value = {
-                "result": "ok",
-                "preview": [{"type": "text", "text": data["message"]["body"]}],
-            }
+            value = {"result": "ok"}
         return httpx.Response(200, json=value)
 
     def sent(self):
-        return [
-            data
-            for path, data in self.calls
-            if path == "/pusher/push" and not data.get("dry_run", False)
-        ]
+        return [data for path, data in self.calls if path == "/pusher/push"]
 
     async def api(self, path, data=None, method=None, expect=None):
         response = await self.c.request(

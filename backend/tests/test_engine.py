@@ -99,15 +99,9 @@ async def test_timeout_no_auto_replay_and_manual_dry_resend(lab):
     await lab.run()
 
     async def timeout(data):
-        if data["context"]["instance_id"] == p1 and not data.get("dry_run", False):
+        if data["context"]["instance_id"] == p1:
             raise httpx.ReadTimeout("No receipt")
-        return httpx.Response(
-            200,
-            json={
-                "result": "ok",
-                "preview": [{"type": "text", "text": data["message"]["body"]}],
-            },
-        )
+        return httpx.Response(200, json={"result": "ok"})
 
     lab.responses["/pusher/push"] = timeout
     run = await lab.run("uncertain")
@@ -138,13 +132,7 @@ async def test_retry_failed_target_only_and_dismiss(lab):
             return httpx.Response(
                 400, json={"code": "invalid", "message": "bad", "retryable": False}
             )
-        return httpx.Response(
-            200,
-            json={
-                "result": "ok",
-                "preview": [{"type": "text", "text": data["message"]["body"]}],
-            },
-        )
+        return httpx.Response(200, json={"result": "ok"})
 
     lab.responses["/pusher/push"] = rejected
     (item,) = await lab.items(await lab.run("a"))
@@ -175,10 +163,9 @@ async def test_manual_sources_dry_and_real(lab):
         target = (await lab.items(run))[0]["deliveries"][0]
         assert (
             target["status"] == "dry_run"
-            and target["call_id"]
+            and target["call_id"] is None
             and not target["attempts"]
             and target["dry_run"]
-            and target["preview"]
         )
         assert ("processed" in target["payload"]["body"]) == (field == "item_ids")
     assert len(lab.sent()) == 1

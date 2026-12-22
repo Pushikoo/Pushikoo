@@ -9,7 +9,6 @@ from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects import postgresql
 
 
 # revision identifiers, used by Alembic.
@@ -49,32 +48,15 @@ def upgrade() -> None:
         ),
     )
     op.add_column(
-        "push_deliveries", sa.Column("preview", postgresql.JSONB(), nullable=True)
-    )
-    op.add_column(
         "push_deliveries",
         sa.Column("dry_run", sa.Boolean(), server_default=sa.text("false"), nullable=False),
-    )
-    op.add_column(
-        "alert_deliveries", sa.Column("preview", postgresql.JSONB(), nullable=True)
     )
     op.add_column(
         "alert_deliveries",
         sa.Column("dry_run", sa.Boolean(), server_default=sa.text("false"), nullable=False),
     )
-    op.execute(
-        "UPDATE push_deliveries SET dry_run=true, preview='[]'::jsonb "
-        "WHERE status='dry_run'"
-    )
+    op.execute("UPDATE push_deliveries SET dry_run=true WHERE status='dry_run'")
     op.execute("UPDATE alert_deliveries SET dry_run=true WHERE status='dry_run'")
-    op.drop_constraint(
-        op.f("ck_push_deliveries_dry_run_no_call"), "push_deliveries", type_="check"
-    )
-    op.create_check_constraint(
-        op.f("ck_push_deliveries_dry_run_no_call"),
-        "push_deliveries",
-        "status <> 'dry_run' OR (attempts = 0 AND payload IS NOT NULL AND preview IS NOT NULL)",
-    )
     # Data conversion only. A historical integer tells us the major, not a live session.
     op.execute("UPDATE plugins SET protocol_version = protocol::text || '.0.0' WHERE protocol >= 0")
     op.execute("UPDATE plugins SET manifest = manifest || '{\"config_version\": 1}'::jsonb WHERE manifest IS NOT NULL")
@@ -98,19 +80,8 @@ def downgrade() -> None:
         "UPDATE plugins SET session_token_hash=NULL, host_boot_id=NULL, "
         "status='unknown', in_flight_calls='[]'::jsonb"
     )
-    op.execute("UPDATE push_deliveries SET call_id=NULL WHERE status='dry_run'")
-    op.drop_constraint(
-        op.f("ck_push_deliveries_dry_run_no_call"), "push_deliveries", type_="check"
-    )
-    op.create_check_constraint(
-        op.f("ck_push_deliveries_dry_run_no_call"),
-        "push_deliveries",
-        "status <> 'dry_run' OR (attempts = 0 AND call_id IS NULL AND payload IS NOT NULL)",
-    )
     op.drop_column("alert_deliveries", "dry_run")
-    op.drop_column("alert_deliveries", "preview")
     op.drop_column("push_deliveries", "dry_run")
-    op.drop_column("push_deliveries", "preview")
     op.drop_column("messages", "details")
     op.drop_column("plugins", "migration_pending")
     op.drop_column("plugins", "config_version")

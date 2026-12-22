@@ -217,7 +217,6 @@ class PushDeliveryOut(APIModel):
     instance_label: str
     status: PushStatus
     payload: dict[str, Any] | None
-    preview: list[dict[str, Any]] | None
     dry_run: bool
     call_id: str | None
     attempts: int
@@ -308,7 +307,6 @@ class AlertDeliveryOut(APIModel):
     next_retry_at: datetime | None
     sent_at: datetime | None
     last_error: str | None
-    preview: list[dict[str, Any]] | None
     dry_run: bool
 
 

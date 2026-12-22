@@ -110,7 +110,7 @@ async def test_configuration_downgrade_only_revalidates(lab):
         assert not plugin.needs_config_fix and not instance.needs_config_fix
 
 
-async def test_message_details_and_real_and_dry_previews_round_trip(lab):
+async def test_message_details_timezone_and_dry_run_round_trip(lab):
     _, _ = await lab.setup(("getter", "pusher"))
     await lab.run()
 
@@ -129,69 +129,26 @@ async def test_message_details_and_real_and_dry_previews_round_trip(lab):
     )
     real_delivery = real_item["deliveries"][0]
     assert not real_delivery["dry_run"] and real_delivery["status"] == "sent"
-    assert real_delivery["preview"] == [{"type": "text", "text": real_delivery["payload"]["body"]}]
+    real_call = [data for path, data in lab.calls if path == "/pusher/push"][-1]
+    assert real_call["message"] == real_delivery["payload"]
+    assert real_call["context"]["timezone"] == "Asia/Shanghai"
+    assert "dry_run" not in real_call
 
     await lab.dry(True)
+    pushes_before = sum(path == "/pusher/push" for path, _ in lab.calls)
     dry_run = await lab.run("real", "dry")
     (dry_item,) = await lab.items(dry_run)
     dry_delivery = dry_item["deliveries"][0]
     assert dry_delivery["dry_run"] and dry_delivery["status"] == "dry_run"
-    assert dry_delivery["preview"] and dry_delivery["attempts"] == 0
-    dry_call = [data for path, data in lab.calls if path == "/pusher/push"][-1]
-    assert dry_call["dry_run"] is True
-    assert dry_call["message"] == dry_delivery["payload"]
-    assert dry_call["context"]["timezone"] == "Asia/Shanghai"
+    assert dry_delivery["attempts"] == 0 and dry_delivery["call_id"] is None
+    assert sum(path == "/pusher/push" for path, _ in lab.calls) == pushes_before
 
+    await lab.dry(False)
     await lab.api("system/settings", {"timezone": "UTC"}, "PATCH")
-    await lab.run("real", "dry", "timezone")
+    await lab.run("timezone")
     latest = [data for path, data in lab.calls if path == "/pusher/push"][-1]
     assert latest["context"]["timezone"] == "UTC"
 
 
-async def test_dry_run_preview_failure_is_a_failed_delivery(lab):
-    await lab.setup(("getter", "pusher"))
-    await lab.run()
-    await lab.dry(True)
-
-    async def fail_preview(data):
-        assert data["dry_run"] is True
-        return httpx.Response(
-            400,
-            json={"code": "render_failed", "message": "cannot render", "retryable": False},
-        )
-
-    lab.responses["/pusher/push"] = fail_preview
-    run = await lab.run("new")
-    (item,) = await lab.items(run)
-    (delivery,) = item["deliveries"]
-    assert run["status"] == item["status"] == delivery["status"] == "failed"
-    assert delivery["dry_run"] and delivery["attempts"] == 0
-    assert delivery["preview"] is None and delivery["call_id"]
-
-
-def test_preview_image_uri_policy():
-    response = {
-        "result": "ok",
-        "preview": [
-            {"type": "image", "uri": "https://example.org/a.png", "alt": "a"},
-            {"type": "image", "uri": "http://example.org/b.png"},
-            {
-                "type": "image",
-                "uri": "pushikoo://files/11111111-1111-1111-1111-111111111111",
-            },
-        ],
-    }
-    assert len(rpc.validate("/pusher/push", response, None)) == 3
-    for uri in (
-        "https://",
-        "pushikoo://files/abc",
-        "file:///tmp/a",
-        "data:image/png;base64,AA==",
-        "ftp://example.org/a",
-    ):
-        with pytest.raises(ValueError):
-            rpc.validate(
-                "/pusher/push",
-                {"result": "ok", "preview": [{"type": "image", "uri": uri}]},
-                None,
-            )
+def test_pushed_response_contract():
+    assert rpc.validate("/pusher/push", {"result": "ok"}, None) is None

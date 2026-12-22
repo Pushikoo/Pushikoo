@@ -231,7 +231,7 @@ async def test_alert_action_and_dry_run(lab):
     (a,) = await lab.api("alerts")
     assert a["kind"] == "action_required" and a["action_url"] == "https://example.org/login"
     delivery = a["deliveries"][0]
-    assert delivery["status"] == "dry_run" and delivery["preview"]
+    assert delivery["status"] == "dry_run"
     await lab.dry(False)
     await alerts.dispatch_due(lab.state)
     assert not lab.sent()
@@ -270,7 +270,7 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     url = f"alerts/{a.id}/deliveries/{key}/retry"
     lab.responses.clear()
     retried = (await lab.api(url, {}))["deliveries"][0]
-    assert retried["status"] == "sent" and retried["preview"]
+    assert retried["status"] == "sent"
     await lab.api(url, {}, expect=409)
     await alerts.cleanup(lab.state)
     assert not await lab.api("alerts")
@@ -287,5 +287,5 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     await lab.dry(True)
     await alerts.notify(lab.state, key, True)
     dry = (await lab.api("alerts"))[0]["deliveries"][0]
-    assert dry["status"] == "dry_run" and dry["preview"]
+    assert dry["status"] == "dry_run"
     assert len(lab.sent()) == 2
