@@ -461,7 +461,7 @@ export function OverviewPage() {
           )}
 
           {!pluginsFailed && duplicatePlugins.length > 0 && (
-            <Alert variant="destructive">
+            <Alert variant="warning">
               <AlertTriangle />
               <AlertTitle className="text-[13px]">
                 {t("overview.duplicateWarning")}

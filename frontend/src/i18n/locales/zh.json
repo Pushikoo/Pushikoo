@@ -144,7 +144,7 @@
     "recentRuns": "最近流程执行",
     "viewAll": "查看全部",
     "pluginHealth": "插件状态",
-    "duplicateWarning": "检测到重复实例",
+    "duplicateWarning": "检测到插件重复运行",
     "partialErrorTitle": "部分数据加载失败",
     "partialErrorDesc": "标为「加载失败」的内容没有取到，其他内容可能不是最新的。"
   },
@@ -168,7 +168,7 @@
     "colActions": "操作",
     "inFlightCalls": "{{count}} 个调用中",
     "noInFlight": "空闲",
-    "duplicateAlert": "重复实例：同一心跳周期内收到不同启动 nonce，仅认最后注册的实例。",
+    "duplicateAlert": "插件重复运行：有两个插件进程在交替登记，主程序只认最后登记的那个。请只保留一个。",
     "incompatibleAlert": "协议版本不一致（插件 v{{plugin}}，主程序要求 v{{host}}），SDK 将每 5 分钟重试。",
     "pluginConfig": "插件级配置",
     "unregisteredBadge": "等待插件注册",
@@ -521,7 +521,7 @@
     },
     "kind": {
       "action_required": "需人工处理",
-      "duplicate_instance": "重复实例",
+      "duplicate_instance": "插件重复运行",
       "plugin_offline": "插件离线",
       "image_degraded": "图片降级",
       "push_uncertain": "推送不确定",
@@ -565,7 +565,7 @@
       "critical": "仅严重"
     },
     "notifyResolvedLabel": "接收恢复通知",
-    "infoOnlyNotice": "「提示」级别只在界面显示，不发送通知。",
+    "infoOnlyNotice": "「提示」级别只在界面显示，不发送通知。恢复通知属于「普通」级别，设为「仅严重」的接收方收不到。",
     "recipientAdded": "已添加告警接收实例",
     "recipientUpdated": "已更新接收设置",
     "recipientRemoved": "已移除告警接收实例",
@@ -617,8 +617,8 @@
     "sectionPolicy": "执行策略",
     "articleMaxDays": "文章最大天数",
     "articleMaxDaysDesc": "早于该天数的消息仅记为已读，不推送。",
-    "getterListRetryDelays": "Getter list 重试间隔（秒）",
-    "getterListRetryDelaysDesc": "逗号分隔，如 5, 10, 50",
+    "getterFailureAlertAfter": "抓取连续失败告警（次）",
+    "getterFailureAlertAfterDesc": "连续失败到第几次时各告警一次，成功后重新计数。逗号分隔，如 5, 10, 50",
     "getterFetchRetries": "Getter fetch 重试次数",
     "getterFetchRetriesDesc": "同一 ID 可重试错误的最大连续失败次数",
     "flowTimeoutSeconds": "流程单次超时（秒）",
@@ -654,6 +654,6 @@
     "hoursUnit": "小时",
     "timesUnit": "次",
     "invalidUrl": "请输入有效的 http(s) 地址或留空",
-    "invalidDelays": "请输入以逗号分隔的正整数序列"
+    "invalidCounts": "请输入以逗号分隔的正整数序列"
   }
 }

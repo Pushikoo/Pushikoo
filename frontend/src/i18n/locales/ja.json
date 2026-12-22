@@ -144,7 +144,7 @@
     "recentRuns": "最近のフロー実行",
     "viewAll": "すべて表示",
     "pluginHealth": "プラグイン状態",
-    "duplicateWarning": "重複インスタンスを検出",
+    "duplicateWarning": "プラグインの重複起動を検出",
     "partialErrorTitle": "一部のデータの読み込みに失敗しました",
     "partialErrorDesc": "「読み込みに失敗しました」と表示された項目は取得できませんでした。他の項目も最新ではない可能性があります。"
   },
@@ -168,7 +168,7 @@
     "colActions": "操作",
     "inFlightCalls": "{{count}} 件実行中",
     "noInFlight": "待機中",
-    "duplicateAlert": "重複インスタンス：同一ハートビート周期で異なる起動 nonce を受信しました。最新の登録のみ有効です。",
+    "duplicateAlert": "プラグインの重複起動：2 つのプロセスが交互に登録しています。最後に登録したものだけが有効です。1 つだけ残してください。",
     "incompatibleAlert": "プロトコルバージョン不一致（プラグイン v{{plugin}}、ホスト要件 v{{host}}）。SDK は 5 分ごとに再試行します。",
     "pluginConfig": "プラグイン設定",
     "unregisteredBadge": "登録待ち",
@@ -521,7 +521,7 @@
     },
     "kind": {
       "action_required": "要対応",
-      "duplicate_instance": "重複インスタンス",
+      "duplicate_instance": "プラグインの重複起動",
       "plugin_offline": "プラグインオフライン",
       "image_degraded": "画像フォールバック",
       "push_uncertain": "配信不確定",
@@ -565,7 +565,7 @@
       "critical": "重大のみ"
     },
     "notifyResolvedLabel": "復旧通知を受け取る",
-    "infoOnlyNotice": "「情報」レベルは画面表示のみで送信されません。",
+    "infoOnlyNotice": "「情報」レベルは画面表示のみで送信されません。復旧通知は「通常」レベルのため、「重大のみ」の受信先には届きません。",
     "recipientAdded": "アラート受信先を追加しました",
     "recipientUpdated": "受信先設定を更新しました",
     "recipientRemoved": "アラート受信先を削除しました",
@@ -617,8 +617,8 @@
     "sectionPolicy": "実行ポリシー",
     "articleMaxDays": "記事の最大保持日数",
     "articleMaxDaysDesc": "これより古いメッセージは既読記録のみで配信しません。",
-    "getterListRetryDelays": "Getter list 再試行間隔（秒）",
-    "getterListRetryDelaysDesc": "カンマ区切り（例：5, 10, 50）",
+    "getterFailureAlertAfter": "取得の連続失敗アラート（回）",
+    "getterFailureAlertAfterDesc": "連続失敗がこの回数に達するたびに 1 回通知し、成功すると数え直します。カンマ区切り（例：5, 10, 50）",
     "getterFetchRetries": "Getter fetch 再試行回数",
     "getterFetchRetriesDesc": "同一 ID の再試行可能なエラー上限",
     "flowTimeoutSeconds": "フロー単回タイムアウト（秒）",
@@ -654,6 +654,6 @@
     "hoursUnit": "時間",
     "timesUnit": "回",
     "invalidUrl": "有効な http(s) URL を入力するか空欄にしてください",
-    "invalidDelays": "カンマ区切りの正の整数を入力してください"
+    "invalidCounts": "カンマ区切りの正の整数を入力してください"
   }
 }

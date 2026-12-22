@@ -234,7 +234,7 @@ describe("AlertsPage event lifecycle", () => {
     renderAlerts("/alerts?tab=recipients");
 
     expect(
-      await screen.findByText("「提示」级别只在界面显示，不发送通知。"),
+      await screen.findByText(/「提示」级别只在界面显示，不发送通知。/),
     ).toBeInTheDocument();
     expect(await screen.findByText("cloud")).toBeInTheDocument();
 

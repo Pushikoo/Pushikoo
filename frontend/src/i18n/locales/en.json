@@ -144,7 +144,7 @@
     "recentRuns": "Recent flow runs",
     "viewAll": "View all",
     "pluginHealth": "Plugin status",
-    "duplicateWarning": "Duplicate instance detected",
+    "duplicateWarning": "Plugin running more than once",
     "partialErrorTitle": "Some overview data failed to load",
     "partialErrorDesc": "Sections marked \"Failed to load\" are unavailable; other sections may be out of date."
   },
@@ -168,7 +168,7 @@
     "colActions": "Actions",
     "inFlightCalls": "{{count}} active",
     "noInFlight": "Idle",
-    "duplicateAlert": "Duplicate instance: multiple startup nonces seen in one heartbeat window; only the latest registration is trusted.",
+    "duplicateAlert": "Plugin running more than once: two processes keep replacing each other, and only the latest one is used. Keep just one.",
     "incompatibleAlert": "Protocol mismatch (plugin v{{plugin}}, host requires v{{host}}). SDK retries every 5 minutes.",
     "pluginConfig": "Plugin config",
     "unregisteredBadge": "Waiting for registration",
@@ -521,7 +521,7 @@
     },
     "kind": {
       "action_required": "Action required",
-      "duplicate_instance": "Duplicate instance",
+      "duplicate_instance": "Plugin running twice",
       "plugin_offline": "Plugin offline",
       "image_degraded": "Image degraded",
       "push_uncertain": "Push uncertain",
@@ -565,7 +565,7 @@
       "critical": "Critical only"
     },
     "notifyResolvedLabel": "Notify on recovery",
-    "infoOnlyNotice": "Info-level alerts are shown in the UI only and are never sent.",
+    "infoOnlyNotice": "Info-level alerts are shown in the UI only and are never sent. Recovery notifications are Normal level, so critical-only recipients do not get them.",
     "recipientAdded": "Alert recipient added",
     "recipientUpdated": "Recipient settings updated",
     "recipientRemoved": "Alert recipient removed",
@@ -617,8 +617,8 @@
     "sectionPolicy": "Execution Policy",
     "articleMaxDays": "Max article age (days)",
     "articleMaxDaysDesc": "Messages older than this are marked read without pushing.",
-    "getterListRetryDelays": "Getter list retry delays (sec)",
-    "getterListRetryDelaysDesc": "Comma-separated values, e.g. 5, 10, 50",
+    "getterFailureAlertAfter": "Alert after consecutive fetch failures",
+    "getterFailureAlertAfterDesc": "Alerts once at each of these counts; a success starts over. Comma-separated, e.g. 5, 10, 50",
     "getterFetchRetries": "Getter fetch max retries",
     "getterFetchRetriesDesc": "Consecutive retryable failures before marking an ID read",
     "flowTimeoutSeconds": "Flow run timeout (sec)",
@@ -654,6 +654,6 @@
     "hoursUnit": "h",
     "timesUnit": "x",
     "invalidUrl": "Enter a valid http(s) URL or leave empty",
-    "invalidDelays": "Enter comma-separated positive integers"
+    "invalidCounts": "Enter comma-separated positive integers"
   }
 }

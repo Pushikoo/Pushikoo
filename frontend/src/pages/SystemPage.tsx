@@ -72,7 +72,7 @@ export function SystemPage() {
     https_proxy: z.string(),
     no_proxy: z.string(),
     article_max_days: z.coerce.number().int().min(1).max(3650),
-    getter_list_retry_delays: z
+    getter_failure_alert_after: z
       .string()
       .refine(
         (s) =>
@@ -80,7 +80,7 @@ export function SystemPage() {
             .split(",")
             .map((x) => x.trim())
             .every((x) => /^\d+$/.test(x) && Number(x) > 0),
-        t("system.invalidDelays"),
+        t("system.invalidCounts"),
       ),
     getter_fetch_retries: z.coerce.number().int().min(0).max(20),
     flow_timeout_seconds: z.coerce.number().int().min(30).max(7200),
@@ -106,7 +106,7 @@ export function SystemPage() {
       https_proxy: "",
       no_proxy: "",
       article_max_days: 180,
-      getter_list_retry_delays: "5, 10, 50",
+      getter_failure_alert_after: "5, 10, 50",
       getter_fetch_retries: 3,
       flow_timeout_seconds: 600,
       warning_retry_max_hours: 24,
@@ -125,7 +125,7 @@ export function SystemPage() {
         https_proxy: s.proxy.https_proxy,
         no_proxy: s.proxy.no_proxy,
         article_max_days: s.policy.article_max_days,
-        getter_list_retry_delays: s.policy.getter_list_retry_delays.join(", "),
+        getter_failure_alert_after: s.policy.getter_failure_alert_after.join(", "),
         getter_fetch_retries: s.policy.getter_fetch_retries,
         flow_timeout_seconds: s.policy.flow_timeout_seconds,
         warning_retry_max_hours: s.policy.warning_retry_max_hours,
@@ -138,7 +138,7 @@ export function SystemPage() {
   }, [sysQuery.data, form]);
 
   const onSubmit = form.handleSubmit(async (values) => {
-    const delays = values.getter_list_retry_delays
+    const counts = values.getter_failure_alert_after
       .split(",")
       .map((x) => Number(x.trim()))
       .filter((n) => Number.isFinite(n) && n > 0);
@@ -151,7 +151,7 @@ export function SystemPage() {
         },
         policy: {
           article_max_days: values.article_max_days,
-          getter_list_retry_delays: delays,
+          getter_failure_alert_after: counts,
           getter_fetch_retries: values.getter_fetch_retries,
           flow_timeout_seconds: values.flow_timeout_seconds,
           warning_retry_max_hours: values.warning_retry_max_hours,
@@ -203,7 +203,7 @@ export function SystemPage() {
   }
 
   const caps = sysQuery.data.capabilities;
-  const delaysErr = form.formState.errors.getter_list_retry_delays;
+  const countsErr = form.formState.errors.getter_failure_alert_after;
   const urlErr = form.formState.errors.public_base_url;
   const dryRunOn = form.watch("push_dry_run");
 
@@ -351,21 +351,21 @@ export function SystemPage() {
                 </FieldDescription>
               </Field>
 
-              <Field data-invalid={Boolean(delaysErr) || undefined}>
-                <FieldLabel htmlFor="getter_list_retry_delays">
-                  {t("system.getterListRetryDelays")}
+              <Field data-invalid={Boolean(countsErr) || undefined}>
+                <FieldLabel htmlFor="getter_failure_alert_after">
+                  {t("system.getterFailureAlertAfter")}
                 </FieldLabel>
                 <Input
-                  id="getter_list_retry_delays"
-                  aria-invalid={Boolean(delaysErr) || undefined}
+                  id="getter_failure_alert_after"
+                  aria-invalid={Boolean(countsErr) || undefined}
                   className="font-mono text-xs tabular-nums"
-                  {...form.register("getter_list_retry_delays")}
+                  {...form.register("getter_failure_alert_after")}
                 />
-                {delaysErr ? (
-                  <FieldError>{delaysErr.message}</FieldError>
+                {countsErr ? (
+                  <FieldError>{countsErr.message}</FieldError>
                 ) : (
                   <FieldDescription>
-                    {t("system.getterListRetryDelaysDesc")}
+                    {t("system.getterFailureAlertAfterDesc")}
                   </FieldDescription>
                 )}
               </Field>

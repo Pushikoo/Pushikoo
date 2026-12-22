@@ -260,7 +260,7 @@ export function PluginsPage() {
                       "shadow-[inset_3px_0_0_var(--warning)] bg-warning-subtle/30 hover:bg-warning-subtle/45",
                     !plugin.needs_config_fix &&
                       plugin.duplicate_instance &&
-                      "shadow-[inset_3px_0_0_var(--destructive)]",
+                      "shadow-[inset_3px_0_0_var(--warning)]",
                   )}
                 >
                   <TableCell className="pl-4 whitespace-normal">
@@ -315,7 +315,7 @@ export function PluginsPage() {
                             </span>
                           )}
                         {plugin.duplicate_instance && (
-                          <div className="flex items-start gap-1.5 rounded-md border border-destructive/20 border-l-2 border-l-destructive bg-destructive/6 px-2.5 py-1 text-[11px] leading-snug text-destructive">
+                          <div className="flex items-start gap-1.5 rounded-md border border-warning/25 border-l-2 border-l-warning bg-warning-subtle/75 px-2.5 py-1 text-[11px] leading-snug text-warning-subtle-foreground">
                             <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                             <span>{t("plugins.duplicateAlert")}</span>
                           </div>
