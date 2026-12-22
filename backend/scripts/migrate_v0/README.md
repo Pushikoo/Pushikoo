@@ -67,6 +67,7 @@ The commands use the [Compose deployment](../../../deploy/compose.yaml) with `.e
 - `--timezone` is required and must be a valid IANA name. The script does not guess it; without it, or with an unknown name, it stops before reading anything.
 - The import and the checks run in one transaction. If it fails, the database and the Weibo state file are left as they were. After a crash, check both before running it again.
 - A database that already contains plugins, flows or changed settings is rejected. `--force` replaces all plugins, instances, flows, crons and alert recipients; it still refuses once runs or read marks exist.
+- Alert recipients of `pushikoo-evative7cloud-aliyunsms-alert` are imported with minimum severity `critical` and without recovery notices, because the SMS text is fixed. Other recipients get the defaults: severity `normal` and above, recovery notices on.
 - Unknown adapter packages abort the import. The supported ones are listed in `legacy.py`.
 - `--report <file>` writes the JSON report to a new file instead of stdout. Reports and errors contain no configuration values.
 - Plugins without an instance may appear as unregistered entries.

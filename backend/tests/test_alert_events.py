@@ -636,3 +636,48 @@ async def test_severity_by_failure(lab):
             assert (await alerts.issue(db, kind, "x", iid=UUID(iid))).severity == "critical"
         aborted = await alerts.issue(db, "node_failed", "x", flow=UUID(lab.flow))
         assert aborted.severity == "normal"
+
+
+@pytest.mark.asyncio
+async def test_recovery_and_reminder_reach_recipients_by_settings(lab, alert_clock):
+    """Default recipients get every stage; critical-only without recovery still get reminders."""
+    getter, default = await lab.setup(("getter", "pusher"))
+    await lab.api("alerts/recipients", {"instance_id": default})
+    await lab.register("pusher", name="pushikoo-evative7cloud-aliyunsms-alert")
+    sms = await lab.instance("pushikoo-evative7cloud-aliyunsms-alert")
+    await lab.api(
+        "alerts/recipients",
+        {"instance_id": sms, "min_severity": "critical", "notify_resolved": False},
+    )
+
+    async def deliver():
+        await alerts.dispatch_due(lab.state)
+        await asyncio.gather(*lab.state.tasks)
+        received = {default: [], sms: []}
+        for data in lab.sent():
+            received[data["context"]["instance_id"]].append(data["message"]["title"])
+        lab.calls.clear()
+        return {key: sorted(titles) for key, titles in received.items()}
+
+    async with lab.state.sessions.begin() as db:
+        critical = await alerts.issue(db, "fetch_failed", "bad source", iid=UUID(getter))
+        normal = await alerts.issue(db, "node_failed", "aborted", flow=UUID(lab.flow))
+    assert (critical.severity, normal.severity) == ("critical", "normal")
+    await alert_clock.tick(60)
+    failed, aborted = "抓取失败（getter.0）", "流程执行失败（流程 test）"
+    assert await deliver() == {default: [failed, aborted], sms: [failed]}
+    alert_clock.advance(hours=6)
+    await alert_clock.tick(0)
+    await alert_clock.tick(60)
+    reminders = await deliver()
+    assert reminders[default] == [f"仍未恢复：{failed}", f"仍未恢复：{aborted}"]
+    # notify_resolved=False does not suppress the 6-hour reminder of a critical alert.
+    assert reminders[sms] == [f"仍未恢复：{failed}"]
+    async with lab.state.sessions.begin() as db:
+        await alerts.resolve(db, await db.get(Alert, critical.id))
+        await alerts.resolve(db, await db.get(Alert, normal.id))
+    await alert_clock.tick(60)
+    assert await deliver() == {
+        default: [f"已恢复：{failed}", f"已恢复：{aborted}"],
+        sms: [],
+    }

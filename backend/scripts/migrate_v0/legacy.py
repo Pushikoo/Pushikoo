@@ -41,6 +41,8 @@ SKIP = {
     "warningdelivery": "alert history",
     "pipindex": "pip removed",
 }
+# These pushers send a fixed emergency text whatever the notification says.
+CRITICAL_ONLY = {"pushikoo-evative7cloud-aliyunsms-alert"}
 # Insertion order respects foreign keys. Only these tables may be cleared by --force.
 TABLES = (m.Plugin, m.Instance, m.Flow, m.FlowNode, m.GetterState, m.Cron, m.AlertRecipient)
 
@@ -242,7 +244,14 @@ def build_plan(db: sqlite3.Connection, timezone: str) -> Plan:
         if role(recipient) != "pusher":
             raise MigrationError("Alert recipient must be a pusher")
         used.add(recipient)
-        rows[m.AlertRecipient].append(dict(instance_id=recipient))
+        quiet = instances[recipient][0] in CRITICAL_ONLY
+        rows[m.AlertRecipient].append(
+            dict(
+                instance_id=recipient,
+                min_severity="critical" if quiet else "normal",
+                notify_resolved=not quiet,
+            )
+        )
 
     saved = idle = 0
     for uid, (package, identifier) in instances.items():

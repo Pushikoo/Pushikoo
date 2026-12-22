@@ -14,7 +14,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from test_auth_and_api import client_for
-from v0_export import ACTIVE, ARK, CRONS, DING, FLOWS, ORPHANS, PLUGINS, RECIPIENTS, WEIBO
+from v0_export import ACTIVE, ARK, CRONS, DING, FLOWS, ORPHANS, PLUGINS, RECIPIENTS, SMS, WEIBO
 from v0_export import export as export
 
 from pushikoo import models as m
@@ -150,8 +150,13 @@ async def test_preview_and_import(export, target, migrated_database, tmp_path):
     assert {
         (c.flow_id, c.expression, c.enabled) for c in await target.scalars(sa.select(m.Cron))
     } == {(export.flows[name], cron, enabled) for name, cron, enabled in CRONS}
-    assert set(await target.scalars(sa.select(m.AlertRecipient.instance_id))) == {
-        export.ids[key] for key in RECIPIENTS
+    assert {
+        r.instance_id: (r.min_severity, r.notify_resolved)
+        for r in await target.scalars(sa.select(m.AlertRecipient))
+    } == {
+        # The fixed SMS text must not go out for normal alerts or recoveries.
+        export.ids[key]: ("critical", False) if key.startswith(SMS) else ("normal", True)
+        for key in RECIPIENTS
     }
     assert {
         (g.flow_id, g.getter_instance_id, g.baseline_at)
