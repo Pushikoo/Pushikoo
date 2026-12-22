@@ -153,6 +153,127 @@ export function getDefaultForSchema(
   return "";
 }
 
+const SCHEMA_MAP_KEYS = new Set([
+  "properties",
+  "$defs",
+  "definitions",
+  "patternProperties",
+]);
+
+const SCHEMA_SINGLE_KEYS = new Set([
+  "additionalProperties",
+  "if",
+  "then",
+  "else",
+  "not",
+  "contains",
+  "propertyNames",
+  "unevaluatedProperties",
+  "unevaluatedItems",
+]);
+
+const SCHEMA_ARRAY_KEYS = new Set(["anyOf", "oneOf", "allOf", "prefixItems"]);
+
+function getI18nCandidates(locale: string): string[] {
+  const normalized = locale.trim().toLowerCase().replace(/_/g, "-");
+  if (!normalized) return [];
+  const primary = normalized.split("-")[0]!;
+  return primary && primary !== normalized ? [normalized, primary] : [normalized];
+}
+
+function pickLocalizedText(
+  i18nMap: Record<string, unknown>,
+  field: "title" | "description",
+  candidates: string[],
+): string | undefined {
+  if (candidates.length === 0) return undefined;
+  const lowerEntries = new Map<string, Record<string, unknown>>();
+  for (const [k, v] of Object.entries(i18nMap)) {
+    if (isPlainObject(v)) {
+      lowerEntries.set(k.trim().toLowerCase().replace(/_/g, "-"), v);
+    }
+  }
+  for (const tag of candidates) {
+    const entry = lowerEntries.get(tag);
+    const val = entry?.[field];
+    if (typeof val === "string" && val.trim().length > 0) {
+      return val;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Purely clones a JSON Schema and replaces each sub-schema's `title` /
+ * `description` from its `x-i18n` annotations (full BCP-47 tag -> primary
+ * subtag -> original text, field-by-field fallback), stripping `x-i18n`.
+ * Must run BEFORE `prepareSchemaForRjsf` so `$ref` outer overrides beat
+ * referenced definitions.
+ */
+export function localizeSchema(
+  schema: RJSFSchema,
+  locale?: string,
+): RJSFSchema {
+  if (!schema || typeof schema !== "object") return schema;
+  const candidates = getI18nCandidates(locale ?? "");
+
+  const visit = (node: RJSFSchema): RJSFSchema => {
+    const out: Record<string, unknown> = {};
+    let i18nMap: Record<string, unknown> | undefined;
+
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "x-i18n") {
+        if (isPlainObject(value)) {
+          i18nMap = value;
+        }
+        continue;
+      }
+
+      if (SCHEMA_MAP_KEYS.has(key) && isPlainObject(value)) {
+        const nextMap: Record<string, unknown> = {};
+        for (const [entryKey, entryVal] of Object.entries(value)) {
+          nextMap[entryKey] = isPlainObject(entryVal)
+            ? visit(entryVal as RJSFSchema)
+            : deepClone(entryVal);
+        }
+        out[key] = nextMap;
+      } else if (key === "items") {
+        if (Array.isArray(value)) {
+          out[key] = value.map((item) =>
+            isPlainObject(item) ? visit(item as RJSFSchema) : deepClone(item),
+          );
+        } else if (isPlainObject(value)) {
+          out[key] = visit(value as RJSFSchema);
+        } else {
+          out[key] = deepClone(value);
+        }
+      } else if (SCHEMA_SINGLE_KEYS.has(key)) {
+        out[key] = isPlainObject(value)
+          ? visit(value as RJSFSchema)
+          : deepClone(value);
+      } else if (SCHEMA_ARRAY_KEYS.has(key) && Array.isArray(value)) {
+        out[key] = value.map((item) =>
+          isPlainObject(item) ? visit(item as RJSFSchema) : deepClone(item),
+        );
+      } else {
+        // Non-schema keywords (default, examples, const, enum, etc.) are cloned untouched
+        out[key] = deepClone(value);
+      }
+    }
+
+    if (i18nMap) {
+      const nextTitle = pickLocalizedText(i18nMap, "title", candidates);
+      if (nextTitle !== undefined) out.title = nextTitle;
+      const nextDesc = pickLocalizedText(i18nMap, "description", candidates);
+      if (nextDesc !== undefined) out.description = nextDesc;
+    }
+
+    return out as RJSFSchema;
+  };
+
+  return visit(schema);
+}
+
 /**
  * Recursively unwraps Pydantic-style `anyOf`/`oneOf: [T, { type: "null" }]`
  * into `{ ...T }` with `type: [T.type, "null"]` and a non-standard flag so RJSF

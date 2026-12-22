@@ -488,21 +488,83 @@ export function createInitialMockState(): MockState {
             type: "object",
             title: "OneBot Endpoints",
             description: "Named bot connections",
+            "x-i18n": {
+              zh: {
+                title: "OneBot 节点",
+                description: "按别名管理多个 Bot 连接",
+              },
+              en: {
+                title: "OneBot Endpoints",
+                description: "Manage named bot connections",
+              },
+              ja: {
+                title: "OneBot エンドポイント",
+                description: "別名ごとに Bot 接続を管理します",
+              },
+            },
             additionalProperties: {
               type: "object",
               required: ["url"],
               properties: {
-                url: { type: "string", title: "API Base URL" },
-                token: {
+                url: {
                   type: "string",
+                  title: "API Base URL",
+                  description: "Base HTTP endpoint of OneBot v11",
+                  "x-i18n": {
+                    zh: {
+                      title: "API 地址",
+                      description: "OneBot v11 HTTP 接口基础地址",
+                    },
+                    en: {
+                      title: "API Base URL",
+                      description: "Base HTTP endpoint of OneBot v11",
+                    },
+                    ja: {
+                      title: "API ベース URL",
+                      description: "OneBot v11 HTTP API のベース URL",
+                    },
+                  },
+                },
+                token: {
+                  anyOf: [{ type: "string" }, { type: "null" }],
                   title: "Access Token",
+                  description: "Optional bearer token; leave empty if unset",
                   writeOnly: true,
+                  "x-i18n": {
+                    zh: {
+                      title: "访问令牌",
+                      description: "可选的鉴权令牌；未设置时留空",
+                    },
+                    en: {
+                      title: "Access Token",
+                      description: "Optional bearer token; leave empty if unset",
+                    },
+                    ja: {
+                      title: "アクセストークン",
+                      description: "任意の認証トークン。未設定の場合は空欄",
+                    },
+                  },
                 },
                 request_timeout_seconds: {
                   type: "number",
                   title: "Request Timeout (s)",
+                  description: "Timeout in seconds for each API call",
                   minimum: 1,
                   default: 60,
+                  "x-i18n": {
+                    zh: {
+                      title: "请求超时（秒）",
+                      description: "单次接口调用的超时时间",
+                    },
+                    en: {
+                      title: "Request Timeout (s)",
+                      description: "Timeout in seconds for each API call",
+                    },
+                    ja: {
+                      title: "リクエストタイムアウト（秒）",
+                      description: "各 API 呼び出しのタイムアウト秒数",
+                    },
+                  },
                 },
               },
             },
@@ -620,20 +682,143 @@ export function createInitialMockState(): MockState {
           accounts: {
             type: "object",
             title: "SMTP Accounts",
+            description: "Named SMTP sender accounts",
+            "x-i18n": {
+              zh: {
+                title: "SMTP 账户",
+                description: "按别名配置发件邮箱账户",
+              },
+              en: {
+                title: "SMTP Accounts",
+                description: "Named SMTP sender accounts",
+              },
+              ja: {
+                title: "SMTP アカウント",
+                description: "別名ごとに送信メールアカウントを設定します",
+              },
+            },
             additionalProperties: {
               type: "object",
               required: ["host", "port"],
               properties: {
-                host: { type: "string", title: "SMTP Host" },
-                port: { type: "integer", title: "Port", minimum: 1, maximum: 65535 },
-                username: { type: "string", title: "Username" },
-                password: { type: "string", title: "Password", writeOnly: true },
-                from_address: { type: "string", title: "From Address" },
+                host: {
+                  type: "string",
+                  title: "SMTP Host",
+                  description: "Mail server domain or IP",
+                  "x-i18n": {
+                    zh: {
+                      title: "SMTP 主机",
+                      description: "邮件服务器域名或 IP",
+                    },
+                    en: {
+                      title: "SMTP Host",
+                      description: "Mail server domain or IP",
+                    },
+                    ja: {
+                      title: "SMTP ホスト",
+                      description: "メールサーバーのドメインまたは IP",
+                    },
+                  },
+                },
+                port: {
+                  type: "integer",
+                  title: "Port",
+                  description: "Usually 465 (SSL) or 587 (STARTTLS)",
+                  minimum: 1,
+                  maximum: 65535,
+                  "x-i18n": {
+                    zh: {
+                      title: "端口",
+                      description: "通常为 465（SSL）或 587（STARTTLS）",
+                    },
+                    en: {
+                      title: "Port",
+                      description: "Usually 465 (SSL) or 587 (STARTTLS)",
+                    },
+                    ja: {
+                      title: "ポート",
+                      description: "通常は 465（SSL）または 587（STARTTLS）",
+                    },
+                  },
+                },
+                username: {
+                  type: "string",
+                  title: "Username",
+                  description: "Account login username",
+                  "x-i18n": {
+                    zh: {
+                      title: "用户名",
+                      description: "发件账户登录用户名",
+                    },
+                    en: {
+                      title: "Username",
+                      description: "Account login username",
+                    },
+                    ja: {
+                      title: "ユーザー名",
+                      description: "送信アカウントのログイン名",
+                    },
+                  },
+                },
+                password: {
+                  type: "string",
+                  title: "Password",
+                  description: "SMTP password or app-specific token",
+                  writeOnly: true,
+                  "x-i18n": {
+                    zh: {
+                      title: "密码",
+                      description: "SMTP 登录密码或应用专用授权码",
+                    },
+                    en: {
+                      title: "Password",
+                      description: "SMTP password or app-specific token",
+                    },
+                    ja: {
+                      title: "パスワード",
+                      description: "SMTP パスワードまたはアプリ用パスワード",
+                    },
+                  },
+                },
+                from_address: {
+                  type: "string",
+                  title: "From Address",
+                  description: "Sender address shown in email headers",
+                  "x-i18n": {
+                    zh: {
+                      title: "发件地址",
+                      description: "邮件头中显示的发件人地址",
+                    },
+                    en: {
+                      title: "From Address",
+                      description: "Sender address shown in email headers",
+                    },
+                    ja: {
+                      title: "送信元アドレス",
+                      description: "メールヘッダーに表示される差出人アドレス",
+                    },
+                  },
+                },
                 security: {
                   type: "string",
                   title: "Security",
+                  description: "Transport encryption mode",
                   enum: ["ssl", "starttls", "none"],
                   default: "ssl",
+                  "x-i18n": {
+                    zh: {
+                      title: "加密方式",
+                      description: "连接传输加密协议",
+                    },
+                    en: {
+                      title: "Security",
+                      description: "Transport encryption mode",
+                    },
+                    ja: {
+                      title: "暗号化方式",
+                      description: "接続の暗号化プロトコル",
+                    },
+                  },
                 },
               },
             },

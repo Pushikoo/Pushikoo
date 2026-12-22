@@ -8,6 +8,7 @@ import { schemaFormFields } from "./fields";
 import {
   buildUiSchema,
   createErrorTransformer,
+  localizeSchema,
   prepareSchemaForRjsf,
   stripUndefinedKeys,
   type SchemaFormContext,
@@ -44,11 +45,17 @@ export function JsonSchemaForm({
   disabled = false,
   readonly = false,
 }: JsonSchemaFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+
+  // Localize BEFORE prepareSchemaForRjsf so outer `$ref` overrides win over inner definitions
+  const localizedSchema = useMemo(
+    () => localizeSchema(schema as unknown as RJSFSchema, i18n.language),
+    [schema, i18n.language],
+  );
 
   const rjsfSchema = useMemo(
-    () => prepareSchemaForRjsf(schema as unknown as RJSFSchema),
-    [schema],
+    () => prepareSchemaForRjsf(localizedSchema),
+    [localizedSchema],
   );
 
   const uiSchema = useMemo(

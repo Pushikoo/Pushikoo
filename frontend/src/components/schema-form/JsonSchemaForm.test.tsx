@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import "@/i18n";
+import i18n from "@/i18n";
 import type { JsonSchema } from "@/api/types";
 import { JsonSchemaForm } from "./JsonSchemaForm";
+import { localizeSchema } from "./schemaHelpers";
+import type { RJSFSchema } from "@rjsf/utils";
 import {
   mergeWriteOnlyFields,
   redactWriteOnlyFields,
@@ -432,5 +434,330 @@ describe("JsonSchemaForm secret defect regressions", () => {
       )!,
     );
     expect(screen.queryByText(/格式应为/)).not.toBeInTheDocument();
+  });
+});
+
+describe("JsonSchemaForm x-i18n localization", () => {
+  it("switches zh/en/ja labels, falls back zh-CN -> zh -> original field-by-field, and preserves unsaved values", async () => {
+    const user = userEvent.setup();
+    const origLang = i18n.language;
+    const i18nSchema: JsonSchema = {
+      type: "object",
+      properties: {
+        user_id: {
+          type: "string",
+          title: "User ID",
+          description: "Raw user ID desc",
+          "x-i18n": {
+            zh: { title: "用户 ID", description: "用于标识用户" },
+            "zh-CN": { title: "简体用户 ID" },
+            en: { title: "User ID (EN)", description: "Identifies the user" },
+            ja: { title: "ユーザーID", description: "ユーザー識別子" },
+          },
+        },
+        partial_field: {
+          type: "string",
+          title: "Original Title",
+          description: "Original Description",
+          "x-i18n": {
+            zh: { title: "仅翻译标题", description: "   " },
+            en: { description: "Only translated desc" },
+          },
+        },
+      },
+    };
+
+    let latest: unknown = { user_id: "alice", partial_field: "init" };
+    function I18nHarness() {
+      const [val, setVal] = useState<unknown>(latest);
+      return (
+        <JsonSchemaForm
+          schema={i18nSchema}
+          value={val}
+          onChange={(next) => {
+            setVal(next);
+            latest = next;
+          }}
+          setSecretPaths={[]}
+        />
+      );
+    }
+
+    try {
+      await act(async () => {
+        await i18n.changeLanguage("zh");
+      });
+      render(<I18nHarness />);
+
+      // zh labels + blank description falls back to original
+      expect(screen.getByText("用户 ID")).toBeInTheDocument();
+      expect(screen.getByText("用于标识用户")).toBeInTheDocument();
+      expect(screen.getByText("仅翻译标题")).toBeInTheDocument();
+      expect(screen.getByText("Original Description")).toBeInTheDocument();
+
+      // Edit field before switching language
+      const input = screen.getByDisplayValue("alice");
+      await user.clear(input);
+      await user.type(input, "unsaved-bob");
+
+      // Switch to zh-CN -> title uses zh-CN, description falls back to zh
+      await act(async () => {
+        await i18n.changeLanguage("zh-CN");
+      });
+      expect(screen.getByText("简体用户 ID")).toBeInTheDocument();
+      expect(screen.getByText("用于标识用户")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("unsaved-bob")).toBeInTheDocument();
+
+      // Switch to en -> partial field keeps original title, updates desc
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+      expect(screen.getByText("User ID (EN)")).toBeInTheDocument();
+      expect(screen.getByText("Identifies the user")).toBeInTheDocument();
+      expect(screen.getByText("Original Title")).toBeInTheDocument();
+      expect(screen.getByText("Only translated desc")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("unsaved-bob")).toBeInTheDocument();
+
+      // Switch to ja
+      await act(async () => {
+        await i18n.changeLanguage("ja");
+      });
+      expect(screen.getByText("ユーザーID")).toBeInTheDocument();
+      expect(screen.getByText("ユーザー識別子")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("unsaved-bob")).toBeInTheDocument();
+      expect((latest as { user_id: string }).user_id).toBe("unsaved-bob");
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage(origLang);
+      });
+    }
+  });
+
+  it("localizes $ref (outer overrides inner), nullable, dict, array, and anyOf branches without mutating input", () => {
+    const complexSchema: JsonSchema = {
+      type: "object",
+      $defs: {
+        SharedStr: {
+          type: "string",
+          title: "Inner Raw",
+          description: "Inner Raw Desc",
+          "x-i18n": {
+            zh: { title: "内层标题", description: "内层说明" },
+          },
+        },
+      },
+      properties: {
+        outer_raw_override: {
+          $ref: "#/$defs/SharedStr",
+          title: "Outer Raw Title",
+        },
+        outer_i18n_override: {
+          $ref: "#/$defs/SharedStr",
+          "x-i18n": {
+            zh: { title: "外层译文标题" },
+          },
+        },
+        opt_num: {
+          anyOf: [{ type: "integer" }, { type: "null" }],
+          title: "Opt Num",
+          "x-i18n": {
+            zh: { title: "可选数字", description: "留空不限制" },
+          },
+        },
+        dict_map: {
+          type: "object",
+          title: "Dict",
+          "x-i18n": { zh: { title: "字典配置" } },
+          additionalProperties: {
+            type: "object",
+            properties: {
+              endpoint: {
+                type: "string",
+                title: "Endpoint",
+                "x-i18n": { zh: { title: "接口地址" } },
+              },
+            },
+          },
+        },
+        tag_list: {
+          type: "array",
+          title: "Tags",
+          "x-i18n": { zh: { title: "标签列表" } },
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "string",
+                title: "Label",
+                "x-i18n": { zh: { title: "标签名" } },
+              },
+            },
+          },
+        },
+        action: {
+          title: "Action",
+          "x-i18n": { zh: { title: "处理动作" } },
+          anyOf: [
+            {
+              type: "object",
+              title: "Replace",
+              "x-i18n": { zh: { title: "替换文本" } },
+              properties: {
+                kind: { const: "replace", type: "string", default: "replace" },
+                text: {
+                  type: "string",
+                  title: "Text",
+                  "x-i18n": { zh: { title: "替换内容" } },
+                },
+              },
+            },
+            {
+              type: "object",
+              title: "Drop",
+              "x-i18n": { zh: { title: "丢弃消息" } },
+              properties: {
+                kind: { const: "drop", type: "string", default: "drop" },
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    const localized = localizeSchema(
+      complexSchema as unknown as RJSFSchema,
+      "zh",
+    );
+    // Original schema still has x-i18n (pure function, no mutation)
+    expect("x-i18n" in complexSchema.properties!.opt_num!).toBe(true);
+    expect("x-i18n" in (localized.properties!.opt_num as RJSFSchema)).toBe(false);
+
+    render(
+      <JsonSchemaForm
+        schema={complexSchema}
+        value={{
+          dict_map: { main: { endpoint: "https://example.com" } },
+          tag_list: [{ label: "news" }],
+          action: { kind: "replace", text: "hi" },
+        }}
+        onChange={() => {}}
+        setSecretPaths={[]}
+      />,
+    );
+
+    // Outer raw title MUST beat inner $ref translated title; inner desc still applies
+    expect(screen.getByText("Outer Raw Title")).toBeInTheDocument();
+    expect(screen.queryByText("内层标题")).not.toBeInTheDocument();
+    expect(screen.getAllByText("内层说明")).toHaveLength(2);
+    // Outer x-i18n overrides inner $ref title
+    expect(screen.getByText("外层译文标题")).toBeInTheDocument();
+    // Nullable, dict, array, anyOf
+    expect(screen.getByText("可选数字")).toBeInTheDocument();
+    expect(screen.getByText("留空不限制")).toBeInTheDocument();
+    expect(screen.getByText("字典配置")).toBeInTheDocument();
+    expect(screen.getByText("接口地址")).toBeInTheDocument();
+    expect(screen.getByText("标签列表")).toBeInTheDocument();
+    expect(screen.getByText("标签名")).toBeInTheDocument();
+    expect(screen.getByText("处理动作")).toBeInTheDocument();
+    expect(screen.getByText("替换内容")).toBeInTheDocument();
+    // Verify localized anyOf branch titles appear in the serialized localized schema
+    const actionBranches = (
+      (localized.properties!.action as RJSFSchema).anyOf ?? []
+    ) as RJSFSchema[];
+    expect(actionBranches[0]!.title).toBe("替换文本");
+    expect(actionBranches[1]!.title).toBe("丢弃消息");
+  });
+
+  it("does not touch properties named title/x-i18n, non-schema keywords, keeps writeOnly behavior, and renders plain text", async () => {
+    const user = userEvent.setup();
+    const specialSchema: JsonSchema = {
+      type: "object",
+      properties: {
+        title: {
+          type: "string",
+          title: "Field Named Title",
+          "x-i18n": { zh: { title: "名为 title 的字段" } },
+          default: {
+            title: "Keep Default Title",
+            "x-i18n": { zh: { title: "DO NOT LOCALIZE" } },
+          },
+        },
+        "x-i18n": {
+          type: "string",
+          title: "Field Named x-i18n",
+          "x-i18n": {
+            zh: {
+              title: "<b>名为 x-i18n 的字段</b>",
+              description: "<img src=x onerror=alert(1)>",
+            },
+          },
+          const: "raw-const",
+        },
+        secret_tok: {
+          anyOf: [{ type: "string" }, { type: "null" }],
+          title: "Secret Token",
+          writeOnly: true,
+          "x-i18n": {
+            zh: { title: "密钥令牌", description: "安全凭据" },
+          },
+        },
+      },
+    };
+
+    const localized = localizeSchema(
+      specialSchema as unknown as RJSFSchema,
+      "zh",
+    );
+    const titleProp = localized.properties!.title as RJSFSchema;
+    const xi18nProp = localized.properties!["x-i18n"] as RJSFSchema;
+    // Property named "title" and "x-i18n" preserved as keys, default untouched
+    expect(titleProp.title).toBe("名为 title 的字段");
+    expect(titleProp.default).toEqual({
+      title: "Keep Default Title",
+      "x-i18n": { zh: { title: "DO NOT LOCALIZE" } },
+    });
+    expect(xi18nProp.const).toBe("raw-const");
+    expect("x-i18n" in xi18nProp).toBe(false);
+
+    let latest: unknown = {};
+    function SpecialHarness() {
+      const [val, setVal] = useState<unknown>(latest);
+      return (
+        <JsonSchemaForm
+          schema={specialSchema}
+          value={val}
+          onChange={(next) => {
+            setVal(next);
+            latest = next;
+          }}
+          setSecretPaths={["secret_tok"]}
+        />
+      );
+    }
+
+    const { container } = render(<SpecialHarness />);
+    // HTML tags rendered strictly as literal text, never injected as DOM nodes
+    expect(screen.getByText("<b>名为 x-i18n 的字段</b>")).toBeInTheDocument();
+    expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
+    expect(container.querySelector("b")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+
+    // writeOnly with x-i18n still renders secretField and supports Clear / Overwrite / Keep
+    expect(screen.getByText("密钥令牌")).toBeInTheDocument();
+    expect(screen.getByText("安全凭据")).toBeInTheDocument();
+    expect(screen.getByText("已设置")).toBeInTheDocument();
+    const grp = screen.getByRole("group", { name: "密钥令牌" });
+    await user.click(
+      Array.from(grp.querySelectorAll("button")).find(
+        (b) => b.textContent === "清空",
+      )!,
+    );
+    expect((latest as Record<string, unknown>).secret_tok).toBeNull();
+    await user.click(
+      Array.from(grp.querySelectorAll("button")).find(
+        (b) => b.textContent === "保留",
+      )!,
+    );
+    expect("secret_tok" in (latest as Record<string, unknown>)).toBe(false);
   });
 });

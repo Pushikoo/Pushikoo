@@ -9,6 +9,7 @@ export type JsonSchema = {
   type?: string | string[];
   title?: string;
   description?: string;
+  "x-i18n"?: Record<string, { title?: string; description?: string }>;
   default?: unknown;
   const?: unknown;
   enum?: unknown[];
