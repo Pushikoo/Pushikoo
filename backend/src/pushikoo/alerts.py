@@ -6,7 +6,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from pushikoo_sdk.markdown import escape
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .models import (
@@ -15,6 +15,7 @@ from .models import (
     AlertNotification,
     AlertNotificationEvent,
     AlertRecipient,
+    Flow,
     FlowItem,
     FlowNode,
     FlowRun,
@@ -31,6 +32,7 @@ EVENT_RETENTION = timedelta(days=30)
 ONE_SHOT_RETENTION = timedelta(hours=24)
 
 KIND_SEVERITY = {
+    "action_required": "critical",
     "image_degraded": "info",
     "plugin_offline": "normal",
 }
@@ -62,7 +64,14 @@ def _severity(kind):
 
 
 def _merge_key(kind, plugin, iid, flow=None):
-    target = plugin or (f"instance:{iid}" if iid else (f"flow:{flow}" if flow else "global"))
+    if kind in ("plugin_offline", "config_invalid", "duplicate_instance"):
+        target = plugin or "global"
+    elif iid:
+        target = f"instance:{iid}"
+    elif flow:
+        target = f"flow:{flow}"
+    else:
+        target = plugin or "global"
     return f"{kind}:{target}"
 
 
@@ -72,19 +81,29 @@ def _title(kind, severity="normal", count=1, resolved=False):
     return f"{prefix}{name}" if count == 1 else f"{prefix}{count} 个{name}"
 
 
+async def _event_target(db, event):
+    if event.instance_id:
+        instance = await db.get(Instance, event.instance_id)
+        return (
+            f"{instance.plugin_name}.{instance.identifier}" if instance else str(event.instance_id)
+        )
+    if event.flow_id:
+        flow = await db.get(Flow, event.flow_id)
+        return f"流程 {flow.name}" if flow else f"流程 {event.flow_id}"
+    return event.plugin_name or "主程序"
+
+
 async def _notification_title(db, events, stage, severity):
     event = events[0]
     name = NAMES[event.kind]
     if len(events) > 1:
         subject = f"{len(events)} 个{name}"
     elif event.instance_id:
-        instance = await db.get(Instance, event.instance_id)
-        label = (
-            f"{instance.plugin_name}.{instance.identifier}" if instance else str(event.instance_id)
-        )
-        subject = f"{name}（{label}）"
+        subject = f"{name}（{await _event_target(db, event)}）"
     elif event.plugin_name:
         subject = f"{name}：{event.plugin_name}"
+    elif event.flow_id:
+        subject = f"{name}（{await _event_target(db, event)}）"
     else:
         subject = name
     if stage == "resolved":
@@ -105,15 +124,9 @@ def _reason(message):
     }.get(message, message)
 
 
-def _line(alert, timezone="Asia/Shanghai", resolved=False):
-    timestamp = (
-        (alert.resolved_at or alert.last_occurred_at)
-        .astimezone(ZoneInfo(timezone))
-        .strftime("%m-%d %H:%M")
-    )
-    target = escape(
-        alert.plugin_name or (str(alert.instance_id) if alert.instance_id else "主程序")
-    )
+def _line(alert, target, timezone="Asia/Shanghai", resolved=False):
+    timestamp = alert.created_at.astimezone(ZoneInfo(timezone)).strftime("%m-%d %H:%M")
+    target = escape(target)
     count = f"，累计 {alert.occurrence_count} 次" if alert.occurrence_count > 1 else ""
     reason = escape(_reason(alert.message))
     suffix = ""
@@ -125,18 +138,20 @@ def _line(alert, timezone="Asia/Shanghai", resolved=False):
     return f"{target}：{timestamp}{count}，原因：{reason}{suffix}{link}"
 
 
-def _notification_text(events, stage, timezone):
+async def _notification_text(db, events, stage, timezone):
     if not events:
         return ""
     kind = events[0].kind
-    lines = [
-        _line(
-            event,
-            timezone,
-            resolved=stage == "resolved" or event.status == "resolved",
+    lines = []
+    for event in events[:20]:
+        lines.append(
+            _line(
+                event,
+                await _event_target(db, event),
+                timezone,
+                resolved=stage == "resolved" or event.status == "resolved",
+            )
         )
-        for event in events[:20]
-    ]
     if len(events) > 20:
         lines.append(f"另有 {len(events) - 20} 个")
     lines.append(SUGGESTIONS[kind])
@@ -165,7 +180,7 @@ async def _make_notification(db, events, stage):
         kind=events[0].kind,
         severity=severity,
         title=await _notification_title(db, events, stage, severity),
-        message=_notification_text(events, stage, settings.timezone),
+        message=await _notification_text(db, events, stage, settings.timezone),
     )
     db.add(notification)
     await db.flush()
@@ -213,12 +228,13 @@ async def issue(db, kind, message, *, plugin=None, iid=None, flow=None, action_u
             merge_key=key,
             occurrence_count=1,
             last_occurred_at=now(),
+            created_at=now(),
             pending_stage=None if severity == "info" else "opened",
             pending_since=None if severity == "info" else now(),
         )
         .on_conflict_do_update(
             index_elements=["merge_key"],
-            index_where=(Alert.status == "open"),
+            index_where=text("status = 'open'"),
             set_={
                 "message": message,
                 "action_url": action_url,
@@ -255,7 +271,10 @@ async def resolve(db, alert, *, notify=True):
         return alert
     alert.status = "resolved"
     alert.resolved_at = now()
-    if notify and alert.last_notified_at:
+    if not notify:
+        alert.pending_stage = None
+        alert.pending_since = None
+    elif alert.last_notified_at:
         alert.pending_stage = "resolved"
         alert.pending_since = now()
     elif alert.kind in ("plugin_offline", "config_invalid"):
@@ -316,12 +335,14 @@ async def reconcile(state):
                 ):
                     await resolve(db, row, notify=False)
                     continue
+            plugin = await db.get(Plugin, row.plugin_name) if row.plugin_name else None
+            if row.plugin_name and not row.instance_id and not plugin:
+                await resolve(db, row, notify=False)
+                continue
             if row.kind == "plugin_offline":
-                plugin = await db.get(Plugin, row.plugin_name)
                 if plugin and plugin.status == "online":
                     await resolve(db, row)
             elif row.kind == "config_invalid":
-                plugin = await db.get(Plugin, row.plugin_name)
                 if plugin and not plugin.needs_config_fix and not plugin.migration_pending:
                     broken = await db.scalar(
                         select(Instance.id).where(

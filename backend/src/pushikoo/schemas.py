@@ -322,6 +322,7 @@ class AlertOut(APIModel):
     message: str
     plugin_name: str | None
     instance_id: UUID | None
+    flow_id: UUID | None
     action_url: str | None
     severity: AlertSeverity
     status: AlertStatus

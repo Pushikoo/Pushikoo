@@ -261,7 +261,14 @@ async def test_first_registration_and_redaction(export, target, migrated_databas
 
 
 async def test_force_scope_and_rollback(export, target):
-    target.add(m.Alert(kind="fetch_failed", title="keep", message="keep"))
+    target.add(
+        m.Alert(
+            kind="fetch_failed",
+            title="keep",
+            message="keep",
+            merge_key="test:keep",
+        )
+    )
     await target.execute(sa.update(m.SystemSettings).values(push_dry_run=True))
     await target.commit()
     assert "not empty" in await cli(export, error=True)

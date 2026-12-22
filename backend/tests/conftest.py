@@ -40,7 +40,9 @@ def migrated_database(database_url, monkeypatch):
         engine = create_async_engine(database_url)
         try:
             async with engine.begin() as conn:
-                await conn.exec_driver_sql("TRUNCATE plugins, messages CASCADE")
+                await conn.exec_driver_sql(
+                    "TRUNCATE plugins, messages, alert_deliveries, alerts CASCADE"
+                )
         finally:
             await engine.dispose()
 

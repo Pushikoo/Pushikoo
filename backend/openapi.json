@@ -127,6 +127,18 @@
             "title": "Deliveries",
             "type": "array"
           },
+          "flow_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flow Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -268,6 +280,7 @@
           "message",
           "plugin_name",
           "instance_id",
+          "flow_id",
           "action_url",
           "severity",
           "status",

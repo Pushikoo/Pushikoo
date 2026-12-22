@@ -95,9 +95,18 @@ def upgrade() -> None:
         notification_id = bind.execute(
             sa.text(
                 "INSERT INTO alert_notifications (id, stage, kind, severity, title, message, created_at) "
-                "VALUES (gen_random_uuid(), 'opened', :kind, CASE WHEN :kind = 'image_degraded' THEN 'info' ELSE 'normal' END, :title, :message, :created_at) RETURNING id"
+                "VALUES (gen_random_uuid(), 'opened', :kind, :severity, :title, :message, :created_at) RETURNING id"
             ),
-            row,
+            {
+                **row,
+                "severity": (
+                    "critical"
+                    if row["kind"] == "action_required"
+                    else "info"
+                    if row["kind"] == "image_degraded"
+                    else "normal"
+                ),
+            },
         ).scalar_one()
         bind.execute(
             sa.text(
@@ -113,7 +122,9 @@ def upgrade() -> None:
         )
         bind.execute(
             sa.text(
-                "UPDATE alerts SET severity = CASE WHEN kind = 'image_degraded' THEN 'info' ELSE 'normal' END, "
+                "UPDATE alerts SET severity = CASE "
+                "WHEN kind = 'action_required' THEN 'critical' "
+                "WHEN kind = 'image_degraded' THEN 'info' ELSE 'normal' END, "
                 "status = 'resolved', merge_key = 'legacy:' || id::text, occurrence_count = 1, "
                 "last_occurred_at = created_at, resolved_at = created_at, pending_stage = NULL, pending_since = NULL "
                 "WHERE id = :alert_id"
@@ -163,13 +174,16 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
-    multiple = bind.execute(
+    unrepresentable = bind.execute(
         sa.text(
-            "SELECT 1 FROM alert_notification_events GROUP BY notification_id HAVING count(*) > 1 LIMIT 1"
+            "SELECT 1 FROM alert_notification_events GROUP BY notification_id "
+            "HAVING count(*) > 1 UNION ALL "
+            "SELECT 1 FROM alert_notification_events GROUP BY alert_id "
+            "HAVING count(*) > 1 LIMIT 1"
         )
     ).first()
-    if multiple:
-        raise RuntimeError("Cannot downgrade merged notifications to one-alert deliveries")
+    if unrepresentable:
+        raise RuntimeError("Cannot downgrade notification history to one notification per alert")
     op.drop_index("uq_alerts_open_merge_key", table_name="alerts")
     op.drop_constraint(op.f("fk_alerts_flow_id_flows"), "alerts", type_="foreignkey")
     op.add_column("alert_deliveries", sa.Column("alert_id", sa.Uuid(), nullable=True))

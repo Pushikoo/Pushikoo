@@ -27,6 +27,16 @@ from .rpc import Fault, now
 log = logging.getLogger(__name__)
 
 
+def did_real_work(node, status, produced, dry_run):
+    if status not in ("success", "baseline"):
+        return False
+    if node["role"] == "getter":
+        return True
+    if node["role"] == "processer":
+        return produced > 0
+    return produced > 0 and not dry_run
+
+
 def identity(node, index):
     return dict(
         instance_id=UUID(node["instance_id"]),
@@ -535,17 +545,11 @@ async def run_nodes(state, run, policy):
             record.items_out = produced
             record.retryable = bool(error and error.retryable)
             record.error_message = str(error) if error else None
-            completed = status in ("success", "baseline")
-            did_work = (
-                node["role"] == "getter"
-                and completed
-                or node["role"] == "processer"
-                and completed
-                and produced > 0
-                or node["role"] == "pusher"
-                and completed
-                and produced > 0
-                and not await db.scalar(select(FlowRun.push_dry_run).where(FlowRun.id == run.id))
+            did_work = did_real_work(
+                node,
+                status,
+                produced,
+                await db.scalar(select(FlowRun.push_dry_run).where(FlowRun.id == run.id)),
             )
             if did_work:
                 await alerts.resolve_instance(db, UUID(node["instance_id"]))

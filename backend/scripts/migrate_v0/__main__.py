@@ -73,16 +73,16 @@ def publish_state(source, dest):
 
 async def check_target(conn, apply, force):
     tables = m.Base.metadata.sorted_tables
-    if apply:
-        # Prevent a concurrent import or a running host from racing the empty check.
-        names = ", ".join(table.name for table in tables)
-        await conn.execute(sa.text(f"LOCK TABLE {names} IN SHARE ROW EXCLUSIVE MODE NOWAIT"))
-    else:
+    if not apply:
         await conn.execute(sa.text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
     scripts = ScriptDirectory(str(MIGRATIONS))
     current = await conn.run_sync(lambda db: MigrationContext.configure(db).get_current_heads())
     if set(current) != set(scripts.get_heads()):
         raise MigrationError("Target schema mismatch; run alembic upgrade head before importing")
+    if apply:
+        # Prevent a concurrent import or a running host from racing the empty check.
+        names = ", ".join(table.name for table in tables)
+        await conn.execute(sa.text(f"LOCK TABLE {names} IN SHARE ROW EXCLUSIVE MODE NOWAIT"))
     owned = {model.__tablename__ for model in TABLES}
     counts = {}
     for table in tables:

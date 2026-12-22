@@ -47,6 +47,8 @@ def test_baseline_upgrade_defaults_and_downgrade(database_url, monkeypatch):
                     "alerts",
                     "alert_recipients",
                     "alert_deliveries",
+                    "alert_notifications",
+                    "alert_notification_events",
                 } <= tables
                 result = await conn.execute(
                     text(
@@ -64,3 +66,93 @@ def test_baseline_upgrade_defaults_and_downgrade(database_url, monkeypatch):
     command.upgrade(config, "head")
     command.check(config)
     command.downgrade(config, "base")
+
+
+def test_alert_event_upgrade_preserves_legacy_deliveries(database_url, monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+    from uuid import uuid4
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = alembic()
+    command.upgrade(config, "d16460ae2209")
+    alert_id = uuid4()
+    statuses = ["pending", "sent", "failed", "dry_run"]
+    created = datetime(2024, 1, 2, 3, 4, tzinfo=UTC)
+    updated = created + timedelta(minutes=1)
+
+    async def seed_and_read(seed):
+        engine = create_async_engine(database_url)
+        try:
+            async with engine.begin() as conn:
+                if seed:
+                    await conn.execute(
+                        text(
+                            "INSERT INTO alerts (id, kind, title, message) "
+                            "VALUES (:id, 'node_failed', 'Legacy', 'legacy body')"
+                        ),
+                        {"id": alert_id},
+                    )
+                    for status in statuses:
+                        await conn.execute(
+                            text(
+                                "INSERT INTO alert_deliveries "
+                                "(id, alert_id, recipient_instance_id, recipient_label, status, attempts, "
+                                "next_retry_at, sent_at, last_error, dry_run, created_at, updated_at) "
+                                "VALUES (:id, :alert_id, :recipient, :label, :status, 2, :next_retry, "
+                                ":sent_at, :last_error, :dry, :created, :updated)"
+                            ),
+                            {
+                                "id": uuid4(),
+                                "alert_id": alert_id,
+                                "recipient": uuid4(),
+                                "label": f"legacy-{status}",
+                                "status": status,
+                                "next_retry": created if status == "pending" else None,
+                                "sent_at": created if status == "sent" else None,
+                                "last_error": "legacy failure" if status == "failed" else None,
+                                "dry": status == "dry_run",
+                                "created": created,
+                                "updated": updated,
+                            },
+                        )
+                    return None
+                return (
+                    await conn.execute(
+                        text(
+                            "SELECT d.status, d.attempts, d.dry_run, n.stage, a.status, "
+                            "d.next_retry_at, d.sent_at, d.last_error, d.created_at, d.updated_at "
+                            "FROM alert_deliveries d "
+                            "JOIN alert_notifications n ON n.id=d.notification_id "
+                            "JOIN alert_notification_events e ON e.notification_id=n.id "
+                            "JOIN alerts a ON a.id=e.alert_id ORDER BY d.status"
+                        )
+                    )
+                ).all()
+        finally:
+            await engine.dispose()
+
+    try:
+        asyncio.run(seed_and_read(True))
+        command.upgrade(config, "head")
+        rows = asyncio.run(seed_and_read(False))
+        assert [row[0] for row in rows] == sorted(statuses)
+        assert all(row[1] == 2 and row[3:5] == ("opened", "resolved") for row in rows)
+        by_status = {row[0]: row for row in rows}
+        assert by_status["dry_run"][2] is True
+        assert by_status["pending"][5] == created
+        assert by_status["sent"][6] == created
+        assert by_status["failed"][7] == "legacy failure"
+        assert all(row[8:] == (created, updated) for row in rows)
+    finally:
+
+        async def empty():
+            engine = create_async_engine(database_url)
+            try:
+                async with engine.begin() as conn:
+                    await conn.exec_driver_sql("TRUNCATE alert_deliveries, alerts CASCADE")
+            finally:
+                await engine.dispose()
+
+        asyncio.run(empty())
+        command.downgrade(config, "base")
