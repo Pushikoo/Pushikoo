@@ -64,7 +64,25 @@ class Lab:
         else:
             assert response.is_success, response.text
         if response.content:
-            return response.json()
+            value = response.json()
+            if (
+                isinstance(value, dict)
+                and "items" in value
+                and path.split("?", 1)[0]
+                in {"flows/instances", "flows/items", "messages", "files", "alerts"}
+            ):
+                return value["items"]
+            return value
+
+    async def page(self, path, data=None, method=None, expect=None):
+        response = await self.c.request(
+            method or ("POST" if data is not None else "GET"), "/api/v1/" + path, json=data
+        )
+        if expect:
+            assert response.status_code == expect, response.text
+        else:
+            assert response.is_success, response.text
+        return response.json() if response.content else None
 
     async def register(
         self,

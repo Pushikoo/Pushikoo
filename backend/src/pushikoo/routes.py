@@ -3,9 +3,9 @@ from urllib.parse import urlparse
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
-from sqlalchemy import case, delete, exists, select, update
+from sqlalchemy import case, delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import alerts, engine, files, flows, runtime
@@ -31,6 +31,7 @@ from .models import (
     PushDelivery,
     SystemSettings,
 )
+from .pagination import paginate
 from .rpc import now
 from .schemas import (
     AlertOut,
@@ -50,13 +51,15 @@ from .schemas import (
     FlowUpdate,
     ManualSendInput,
     MessageOut,
+    Page,
     PruneOut,
     RunIdOut,
+    SummaryOut,
     SystemPolicy,
     SystemSettingsInput,
     SystemSettingsOut,
 )
-from .states import FileStatus, ItemStatus, RunKind, RunStatus
+from .states import AlertSeverity, AlertStatus, FileStatus, ItemStatus, RunKind, RunStatus
 from .version import PROTOCOL_VERSION
 
 
@@ -107,18 +110,68 @@ v1.include_router(plugins)
 v1.include_router(instances)
 
 
-async def alert_out(db, a):
-    deliveries = [
-        {**vars(delivery), "stage": stage}
-        for delivery, stage in await db.execute(
-            select(AlertDelivery, AlertNotification.stage)
-            .join(AlertNotification)
-            .join(AlertNotificationEvent)
-            .where(AlertNotificationEvent.alert_id == a.id)
-            .order_by(AlertDelivery.created_at)
+async def alerts_out(db, rows):
+    if not rows:
+        return []
+    ids = [row.id for row in rows]
+    ranked = (
+        select(
+            AlertNotificationEvent.alert_id.label("alert_id"),
+            AlertDelivery.id.label("id"),
+            AlertDelivery.notification_id.label("notification_id"),
+            AlertNotification.stage.label("stage"),
+            AlertDelivery.recipient_instance_id.label("recipient_instance_id"),
+            AlertDelivery.recipient_label.label("recipient_label"),
+            AlertDelivery.status.label("status"),
+            AlertDelivery.attempts.label("attempts"),
+            AlertDelivery.next_retry_at.label("next_retry_at"),
+            AlertDelivery.sent_at.label("sent_at"),
+            AlertDelivery.last_error.label("last_error"),
+            AlertDelivery.dry_run.label("dry_run"),
+            AlertDelivery.created_at.label("created_at"),
+            func.count(AlertDelivery.id)
+            .over(partition_by=AlertNotificationEvent.alert_id)
+            .label("delivery_count"),
+            func.row_number()
+            .over(
+                partition_by=AlertNotificationEvent.alert_id,
+                order_by=(AlertDelivery.created_at.desc(), AlertDelivery.id.desc()),
+            )
+            .label("position"),
         )
+        .join(
+            AlertNotification,
+            AlertNotification.id == AlertNotificationEvent.notification_id,
+        )
+        .join(
+            AlertDelivery,
+            AlertDelivery.notification_id == AlertNotification.id,
+        )
+        .where(AlertNotificationEvent.alert_id.in_(ids))
+        .subquery()
+    )
+    delivery_rows = await db.execute(
+        select(ranked)
+        .where(ranked.c.position <= 20)
+        .order_by(ranked.c.alert_id, ranked.c.created_at, ranked.c.id)
+    )
+    grouped = {key: [] for key in ids}
+    counts = dict.fromkeys(ids, 0)
+    excluded = {"alert_id", "delivery_count", "position", "created_at"}
+    for delivery in delivery_rows.mappings():
+        key = delivery["alert_id"]
+        counts[key] = delivery["delivery_count"]
+        grouped[key].append(
+            {name: value for name, value in delivery.items() if name not in excluded}
+        )
+    return [
+        AlertOut(**vars(row), deliveries=grouped[row.id], delivery_count=counts[row.id])
+        for row in rows
     ]
-    return AlertOut(**vars(a), deliveries=deliveries)
+
+
+async def alert_out(db, row):
+    return (await alerts_out(db, [row]))[0]
 
 
 async def save_cron(request, db, row):
@@ -186,21 +239,24 @@ async def execute_flow(
     return await flows.run_out(db, run)
 
 
-@v1.get("/flows/instances", response_model=list[FlowRunOut])
+@v1.get("/flows/instances", response_model=Page[FlowRunOut])
 async def list_flow_runs(
     flow_id: UUID | None = None,
     status: RunStatus | None = None,
     kind: RunKind | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(session),
 ):
-    q = select(FlowRun).order_by(FlowRun.created_at.desc())
+    q = select(FlowRun).order_by(FlowRun.created_at.desc(), FlowRun.id)
     if status:
         q = q.where(FlowRun.status == status)
     if kind:
         q = q.where(FlowRun.kind == kind)
     if flow_id:
         q = q.where(FlowRun.flow_id == flow_id)
-    return await flows.runs_out(db, list(await db.scalars(q)))
+    rows, total = await paginate(db, q, limit, offset)
+    return {"items": await flows.runs_out(db, rows), "total": total}
 
 
 @v1.get("/flows/instances/{run_id}/detail", response_model=FlowRunOut)
@@ -208,17 +264,19 @@ async def get_flow_run(run_id: UUID, db: AsyncSession = Depends(session)):
     return await flows.run_out(db, await need(db, FlowRun, run_id))
 
 
-@v1.get("/flows/items", response_model=list[FlowItemOut])
+@v1.get("/flows/items", response_model=Page[FlowItemOut])
 async def list_flow_items(
     flow_id: UUID | None = None,
     run_id: UUID | None = None,
     status: ItemStatus | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(session),
 ):
     q = (
         select(FlowItem)
         .join(FlowRun, FlowItem.run_id == FlowRun.id)
-        .order_by(FlowItem.created_at.desc())
+        .order_by(FlowItem.created_at.desc(), FlowItem.id)
     )
     if flow_id:
         q = q.where(FlowRun.flow_id == flow_id)
@@ -226,7 +284,8 @@ async def list_flow_items(
         q = q.where(FlowItem.run_id == run_id)
     if status:
         q = q.where(FlowItem.status == status)
-    return await flows.items_out(db, list(await db.scalars(q)))
+    rows, total = await paginate(db, q, limit, offset)
+    return {"items": await flows.items_out(db, rows), "total": total}
 
 
 @v1.post("/flows/items/manual-send", response_model=RunIdOut, status_code=202)
@@ -313,14 +372,14 @@ async def delete_cron(request: Request, cron_id: UUID, db: AsyncSession = Depend
     await runtime.reload_crons(request.app.state)
 
 
-@v1.get("/messages", response_model=list[MessageOut])
+@v1.get("/messages", response_model=Page[MessageOut])
 async def list_messages(
     search: str | None = None,
     getter_instance_id: UUID | None = None,
     ts_from: datetime | None = None,
     ts_to: datetime | None = None,
-    limit: int = 100,
-    offset: int = 0,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(session),
 ):
     q = select(Message).order_by(Message.ts.desc(), Message.id)
@@ -337,9 +396,8 @@ async def list_messages(
         q = q.where(Message.ts >= ts_from)
     if ts_to:
         q = q.where(Message.ts <= ts_to)
-    if limit < 1 or offset < 0:
-        raise HTTPException(422, "Invalid pagination")
-    return list(await db.scalars(q.limit(limit).offset(offset)))
+    rows, total = await paginate(db, q, limit, offset)
+    return {"items": list(rows), "total": total}
 
 
 @v1.get("/messages/{message_id}", response_model=MessageOut)
@@ -347,14 +405,19 @@ async def get_message(message_id: UUID, db: AsyncSession = Depends(session)):
     return await need(db, Message, message_id)
 
 
-@v1.get("/files", response_model=list[FileOut])
+@v1.get("/files", response_model=Page[FileOut])
 async def list_files(
     request: Request,
     status: FileStatus | None = None,
     search: str | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(session),
 ):
-    return await files.list_records(request.app.state, db, status, search)
+    records, total = await files.list_records(
+        request.app.state, db, status, search, limit=limit, offset=offset
+    )
+    return {"items": records, "total": total}
 
 
 @v1.get("/files/{file_id}", response_model=FileOut)
@@ -370,12 +433,57 @@ async def file_content(request: Request, file_id: UUID, db: AsyncSession = Depen
     return await files.content(request.app.state, db, file_id)
 
 
-@v1.get("/alerts", response_model=list[AlertOut])
-async def list_alerts(db: AsyncSession = Depends(session)):
+@v1.get("/alerts", response_model=Page[AlertOut])
+async def list_alerts(
+    status: AlertStatus | None = None,
+    severity: AlertSeverity | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(session),
+):
     query = select(Alert).order_by(
-        case((Alert.status == "open", 0), else_=1), Alert.last_occurred_at.desc()
+        case((Alert.status == "open", 0), else_=1),
+        Alert.last_occurred_at.desc(),
+        Alert.id,
     )
-    return [await alert_out(db, a) for a in await db.scalars(query)]
+    if status:
+        query = query.where(Alert.status == status)
+    if severity:
+        query = query.where(Alert.severity == severity)
+    rows, total = await paginate(db, query, limit, offset)
+    return {"items": await alerts_out(db, rows), "total": total}
+
+
+@v1.get("/summary", response_model=SummaryOut)
+async def summary(db: AsyncSession = Depends(session)):
+    counts = (
+        await db.execute(
+            select(
+                select(func.count())
+                .where(FlowItem.status == "failed")
+                .scalar_subquery()
+                .label("items_failed"),
+                select(func.count())
+                .where(FlowItem.status == "uncertain")
+                .scalar_subquery()
+                .label("items_uncertain"),
+                select(func.count())
+                .where(Alert.status == "open")
+                .scalar_subquery()
+                .label("alerts_open"),
+                select(func.count())
+                .where(Alert.status == "open", Alert.severity == "critical")
+                .scalar_subquery()
+                .label("alerts_open_critical"),
+                select(func.count())
+                .select_from(AlertDelivery)
+                .where(AlertDelivery.status == "failed")
+                .scalar_subquery()
+                .label("alert_deliveries_failed"),
+            )
+        )
+    ).one()
+    return SummaryOut.model_validate(counts._mapping)
 
 
 @v1.post("/alerts/{alert_id}/deliveries/{delivery_id}/retry", response_model=AlertOut)

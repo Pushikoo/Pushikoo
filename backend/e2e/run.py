@@ -62,7 +62,8 @@ def exercise(client):
         r = client.request(method, "/api/v1/" + path, json=data)
         if r.is_error:
             raise RuntimeError((path, r.status_code, r.text[:300]))
-        return r.json() if r.content else None
+        value = r.json() if r.content else None
+        return value["items"] if isinstance(value, dict) and "items" in value else value
 
     def online():
         plugins = api("plugins")

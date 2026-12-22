@@ -156,3 +156,42 @@ def test_alert_event_upgrade_preserves_legacy_deliveries(database_url, monkeypat
 
         asyncio.run(empty())
         command.downgrade(config, "base")
+
+
+def test_paginated_index_migration_round_trip(database_url, monkeypatch):
+    import asyncio
+
+    from sqlalchemy import inspect
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = alembic()
+    command.upgrade(config, "ba0534420293")
+
+    async def indexes():
+        engine = create_async_engine(database_url)
+        try:
+            async with engine.connect() as conn:
+                return await conn.run_sync(
+                    lambda sync: {
+                        table: {index["name"] for index in inspect(sync).get_indexes(table)}
+                        for table in ("flow_runs", "flow_items", "files")
+                    }
+                )
+        finally:
+            await engine.dispose()
+
+    expected = {
+        "flow_runs": "ix_flow_runs_created_at_id",
+        "flow_items": "ix_flow_items_created_at_id",
+        "files": "ix_files_created_at_id",
+    }
+    try:
+        command.upgrade(config, "head")
+        assert all(name in asyncio.run(indexes())[table] for table, name in expected.items())
+        command.check(config)
+        command.downgrade(config, "ba0534420293")
+        assert all(name not in asyncio.run(indexes())[table] for table, name in expected.items())
+        command.upgrade(config, "head")
+        command.check(config)
+    finally:
+        command.downgrade(config, "base")

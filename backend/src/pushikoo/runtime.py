@@ -110,6 +110,7 @@ async def start(state):
     state.migration_retry_attempts = {}
     state.migration_retry_next = {}
     state.cron_lock = asyncio.Lock()
+    state.alert_notification_lock = asyncio.Lock()
     state.tasks = set()
 
     def done(task):

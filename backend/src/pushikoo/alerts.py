@@ -354,7 +354,7 @@ async def reconcile(state):
                         await resolve(db, row)
 
 
-async def _prepare_notifications(state):
+async def _prepare_notifications_unlocked(state):
     async with state.sessions.begin() as db:
         current = now()
         open_events = list(await db.scalars(select(Alert).where(Alert.status == "open")))
@@ -400,6 +400,11 @@ async def _prepare_notifications(state):
         )
         if resolved:
             await _make_notification(db, resolved, "resolved")
+
+
+async def _prepare_notifications(state):
+    async with state.alert_notification_lock:
+        await _prepare_notifications_unlocked(state)
 
 
 async def freeze_pending(db, state):

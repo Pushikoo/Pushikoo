@@ -228,7 +228,10 @@ class Message(Base):
 
 class FlowRun(Base):
     __tablename__ = "flow_runs"
-    __table_args__ = (sa.Index(None, "flow_id", "created_at"),)
+    __table_args__ = (
+        sa.Index(None, "flow_id", "created_at"),
+        sa.Index(None, "created_at", "id"),
+    )
     id: Mapped[Key]
     flow_id: Mapped[UUID | None] = mapped_column(sa.ForeignKey("flows.id", ondelete="SET NULL"))
     flow_name: Mapped[str]
@@ -276,7 +279,10 @@ class NodeExecution(NodeIdentity, Base):
 
 class FlowItem(Base):
     __tablename__ = "flow_items"
-    __table_args__ = (sa.Index(None, "run_id", "status", "cursor"),)
+    __table_args__ = (
+        sa.Index(None, "run_id", "status", "cursor"),
+        sa.Index(None, "created_at", "id"),
+    )
     id: Mapped[Key]
     run_id: Mapped[UUID] = mapped_column(sa.ForeignKey("flow_runs.id", ondelete="CASCADE"))
     message_id: Mapped[UUID | None] = mapped_column(
@@ -360,7 +366,10 @@ class FileBlob(Base):
 
 class File(Base):
     __tablename__ = "files"
-    __table_args__ = (sa.Index(None, "status", "created_at"),)
+    __table_args__ = (
+        sa.Index(None, "status", "created_at"),
+        sa.Index(None, "created_at", "id"),
+    )
     id: Mapped[Key]
     blob_sha256: Mapped[str] = mapped_column(
         sa.ForeignKey("file_blobs.sha256", ondelete="RESTRICT"), index=True

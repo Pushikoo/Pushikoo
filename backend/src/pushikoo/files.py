@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .database import session
 from .models import File, FileBlob, FileRef, SystemSettings
+from .pagination import paginate
 from .schemas import FileOut
 
 public = APIRouter()
@@ -148,10 +149,10 @@ async def describe(state, db, ids, policy):
     return result
 
 
-async def list_records(state, db, status=None, search=None, key=None):
+async def list_records(state, db, status=None, search=None, key=None, limit=None, offset=0):
     base = (await db.get(SystemSettings, 1)).public_base_url
     count = select(func.count(FileRef.id)).where(FileRef.file_id == File.id).scalar_subquery()
-    q = select(File, FileBlob, count).join(FileBlob).order_by(File.created_at.desc())
+    q = select(File, FileBlob, count).join(FileBlob).order_by(File.created_at.desc(), File.id)
     if status:
         q = q.where(File.status == status)
     if search:
@@ -160,7 +161,10 @@ async def list_records(state, db, status=None, search=None, key=None):
         )
     if key:
         q = q.where(File.id == key)
-    return [
+    rows = await db.execute(q) if limit is None else None
+    if limit is not None:
+        rows, total = await paginate(db, q, limit, offset, scalars=False)
+    records = [
         FileOut.model_validate(
             {
                 **vars(b),
@@ -172,8 +176,9 @@ async def list_records(state, db, status=None, search=None, key=None):
                 else None,
             }
         )
-        for f, b, n in await db.execute(q)
+        for f, b, n in rows
     ]
+    return records if limit is None else (records, total)
 
 
 async def content(state, db, key, *, published=False):

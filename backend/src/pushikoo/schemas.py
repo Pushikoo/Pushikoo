@@ -25,6 +25,11 @@ class APIModel(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="ignore")
 
 
+class Page[PageItem](APIModel):
+    items: list[PageItem]
+    total: int
+
+
 class ErrorOut(APIModel):
     code: str
     message: str
@@ -334,6 +339,7 @@ class AlertOut(APIModel):
     pending_stage: NotificationStage | None
     pending_since: datetime | None
     created_at: datetime
+    delivery_count: int
     deliveries: list[AlertDeliveryOut] = Field(default_factory=list)
 
 
@@ -355,6 +361,14 @@ class AlertRecipientOut(APIModel):
     min_severity: Literal["normal", "critical"]
     notify_resolved: bool
     added_at: datetime
+
+
+class SummaryOut(APIModel):
+    items_failed: int
+    items_uncertain: int
+    alerts_open: int
+    alerts_open_critical: int
+    alert_deliveries_failed: int
 
 
 class SystemPolicy(APIModel):
