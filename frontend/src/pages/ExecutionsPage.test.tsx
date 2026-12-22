@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/toast";
 import "@/i18n";
-import type { FlowItem } from "@/api/types";
-import { SnapshotDialog } from "./ExecutionsPage";
+import type { FlowItem, FlowRun } from "@/api/types";
+import * as clientModule from "@/api/client";
+import { ExecutionsPage, SnapshotDialog } from "./ExecutionsPage";
 
 const now = "2026-12-22T00:00:00Z";
 
@@ -17,9 +23,11 @@ const sampleItem: FlowItem = {
   current_node_id: "inst-p1",
   current_node_label: "pushikoo-pusher-onebot / demo",
   last_error: null,
+  error_code: null,
   retryable: false,
   push_dry_run: true,
   retried_by_run_id: null,
+  auto_retry_at: null,
   snapshots: [],
   deliveries: [
     {
@@ -73,5 +81,141 @@ describe("SnapshotDialog deliveries", () => {
     expect(screen.getByText("空跑（未发送）")).toBeInTheDocument();
     expect(screen.getByText("模拟将发出的内容与目标（payload）")).toBeInTheDocument();
     expect(screen.getByText(/simulated-42/)).toBeInTheDocument();
+  });
+});
+
+function makeItem(overrides: Partial<FlowItem>): FlowItem {
+  return {
+    ...sampleItem,
+    deliveries: [],
+    snapshots: [],
+    ...overrides,
+  };
+}
+
+const sampleRun: FlowRun = {
+  id: "run-1",
+  flow_id: "flow-1",
+  flow_name: "官号",
+  kind: "scheduled",
+  status: "failed",
+  parent_run_id: null,
+  is_baseline: false,
+  push_dry_run: false,
+  node_executions: [],
+  item_counts: { failed: 3, done: 1 },
+  started_at: "2026-12-22T00:00:00Z",
+  finished_at: "2026-12-22T00:01:00Z",
+  duration_ms: 60_000,
+  created_at: "2026-12-22T00:00:00Z",
+};
+
+describe("ExecutionsPage auto-retry hints", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-22T05:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("shows future scheduled, waiting (overdue), none (null), and hides on non-failed items in list, run detail, and snapshot dialog", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const items: FlowItem[] = [
+      makeItem({
+        id: "item-future",
+        preview_title: "未来自动重试条目",
+        status: "failed",
+        auto_retry_at: "2026-12-22T05:30:00Z",
+      }),
+      makeItem({
+        id: "item-overdue",
+        preview_title: "逾期等待重试条目",
+        status: "failed",
+        auto_retry_at: "2026-12-22T04:45:00Z",
+      }),
+      makeItem({
+        id: "item-no-retry",
+        preview_title: "不自动重试条目",
+        status: "failed",
+        auto_retry_at: null,
+      }),
+      makeItem({
+        id: "item-done-with-ts",
+        preview_title: "非失败带时间条目",
+        status: "done",
+        auto_retry_at: "2026-12-22T05:30:00Z",
+      }),
+    ];
+
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listFlows: vi.fn().mockResolvedValue([]),
+      getSummary: vi.fn().mockResolvedValue({
+        items_failed: 3,
+        items_uncertain: 0,
+        alerts_open: 0,
+        alerts_open_critical: 0,
+        alert_deliveries_failed: 0,
+      }),
+      listFlowRuns: vi.fn().mockResolvedValue({ items: [sampleRun], total: 1 }),
+      listFlowItems: vi.fn().mockResolvedValue({ items, total: items.length }),
+    } as unknown as clientModule.PushikooApiClient);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TooltipProvider>
+          <Toaster>
+            <MemoryRouter initialEntries={["/executions?tab=items"]}>
+              <ExecutionsPage />
+            </MemoryRouter>
+          </Toaster>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    // 1. Items list assertions
+    const futureRow = (await screen.findByText("未来自动重试条目")).closest("tr")!;
+    expect(within(futureRow).getByText(/将于 .* 自动重试/)).toBeInTheDocument();
+
+    const overdueRow = screen.getByText("逾期等待重试条目").closest("tr")!;
+    const waitingEl = within(overdueRow).getByText("等待自动重试");
+    expect(waitingEl).toBeInTheDocument();
+    await user.hover(waitingEl);
+    expect(
+      await screen.findByText("插件恢复在线且推送空跑关闭后会自动重试"),
+    ).toBeInTheDocument();
+
+    const noRetryRow = screen.getByText("不自动重试条目").closest("tr")!;
+    expect(
+      within(noRetryRow).queryByText(/将于 .* 自动重试|等待自动重试/),
+    ).not.toBeInTheDocument();
+
+    const doneRow = screen.getByText("非失败带时间条目").closest("tr")!;
+    expect(
+      within(doneRow).queryByText(/将于 .* 自动重试|等待自动重试/),
+    ).not.toBeInTheDocument();
+
+    // 2. Run detail dialog assertions
+    await user.click(screen.getByRole("tab", { name: "流程运行" }));
+    await user.click(await screen.findByText("官号"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/将于 .* 自动重试/)).toBeInTheDocument();
+    expect(within(dialog).getByText("等待自动重试")).toBeInTheDocument();
+    // Exactly 2 hints (only future & overdue failed items; not null or done)
+    expect(
+      within(dialog).getAllByText(/将于 .* 自动重试|等待自动重试/),
+    ).toHaveLength(2);
+
+    // 3. SnapshotDialog assertions
+    const { unmount } = render(
+      <TooltipProvider>
+        <SnapshotDialog item={items[0]!} onClose={() => {}} />
+      </TooltipProvider>,
+    );
+    expect(screen.getAllByText(/将于 .* 自动重试/).length).toBeGreaterThanOrEqual(2);
+    unmount();
   });
 });

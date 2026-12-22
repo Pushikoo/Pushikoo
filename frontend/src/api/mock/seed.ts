@@ -1637,9 +1637,11 @@ export function createInitialMockState(): MockState {
       current_node_id: "inst-ob-langwo",
       current_node_label: "pushikoo-pusher-onebot / AmiyaToLangwo",
       last_error: "Timeout waiting for OneBot response (deadline exceeded)",
+      error_code: null,
       retryable: false,
       push_dry_run: false,
       retried_by_run_id: null,
+      auto_retry_at: null,
       snapshots: [
         {
           node_index: 2,
@@ -1691,9 +1693,11 @@ export function createInitialMockState(): MockState {
       current_node_id: "inst-re-common",
       current_node_label: "pushikoo-processer-re / common",
       last_error: null,
+      error_code: null,
       retryable: false,
       push_dry_run: false,
       retried_by_run_id: null,
+      auto_retry_at: null,
       snapshots: [
         {
           node_index: 2,
@@ -1750,9 +1754,11 @@ export function createInitialMockState(): MockState {
       current_node_id: "inst-ob-langwo",
       current_node_label: "pushikoo-pusher-onebot / AmiyaToLangwo",
       last_error: null,
+      error_code: null,
       retryable: false,
       push_dry_run: false,
       retried_by_run_id: null,
+      auto_retry_at: null,
       snapshots: [
         {
           node_index: 0,
@@ -1827,9 +1833,11 @@ export function createInitialMockState(): MockState {
       current_node_id: "inst-em-emergency",
       current_node_label: "pushikoo-pusher-email / emergency",
       last_error: "SMTP 535 Authentication failed",
+      error_code: null,
       retryable: true,
       push_dry_run: false,
       retried_by_run_id: null,
+      auto_retry_at: new Date(now + 25 * 60_000).toISOString(),
       snapshots: [
         {
           node_index: 1,
@@ -2312,9 +2320,11 @@ export function createInitialMockState(): MockState {
       current_node_id: "inst-ob-langwo",
       current_node_label: "pushikoo-pusher-onebot / AmiyaToLangwo",
       last_error: isFailed ? "Timeout waiting for pusher" : null,
+      error_code: null,
       retryable: isFailed,
       push_dry_run: false,
       retried_by_run_id: null,
+      auto_retry_at: isFailed && i === 14 ? minsAgo(8) : null,
       deliveries: [],
       snapshots: [],
       created_at: ts,

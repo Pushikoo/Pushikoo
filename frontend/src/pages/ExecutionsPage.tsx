@@ -27,6 +27,7 @@ import type {
   FlowRun,
   FlowRunStatus,
 } from "@/api/types";
+import { AutoRetryHint } from "@/components/common/AutoRetryHint";
 import { PaginationBar } from "@/components/common/PaginationBar";
 import {
   EmptyState,
@@ -557,7 +558,10 @@ export function ExecutionsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <ItemStatusBadge status={item.status} />
+                        <div className="flex flex-col items-start gap-1">
+                          <ItemStatusBadge status={item.status} />
+                          <AutoRetryHint item={item} />
+                        </div>
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {item.deliveries.length === 0 ? (
@@ -960,7 +964,10 @@ function RunDetailDialog({
                               </span>
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                              <ItemStatusBadge status={item.status} />
+                              <div className="flex flex-col items-end gap-0.5">
+                                <ItemStatusBadge status={item.status} />
+                                <AutoRetryHint item={item} />
+                              </div>
                               <Button
                                 variant="outline"
                                 size="xs"
@@ -1013,6 +1020,7 @@ export function SnapshotDialog({
           <DialogTitle className="flex flex-wrap items-center gap-2">
             <span>{t("executions.snapshotTitle")}</span>
             {item && <ItemStatusBadge status={item.status} />}
+            {item && <AutoRetryHint item={item} className="font-normal" />}
           </DialogTitle>
           <DialogDescription>
             {item?.preview_title} — {t("executions.snapshotDesc")}

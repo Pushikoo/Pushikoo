@@ -458,7 +458,10 @@
     "colItem": "消息预览",
     "noSnapshots": "该条目尚无快照记录",
     "durationLabel": "耗时 {{duration}}",
-    "parentRun": "源自运行 {{id}}"
+    "parentRun": "源自运行 {{id}}",
+    "autoRetryScheduled": "将于 {{time}} 自动重试",
+    "autoRetryWaiting": "等待自动重试",
+    "autoRetryWaitingTip": "插件恢复在线且推送空跑关闭后会自动重试"
   },
   "messages": {
     "title": "消息查看",

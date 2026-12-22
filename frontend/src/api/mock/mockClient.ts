@@ -523,6 +523,7 @@ export function createMockApiClient(): PushikooApiClient {
       };
       item.status = "retried";
       item.retried_by_run_id = run.id;
+      item.auto_retry_at = null;
       item.updated_at = nowIso;
       state.flowRuns.unshift(run);
       return deepClone(run);
@@ -533,6 +534,7 @@ export function createMockApiClient(): PushikooApiClient {
       const item = state.flowItems.find((i) => i.id === itemId);
       if (!item) throw new Error(`FlowItem not found: ${itemId}`);
       item.status = "dismissed";
+      item.auto_retry_at = null;
       item.updated_at = new Date().toISOString();
       return deepClone(item);
     },
@@ -544,6 +546,7 @@ export function createMockApiClient(): PushikooApiClient {
       const nowIso = new Date().toISOString();
       item.status = "done";
       item.last_error = null;
+      item.auto_retry_at = null;
       item.updated_at = nowIso;
       const snaps = item.snapshots ?? [];
       const lastSnap = snaps[snaps.length - 1];

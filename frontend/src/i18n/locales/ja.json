@@ -458,7 +458,10 @@
     "colItem": "メッセージプレビュー",
     "noSnapshots": "スナップショットがありません",
     "durationLabel": "所要時間 {{duration}}",
-    "parentRun": "元の実行 {{id}}"
+    "parentRun": "元の実行 {{id}}",
+    "autoRetryScheduled": "{{time}} に自動再試行",
+    "autoRetryWaiting": "自動再試行待ち",
+    "autoRetryWaitingTip": "プラグインがオンラインに戻り、ドライランが無効になると自動で再試行します"
   },
   "messages": {
     "title": "メッセージ",

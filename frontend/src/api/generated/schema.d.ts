@@ -1065,6 +1065,8 @@ export interface components {
         };
         /** FlowItemOut */
         FlowItemOut: {
+            /** Auto Retry At */
+            auto_retry_at: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1076,6 +1078,8 @@ export interface components {
             current_node_label: string | null;
             /** Deliveries */
             deliveries: components["schemas"]["PushDeliveryOut"][];
+            /** Error Code */
+            error_code: string | null;
             /** Flow Id */
             flow_id: string | null;
             /**

@@ -458,7 +458,10 @@
     "colItem": "Message preview",
     "noSnapshots": "No snapshots recorded",
     "durationLabel": "Duration {{duration}}",
-    "parentRun": "From run {{id}}"
+    "parentRun": "From run {{id}}",
+    "autoRetryScheduled": "Auto-retry at {{time}}",
+    "autoRetryWaiting": "Waiting for auto-retry",
+    "autoRetryWaitingTip": "Retries automatically once the plugin is back online and Dry Run is off"
   },
   "messages": {
     "title": "Messages",
