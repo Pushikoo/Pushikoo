@@ -1,5 +1,6 @@
 import type { ErrorTransformer, RJSFSchema, UiSchema } from "@rjsf/utils";
 import type { TFunction } from "i18next";
+import { parseSecretPath } from "@/lib/secretPath";
 import { deepClone, isPlainObject } from "@/lib/utils";
 
 export interface SchemaFormContext {
@@ -68,17 +69,23 @@ export function getNullableInfo(
     const nonNullBranch = variants.find((v) => !isNullSchema(v, root));
     if (nullBranch && nonNullBranch) {
       const resolvedNonNull = resolveSchemaNode(nonNullBranch, root);
-      const { anyOf: _a, oneOf: _o, ...outerMeta } = r;
+      const { anyOf: _a, oneOf: _o, default: outerDefault, ...outerMeta } = r;
       void _a;
       void _o;
+      const nonNullSchema: RJSFSchema = {
+        ...resolvedNonNull,
+        ...outerMeta,
+        type: resolvedNonNull.type ?? outerMeta.type,
+        ...(outerDefault !== undefined && outerDefault !== null
+          ? { default: outerDefault }
+          : {}),
+        ...(outerMeta.writeOnly || resolvedNonNull.writeOnly
+          ? { writeOnly: true }
+          : {}),
+      };
       return {
-        nonNullSchema: {
-          ...resolvedNonNull,
-          // Preserve outer title/description/default when branch lacks them
-          title: outerMeta.title ?? resolvedNonNull.title,
-          description: outerMeta.description ?? resolvedNonNull.description,
-        },
-        defaultIsNull: r.default === null || r.default === undefined,
+        nonNullSchema,
+        defaultIsNull: outerDefault === null || outerDefault === undefined,
       };
     }
   }
@@ -86,9 +93,16 @@ export function getNullableInfo(
   if (Array.isArray(r.type) && r.type.length === 2 && r.type.includes("null")) {
     const nonNullType = r.type.find((t) => t !== "null");
     if (nonNullType) {
+      const { default: outerDefault, ...outerMeta } = r;
       return {
-        nonNullSchema: { ...r, type: nonNullType },
-        defaultIsNull: r.default === null || r.default === undefined,
+        nonNullSchema: {
+          ...outerMeta,
+          type: nonNullType,
+          ...(outerDefault !== undefined && outerDefault !== null
+            ? { default: outerDefault }
+            : {}),
+        },
+        defaultIsNull: outerDefault === null || outerDefault === undefined,
       };
     }
   }
@@ -124,7 +138,8 @@ export function getDefaultForSchema(
     for (const [k, prop] of Object.entries(r.properties ?? {})) {
       if (typeof prop !== "object" || prop === null) continue;
       const rp = resolveSchemaNode(prop as RJSFSchema, root);
-      if (rp.writeOnly) continue;
+      const rpNullable = getNullableInfo(rp, root);
+      if (rp.writeOnly || rpNullable?.nonNullSchema.writeOnly) continue;
       if (rp.const !== undefined) obj[k] = deepClone(rp.const);
       else if (rp.default !== undefined) obj[k] = deepClone(rp.default);
       else if (r.required?.includes(k)) obj[k] = getDefaultForSchema(rp, root);
@@ -164,19 +179,33 @@ export function prepareSchemaForRjsf(
         : Array.isArray(innerType) && !innerType.includes("null")
           ? ([...innerType, "null"] as RJSFSchema["type"])
           : innerType;
+    const { anyOf: _a, oneOf: _o, default: outerDefault, ...outerMeta } = resolved;
+    void _a;
+    void _o;
+    const isWriteOnly = Boolean(outerMeta.writeOnly || inner.writeOnly);
     const result: RJSFSchema = {
       ...inner,
+      ...outerMeta,
       type: mergedType,
-      title: resolved.title ?? inner.title,
-      description: resolved.description ?? inner.description,
-      default: resolved.default,
-      __pushikooNullable: true,
+      title: outerMeta.title ?? inner.title,
+      description: outerMeta.description ?? inner.description,
+      ...(isWriteOnly ? { writeOnly: true } : {}),
+      ...(outerDefault !== undefined && !(isWriteOnly && outerDefault === null)
+        ? { default: outerDefault }
+        : {}),
+      ...(!isWriteOnly ? { __pushikooNullable: true } : {}),
     };
+    if (isWriteOnly && result.default === null) {
+      delete result.default;
+    }
     visited.set(schema, result);
     return result;
   }
 
   const out: RJSFSchema = { ...schema };
+  if (resolved.writeOnly && out.default === null) {
+    delete out.default;
+  }
   visited.set(schema, out);
 
   if (out.$defs && isPlainObject(out.$defs)) {
@@ -384,46 +413,102 @@ export function createErrorTransformer(
   setSecretPaths: string[],
   rootSchema?: RJSFSchema,
 ): ErrorTransformer {
-  const secretSet = new Set(setSecretPaths);
+  // RJSF's `err.property` uses unescaped `.` separators (and already includes
+  // `missingProperty` for `required` errors). Normalize backend-escaped paths
+  // via `parseSecretPath` so `m.x\.y.k` matches `.m.x.y.k` and `m.a\\b.k`
+  // matches `.m.a\b.k`.
+  const normalizedSecretSet = new Set(
+    setSecretPaths.map((p) => parseSecretPath(p).join(".")),
+  );
+
+  const matchesWriteOnly = (
+    node: RJSFSchema | undefined,
+    segments: string[],
+    idx: number,
+  ): boolean => {
+    if (!node || !rootSchema) return false;
+    const resolved = resolveSchemaNode(node, rootSchema);
+    const nullable = getNullableInfo(resolved, rootSchema);
+    const effective = nullable?.nonNullSchema ?? resolved;
+
+    if (idx >= segments.length) {
+      return Boolean(resolved.writeOnly || effective.writeOnly);
+    }
+
+    const part = segments[idx]!;
+    if (
+      effective.properties &&
+      isPlainObject(effective.properties) &&
+      part in effective.properties
+    ) {
+      if (
+        matchesWriteOnly(
+          effective.properties[part] as RJSFSchema,
+          segments,
+          idx + 1,
+        )
+      ) {
+        return true;
+      }
+    }
+
+    if (
+      effective.additionalProperties &&
+      isPlainObject(effective.additionalProperties)
+    ) {
+      const addl = effective.additionalProperties as RJSFSchema;
+      // Dictionary keys may themselves contain dots, so try consuming 1..N segments.
+      for (let end = idx + 1; end <= segments.length; end++) {
+        if (matchesWriteOnly(addl, segments, end)) {
+          return true;
+        }
+      }
+    }
+
+    if (
+      effective.items &&
+      isPlainObject(effective.items) &&
+      !Array.isArray(effective.items) &&
+      /^\d+$/.test(part)
+    ) {
+      if (matchesWriteOnly(effective.items as RJSFSchema, segments, idx + 1)) {
+        return true;
+      }
+    }
+
+    const variants = (effective.anyOf ?? effective.oneOf) as
+      | RJSFSchema[]
+      | undefined;
+    if (Array.isArray(variants)) {
+      for (const variant of variants) {
+        if (matchesWriteOnly(variant, segments, idx)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  };
 
   const isWriteOnlyPath = (rawPath: string): boolean => {
     if (!rootSchema) return false;
     const parts = rawPath
       .replace(/^\./, "")
       .replace(/\[(\d+)\]/g, ".$1")
-      .replace(/\['([^']+)'\]/g, ".$1")
       .replace(/^\./, "")
       .split(".")
       .filter(Boolean);
-    let node: RJSFSchema | undefined = rootSchema;
-    for (const part of parts) {
-      if (!node) return false;
-      node = resolveSchemaNode(node, rootSchema);
-      if (node.properties && isPlainObject(node.properties) && part in node.properties) {
-        node = node.properties[part] as RJSFSchema;
-      } else if (node.additionalProperties && isPlainObject(node.additionalProperties)) {
-        node = node.additionalProperties as RJSFSchema;
-      } else if (node.items && isPlainObject(node.items) && !Array.isArray(node.items)) {
-        node = node.items as RJSFSchema;
-      } else {
-        return false;
-      }
-    }
-    return Boolean(node && resolveSchemaNode(node, rootSchema).writeOnly);
+    return matchesWriteOnly(rootSchema, parts, 0);
   };
 
   return (errors) => {
     const filtered = errors.filter((err) => {
       if (err.name === "required" && typeof err.params?.missingProperty === "string") {
-        const basePath = (err.property ?? "")
-          .replace(/^\./, "")
-          .replace(/\[(\d+)\]/g, ".$1")
-          .replace(/\['([^']+)'\]/g, ".$1")
-          .replace(/^\./, "");
-        const fullPath = basePath
-          ? `${basePath}.${err.params.missingProperty}`
-          : err.params.missingProperty;
-        if (secretSet.has(fullPath)) {
+        // RJSF v6 `err.property` already includes `missingProperty`
+        // (e.g. "top_saved" at root, ".m.x.y.k" inside a dictionary).
+        const normalizedProp = (err.property ?? "").replace(/^\./, "");
+        const fullPath = normalizedProp || err.params.missingProperty;
+        if (normalizedSecretSet.has(fullPath)) {
           return false;
         }
       }

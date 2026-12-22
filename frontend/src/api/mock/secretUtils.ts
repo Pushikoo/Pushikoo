@@ -1,4 +1,5 @@
 import type { JsonSchema } from "@/api/types";
+import { formatSecretPath } from "@/lib/secretPath";
 import { deepClone, isPlainObject } from "@/lib/utils";
 
 /**
@@ -35,14 +36,14 @@ export function redactWriteOnlyFields(
   value: unknown,
   schema: JsonSchema,
   root: JsonSchema = schema,
-  prefix = "",
+  prefix: (string | number)[] = [],
   setSecretPaths: string[] = [],
 ): { data: unknown; setSecretPaths: string[] } {
   const resolved = resolveSchemaRef(schema, root);
 
   if (resolved.writeOnly) {
-    if (typeof value === "string" && value.length > 0 && prefix) {
-      setSecretPaths.push(prefix);
+    if (typeof value === "string" && value.length > 0 && prefix.length > 0) {
+      setSecretPaths.push(formatSecretPath(prefix));
     }
     return { data: undefined, setSecretPaths };
   }
@@ -57,7 +58,7 @@ export function redactWriteOnlyFields(
         : undefined;
 
     for (const [k, v] of Object.entries(value)) {
-      const childPath = prefix ? `${prefix}.${k}` : k;
+      const childPath = [...prefix, k];
       const childSchema = props[k] ?? addl;
       if (childSchema) {
         const res = redactWriteOnlyFields(
@@ -79,7 +80,7 @@ export function redactWriteOnlyFields(
 
   if (Array.isArray(value) && resolved.items) {
     const items = value.map((item, idx) => {
-      const childPath = prefix ? `${prefix}.${idx}` : String(idx);
+      const childPath = [...prefix, idx];
       return redactWriteOnlyFields(
         item,
         resolved.items!,

@@ -12,6 +12,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { formatSecretPath } from "@/lib/secretPath";
 import {
   getDefaultForSchema,
   humanizeKey,
@@ -49,7 +50,7 @@ export function SecretField({
   const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
 
-  const path = fieldPathId.path.join(".");
+  const path = formatSecretPath(fieldPathId.path);
   const setSecretPaths = registry?.formContext?.setSecretPaths ?? [];
   const isSet = path ? setSecretPaths.includes(path) : false;
   const label = formatTitle(schema.title, name);
