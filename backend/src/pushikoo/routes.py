@@ -72,7 +72,7 @@ def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
         },
         policy=SystemPolicy(
             article_max_days=row.article_max_days,
-            getter_list_retry_delays=row.getter_list_retry_delays,
+            getter_failure_alert_after=row.getter_failure_alert_after,
             getter_fetch_retries=row.getter_fetch_retries,
             run_on_startup=row.run_on_startup,
             flow_timeout_seconds=row.flow_timeout_seconds,

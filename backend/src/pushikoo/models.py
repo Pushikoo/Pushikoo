@@ -98,6 +98,7 @@ class Instance(ConfigFields, Base):
     id: Mapped[Key]
     plugin_name: Mapped[str] = mapped_column(sa.ForeignKey("plugins.name", ondelete="CASCADE"))
     identifier: Mapped[str]
+    failed_rounds: Mapped[int] = mapped_column(server_default="0")
     created_at: Mapped[Created]
     updated_at: Mapped[Updated]
 
@@ -107,7 +108,7 @@ class SystemSettings(Base):
     __table_args__ = (
         sa.CheckConstraint("id = 1", name="singleton"),
         sa.CheckConstraint(
-            "article_max_days >= 0 AND getter_fetch_retries >= 0 AND 0 <= ALL(getter_list_retry_delays) AND flow_timeout_seconds > 0 AND warning_retry_max_hours > 0",
+            "article_max_days >= 0 AND getter_fetch_retries >= 0 AND cardinality(getter_failure_alert_after) > 0 AND 1 <= ALL(getter_failure_alert_after) AND flow_timeout_seconds > 0 AND warning_retry_max_hours > 0",
             name="policy",
         ),
     )
@@ -118,7 +119,7 @@ class SystemSettings(Base):
     public_base_url: Mapped[str] = mapped_column(server_default="")
     timezone: Mapped[str] = mapped_column(server_default="Asia/Shanghai")
     article_max_days: Mapped[int] = mapped_column(server_default="180")
-    getter_list_retry_delays: Mapped[list[int]] = mapped_column(
+    getter_failure_alert_after: Mapped[list[int]] = mapped_column(
         ARRAY(sa.Integer), server_default=sa.text("ARRAY[5,10,50]")
     )
     getter_fetch_retries: Mapped[int] = mapped_column(server_default="3")

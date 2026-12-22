@@ -116,12 +116,11 @@ async def register(
     for schema in (m.config_schema, m.instance_config_schema):
         check_schema(schema)
     now = datetime.now(UTC)
-    row.duplicate_instance = bool(
-        row.nonce
-        and row.nonce != payload.nonce
-        and row.last_heartbeat_at
-        and (now - row.last_heartbeat_at).total_seconds() < 15
-    )
+    # A restart brings a new nonce once. Only a second live process brings an old one back.
+    replaced = state.replaced_nonces[m.name]
+    row.duplicate_instance = payload.nonce in replaced
+    if row.nonce and row.nonce != payload.nonce:
+        replaced.add(row.nonce)
     row.version = m.version
     row.protocol_version = payload.protocol_version
     row.url = str(payload.url).rstrip("/")
@@ -134,7 +133,12 @@ async def register(
     row.host_boot_id = state.boot_id
     row.session_token_hash = hashlib.sha256(token.encode()).hexdigest()
     if row.duplicate_instance:
-        await alerts.issue(db, "duplicate_instance", "Duplicate plugin boot nonce", plugin=row.name)
+        await alerts.issue(
+            db,
+            "duplicate_instance",
+            "Two plugin processes keep replacing each other",
+            plugin=row.name,
+        )
     invalid = migrations.stage(row, m.config_schema, m.config_version)
     for inst in await db.scalars(
         select(Instance).where(Instance.plugin_name == m.name).with_for_update()

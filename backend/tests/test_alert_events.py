@@ -1,4 +1,5 @@
 import asyncio
+from datetime import timedelta
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -24,6 +25,12 @@ async def add_recipient(lab, *, severity="normal", resolved=True):
         },
     )
     return pusher
+
+
+async def alert_after(lab, *counts):
+    policy = (await lab.api("system/settings"))["policy"]
+    policy["getter_failure_alert_after"] = counts
+    await lab.api("system/settings", {"policy": policy}, "PATCH")
 
 
 async def notifications(lab):
@@ -121,7 +128,7 @@ async def test_fourteen_offline_events_batch_escalate_resolve_and_filter(lab, al
         }
         assert counts == {
             normal: 3,
-            critical: 2,
+            critical: 1,
             critical_no_resolve: 1,
         }
 
@@ -164,17 +171,16 @@ async def test_info_and_one_shot_do_not_create_or_remind(lab, alert_clock):
         await alerts.issue(db, "duplicate_instance", "duplicate", plugin="getter")
     await alert_clock.tick(60)
     notices = await notifications(lab)
-    assert len(notices) == 2
-    assert {n.kind for n in notices} == {"duplicate_instance", "push_uncertain"}
+    assert [n.kind for n in notices] == ["push_uncertain"]
     assert all(n.stage == "opened" for n in notices)
     alert_clock.advance(hours=6)
     await alert_clock.tick(0)
     await alert_clock.tick(60)
-    assert len(await notifications(lab)) == 2
+    assert len(await notifications(lab)) == 1
     alert_clock.advance(hours=18)
     await alerts.reconcile(lab.state)
     await alert_clock.tick(60)
-    assert len(await notifications(lab)) == 2
+    assert len(await notifications(lab)) == 1
     assert [a["status"] for a in await lab.api("alerts")] == ["resolved"] * 3
 
 
@@ -501,6 +507,7 @@ async def test_plugin_event_outlives_instance(lab, kind):
         plugin = await db.get(Plugin, "getter")
         plugin.status = "offline"
         plugin.needs_config_fix = True
+        plugin.duplicate_instance = True
         issued = await alerts.issue(db, kind, "failed", iid=UUID(getter))
         assert issued.plugin_name == "getter" and issued.instance_id is None
     await lab.api(f"instances/{getter}", method="DELETE", expect=204)
@@ -527,6 +534,7 @@ async def test_flow_abort_repeats_then_resolves_despite_failed_node(lab):
         return httpx.Response(400, json={"code": "invalid", "message": "bad", "retryable": False})
 
     lab.responses["/getter/list"] = failed
+    await alert_after(lab, 1)
     assert (await lab.run())["status"] == "failed"
     rows = {a["kind"]: a for a in await lab.api("alerts")}
     assert rows["node_failed"]["status"] == "resolved"
@@ -558,7 +566,7 @@ async def test_recovery_text_and_links(lab, alert_clock, kind, early):
     assert "已恢复" in message and "持续" in message
     assert link not in to_text(message) and "请" not in message
     if kind in ("action_required", "fetch_failed", "node_failed"):
-        assert message.endswith("已判定失败的内容不会自动补发。")
+        assert message.endswith("已放弃的内容不会自动补发。")
     else:
         assert len(message.splitlines()) == 1
 
@@ -582,3 +590,61 @@ async def test_partially_recovered_batch_keeps_advice(lab, alert_clock):
     assert notice.message.count("已恢复") == 1
     assert "https://example.test/active" in to_text(notice.message)
     assert notice.message.endswith("请按链接完成人工处理。")
+
+
+async def test_duplicate_needs_an_old_process_to_return(lab, alert_clock):
+    await add_recipient(lab)
+
+    async def flagged():
+        rows = {p["name"]: p["duplicate_instance"] for p in await lab.api("plugins")}
+        return rows["getter"]
+
+    for nonce in ("a", "b", "c"):
+        await lab.register("getter", nonce=nonce)
+        assert not await flagged()
+    for nonce in ("b", "c"):
+        await lab.register("getter", nonce=nonce)
+        assert await flagged()
+    (event,) = await lab.api("alerts")
+    assert event["kind"] == "duplicate_instance" and event["severity"] == "info"
+    assert event["occurrence_count"] == 2
+    for quiet, open_ in ((119, True), (120, False)):
+        async with lab.state.sessions.begin() as db:
+            plugin = await db.get(Plugin, "getter")
+            plugin.registered_at = alert_clock.current - timedelta(seconds=quiet)
+        await alerts.reconcile(lab.state)
+        (event,) = await lab.api("alerts")
+        assert (event["status"] == "open") is open_ and await flagged() is open_
+    await alert_clock.tick(60)
+    assert not await notifications(lab)
+
+
+@pytest.mark.parametrize("lost", [False, True])
+async def test_early_recovery_is_normal_unless_something_was_lost(lab, alert_clock, lost):
+    await add_recipient(lab, severity="critical")
+    message = alerts.ABANDONED + "bad" if lost else "login"
+    async with lab.state.sessions.begin() as db:
+        row = await alerts.issue(db, "action_required", message, iid=UUID(lab.nodes[0]))
+        await alerts.resolve(db, row)
+    await alert_clock.tick(60)
+    (notice,) = await notifications(lab)
+    assert notice.severity == ("critical" if lost else "normal")
+    async with lab.state.sessions() as db:
+        assert await db.scalar(select(func.count(AlertDelivery.id))) == int(lost)
+
+
+async def test_severity_by_failure(lab):
+    getter, pusher = await lab.setup(("getter", "pusher"))
+    async with lab.state.sessions.begin() as db:
+        for kind, iid in (("fetch_failed", getter), ("node_failed", pusher)):
+            assert (await alerts.issue(db, kind, "x", iid=UUID(iid))).severity == "critical"
+        aborted = await alerts.issue(db, "node_failed", "x", flow=UUID(lab.flow))
+        assert aborted.severity == "normal"
+
+
+@pytest.mark.parametrize("counts", [[], [0], [5, -1]])
+async def test_alert_counts_are_validated(lab, counts):
+    policy = (await lab.api("system/settings"))["policy"]
+    assert policy["getter_failure_alert_after"] == [5, 10, 50]
+    policy["getter_failure_alert_after"] = counts
+    await lab.api("system/settings", {"policy": policy}, "PATCH", expect=422)

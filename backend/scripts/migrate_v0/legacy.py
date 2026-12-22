@@ -107,7 +107,6 @@ def settings(plan: Plan, system: dict):
             "flow_run_timeout_seconds": "flow_timeout_seconds",
             "flow_node_stuck_warning_seconds": "flow_timeout_seconds",
             "warning_retry_max_hours": "warning_retry_max_hours",
-            "getter_list_retry_delays": "getter_list_retry_delays",
             "getter_fetch_retries": "getter_fetch_retries",
         },
     )
@@ -115,7 +114,7 @@ def settings(plan: Plan, system: dict):
         attempt,
         "policy.attempt",
         {
-            "getter_timeline": "getter_list_retry_delays",
+            "getter_timeline": "getter_failure_alert_after",
             "getter_detail": "getter_fetch_retries",
             "getter_details": "getter_fetch_retries",
         },
@@ -124,15 +123,13 @@ def settings(plan: Plan, system: dict):
     # Missing v0 keys use the same defaults as the PostgreSQL baseline.
     defaults = {
         "article_max_days": 180,
-        "getter_list_retry_delays": [5, 10, 50],
+        "getter_failure_alert_after": [5, 10, 50],
         "getter_fetch_retries": 3,
         "run_on_startup": False,
         "flow_timeout_seconds": 600,
         "warning_retry_max_hours": 24,
     }
     validated = SystemPolicy.model_validate(defaults | plan.settings, strict=True)
-    if any(delay < 0 for delay in validated.getter_list_retry_delays):
-        raise MigrationError("Invalid getter_list_retry_delays")
     for key in ("http_proxy", "https_proxy", "no_proxy"):
         if not isinstance(plan.settings.setdefault(key, ""), str):
             raise MigrationError("Invalid network.proxies")

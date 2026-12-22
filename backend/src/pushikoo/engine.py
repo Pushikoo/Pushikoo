@@ -36,6 +36,7 @@ DETAIL_WINDOW = timedelta(days=3)
 DETAIL_TOLERANCE = timedelta(seconds=30)
 AUTO_RETRY_WINDOW = timedelta(hours=24)
 AUTO_RETRY_BATCH = 20
+LIST_RETRY_DELAYS = (5, 10, 50)
 
 
 def did_real_work(node, status, produced, dry_run):
@@ -197,7 +198,7 @@ async def getter(state, run, index, policy):
     iid = UUID(node["instance_id"])
     start = now()
     async with state.locks[iid]:
-        ids, _ = await rpc.call(state, iid, "/getter/list", policy.getter_list_retry_delays)
+        ids, _ = await rpc.call(state, iid, "/getter/list", LIST_RETRY_DELAYS)
         async with state.sessions.begin() as db:
             scope = (run.flow_id, iid)
             gs = await db.get(GetterState, scope)
@@ -660,12 +661,18 @@ async def run_nodes(state, run, policy):
         try:
             if node["role"] == "getter":
                 outcome = await getter(state, run, index, policy)
+                async with state.sessions.begin() as db:
+                    await db.execute(
+                        update(Instance)
+                        .where(Instance.id == UUID(node["instance_id"]), Instance.failed_rounds > 0)
+                        .values(failed_rounds=0, updated_at=Instance.updated_at)
+                    )
             else:
                 outcome = await downstream(state, run, index, policy)
         except Fault as exc:
             outcome = ("failed", 0, 0, exc)
             async with state.sessions.begin() as db:
-                await alerts.report(db, exc, node, "fetch_failed")
+                await alerts.report_failed_round(db, exc, node, policy.getter_failure_alert_after)
         status, received, produced, error = outcome
         async with state.sessions.begin() as db:
             record = await db.get(NodeExecution, eid)

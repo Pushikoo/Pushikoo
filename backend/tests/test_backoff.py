@@ -11,7 +11,7 @@ from alembic import command
 from lab import fetched
 from pushikoo_sdk.markdown import to_text
 from sqlalchemy import select, text
-from test_alert_events import notifications
+from test_alert_events import alert_after, notifications
 from test_auto_retry import (
     GETTER,
     OTHER,
@@ -29,7 +29,7 @@ from test_files import swatch
 from test_migrations import alembic
 
 from pushikoo import alerts, downloads, host_api, markdown, rpc, runtime
-from pushikoo.models import SourceRecord
+from pushikoo.models import Alert, SourceRecord
 
 
 def detail_error(code="busy", retryable=True):
@@ -422,6 +422,7 @@ async def test_login_skips_immediate_retries(lab, timer, path):
 
 async def test_unreachable_list_until_success(lab, timer):
     await pipeline(lab, GETTER, PUSHER)
+    await alert_after(lab, 1)
     lab.responses["/getter/list"] = fail(httpx.ConnectError)
     await lab.run()
     assert timer.sleeps == [5, 10, 50]
@@ -433,6 +434,61 @@ async def test_unreachable_list_until_success(lab, timer):
     lab.responses.clear()
     await lab.run()
     assert (await lab.api("alerts"))[0]["status"] == "resolved"
+
+
+@pytest.mark.parametrize("path", ["/getter/list", "/getter/fetch"])
+async def test_failed_polls_alert_on_consecutive_counts(lab, timer, path):
+    await pipeline(lab, GETTER, PUSHER)
+    await alert_after(lab, 2, 4)
+    before = (await lab.api("instances"))[0]["updated_at"]
+
+    async def poll(response=None):
+        lab.responses[path] = response or reply(400, "invalid", False)
+        await lab.run("x")
+        await timer.tick(60)
+        return [n.stage for n in await notifications(lab)]
+
+    assert await poll() == []
+    assert not await lab.api("alerts")
+    # A login failure alerts on its own and neither adds to nor resets the count.
+    assert await poll(reply(502, "action_required", True)) == ["opened"]
+    assert await poll() == ["opened", "opened"]
+    events = {e["kind"]: e for e in await lab.api("alerts")}
+    assert events["fetch_failed"]["severity"] == "critical"
+    assert events["fetch_failed"]["occurrence_count"] == 2
+    async with lab.state.sessions.begin() as db:
+        login = await db.get(Alert, UUID(events["action_required"]["id"]))
+        await alerts.resolve(db, login, notify=False)
+    assert await poll() == ["opened", "opened"]
+    # The clock does not remind while polls are failing; the next count does.
+    await timer.tick(7 * 3600)
+    await timer.tick(60)
+    assert len(await notifications(lab)) == 2
+    assert await poll() == ["opened", "opened", "reminder"]
+    assert await poll() == ["opened", "opened", "reminder"]
+    lab.responses.clear()
+    await lab.run()
+    await timer.tick(60)
+    last = (await notifications(lab))[-1]
+    assert (last.stage, last.severity) == ("resolved", "normal")
+    # Success starts the count again.
+    assert len(await poll()) == 4
+    assert all(e["status"] == "resolved" for e in await lab.api("alerts"))
+    assert (await lab.api("instances"))[0]["updated_at"] == before
+
+
+async def test_closed_poll_alert_returns_at_the_next_count(lab, timer):
+    await pipeline(lab, GETTER, PUSHER)
+    await alert_after(lab, 1, 3)
+    lab.responses["/getter/list"] = reply(400, "invalid", False)
+    await lab.run()
+    async with lab.state.sessions.begin() as db:
+        await alerts.resolve(db, await db.scalar(select(Alert)), notify=False)
+    await lab.run()
+    assert [e["status"] for e in await lab.api("alerts")] == ["resolved"]
+    await lab.run()
+    (event,) = [e for e in await lab.api("alerts") if e["status"] == "open"]
+    assert event["occurrence_count"] == 3
 
 
 async def test_real_offline_during_list_backoff(lab, timer, monkeypatch):
@@ -563,7 +619,7 @@ async def test_detail_migration_round_trip_and_legacy_retry(lab, timer):
         )
     await asyncio.to_thread(command.upgrade, config, "head")
     await asyncio.to_thread(command.check, config)
-    await asyncio.to_thread(command.downgrade, config, "-1")
+    await asyncio.to_thread(command.downgrade, config, "225b37989cb1")
     async with lab.state.sessions() as db:
         assert not await db.scalar(
             text(

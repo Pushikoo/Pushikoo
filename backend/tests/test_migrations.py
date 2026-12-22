@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
@@ -52,7 +53,7 @@ def test_baseline_upgrade_defaults_and_downgrade(database_url, monkeypatch):
                 } <= tables
                 result = await conn.execute(
                     text(
-                        "SELECT timezone, article_max_days, getter_list_retry_delays, push_dry_run "
+                        "SELECT timezone, article_max_days, getter_failure_alert_after, push_dry_run "
                         "FROM system_settings WHERE id=1"
                     )
                 )
@@ -234,3 +235,33 @@ def test_auto_retry_migration_round_trip(database_url, monkeypatch):
         command.check(config)
     finally:
         command.downgrade(config, "base")
+
+
+@pytest.mark.parametrize(
+    ("delays", "expected"), [("2,4", [2, 4]), ("0,30", [5, 10, 50]), ("", [5, 10, 50])]
+)
+def test_list_delays_become_alert_counts(database_url, monkeypatch, delays, expected):
+    import asyncio
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    config = alembic()
+    command.upgrade(config, "c3d9c38d815c")
+
+    async def run(statement):
+        engine = create_async_engine(database_url)
+        try:
+            async with engine.begin() as conn:
+                result = await conn.execute(text(statement))
+                return result.scalar() if result.returns_rows else None
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run(f"UPDATE system_settings SET getter_list_retry_delays = '{{{delays}}}'"))
+    command.upgrade(config, "head")
+    query = "SELECT getter_failure_alert_after FROM system_settings"
+    assert asyncio.run(run(query)) == expected
+    command.check(config)
+    command.downgrade(config, "c3d9c38d815c")
+    query = "SELECT getter_list_retry_delays FROM system_settings"
+    assert asyncio.run(run(query)) == expected
+    command.downgrade(config, "base")

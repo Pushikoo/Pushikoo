@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from pushikoo_sdk.markdown import escape
@@ -33,11 +33,14 @@ RETRY_ALERT_AFTER = timedelta(hours=1)
 ABANDONED = "已放弃："
 EVENT_RETENTION = timedelta(days=30)
 ONE_SHOT_RETENTION = timedelta(hours=24)
+DUPLICATE_QUIET = timedelta(minutes=2)
 
 KIND_SEVERITY = {
     "action_required": "critical",
+    "fetch_failed": "critical",
+    "node_failed": "critical",
+    "duplicate_instance": "info",
     "image_degraded": "info",
-    "plugin_offline": "normal",
 }
 PLUGIN_KINDS = {"plugin_offline", "config_invalid", "duplicate_instance"}
 ONE_SHOT = {"push_uncertain", "duplicate_instance", "image_degraded"}
@@ -48,7 +51,7 @@ SUGGESTIONS = {
     "fetch_failed": "请检查抓取插件和来源；临时失败会自动重试，最长 3 天。",
     "node_failed": "请检查流程执行记录；临时失败会自动重试，最长 24 小时。",
     "push_uncertain": "请检查推送插件的投递状态。",
-    "duplicate_instance": "请停止重复运行的插件实例。",
+    "duplicate_instance": "请停止多余的插件进程，只保留一个。",
     "image_degraded": "请检查图片来源或网络设置。",
 }
 NAMES = {
@@ -63,7 +66,9 @@ NAMES = {
 }
 
 
-def _severity(kind):
+def _severity(kind, iid=None, flow=None):
+    if kind == "node_failed" and flow and not iid:
+        return "normal"  # An aborted run, not a failing instance.
     return KIND_SEVERITY.get(kind, "normal")
 
 
@@ -126,6 +131,7 @@ def _reason(message):
         "Plugin unreachable": "主程序无法连接插件，请检查插件地址和网络",
         "Plugin timed out": "插件请求超时",
         "Run or recovery timed out": "流程或恢复等待超时",
+        "Two plugin processes keep replacing each other": "两个插件进程在交替登记",
     }.get(message, message)
 
 
@@ -164,7 +170,7 @@ async def _notification_text(db, events, stage, timezone):
     if not all_resolved:
         lines.append(SUGGESTIONS[kind])
     elif kind in ("action_required", "fetch_failed", "node_failed"):
-        lines.append("已判定失败的内容不会自动补发。")
+        lines.append("已放弃的内容不会自动补发。")
     return "\n".join(lines)
 
 
@@ -183,6 +189,11 @@ async def _make_notification(db, events, stage):
     if not events:
         return None
     severity = "critical" if any(e.severity == "critical" for e in events) else events[0].severity
+    # Good news is never urgent, unless something was lost on the way.
+    if stage == "resolved" or all(
+        e.status == "resolved" and not e.message.startswith(ABANDONED) for e in events
+    ):
+        severity = "normal"
     settings = await db.get(SystemSettings, 1)
     notification = AlertNotification(
         id=uuid4(),
@@ -226,6 +237,8 @@ async def issue(
     action_url=None,
     expired=False,
     preserve_action_url=False,
+    count=1,
+    remind=False,
 ):
     if iid and not plugin:
         instance = await db.get(Instance, iid)
@@ -233,7 +246,7 @@ async def issue(
     if kind in PLUGIN_KINDS:
         iid = None
     message = _reason(message)
-    severity = _severity(kind)
+    severity = _severity(kind, iid, flow)
     key = _merge_key(kind, plugin, iid, flow)
     # A later transient failure in the same batch must not hide a final loss.
     updated_message = message
@@ -260,7 +273,7 @@ async def issue(
             severity=severity,
             status="open",
             merge_key=key,
-            occurrence_count=1,
+            occurrence_count=count,
             last_occurred_at=now(),
             created_at=now(),
             pending_stage=None if severity == "info" else "opened",
@@ -282,14 +295,23 @@ async def issue(
     alert_id = await db.scalar(stmt)
     row = await db.get(Alert, alert_id, populate_existing=True)
     if (
-        expired
-        and row.last_notified_at
+        row.last_notified_at
         and not row.pending_stage
-        and now() - row.last_notified_at >= RETRY_ALERT_AFTER
+        and (remind or (expired and now() - row.last_notified_at >= RETRY_ALERT_AFTER))
     ):
         row.pending_stage = "reminder"
         row.pending_since = now()
     return row
+
+
+def classify(exc, default="node_failed"):
+    if exc.uncertain:
+        return "push_uncertain"
+    if exc.code in ("action_required", "config_invalid"):
+        return exc.code
+    if exc.code == "plugin_offline" and not exc.from_plugin:
+        return "plugin_offline"
+    return default
 
 
 async def report(
@@ -301,14 +323,10 @@ async def report(
     abandoned=False,
     expired=False,
     preserve_action_url=False,
+    count=1,
+    remind=False,
 ):
-    kind = default
-    if exc.uncertain:
-        kind = "push_uncertain"
-    elif exc.code in ("action_required", "config_invalid"):
-        kind = exc.code
-    elif exc.code == "plugin_offline" and not exc.from_plugin:
-        kind = "plugin_offline"
+    kind = classify(exc, default)
     message = _reason(str(exc))
     await issue(
         db,
@@ -319,7 +337,29 @@ async def report(
         action_url=exc.action_url,
         expired=expired,
         preserve_action_url=preserve_action_url,
+        count=count,
+        remind=remind,
     )
+
+
+async def report_failed_round(db, exc, node, thresholds):
+    """A whole getter poll failed. Alert on the configured consecutive counts only."""
+    if classify(exc, "fetch_failed") != "fetch_failed":
+        await report(db, exc, node, "fetch_failed")
+        return
+    rounds = await db.scalar(
+        update(Instance)
+        .where(Instance.id == UUID(node["instance_id"]))
+        .values(failed_rounds=Instance.failed_rounds + 1, updated_at=Instance.updated_at)
+        .returning(Instance.failed_rounds)
+    )
+    # Between the counts only an open event is updated, so closing it by hand lasts.
+    known = exists().where(
+        Alert.status == "open",
+        Alert.merge_key == _merge_key("fetch_failed", None, node["instance_id"]),
+    )
+    if rounds in thresholds or await db.scalar(select(known)):
+        await report(db, exc, node, "fetch_failed", count=rounds, remind=rounds in thresholds)
 
 
 async def resolve(db, alert, *, notify=True):
@@ -412,6 +452,12 @@ async def reconcile(state):
             if row.plugin_name and not row.instance_id and not plugin:
                 await resolve(db, row, notify=False)
                 continue
+            if row.kind == "duplicate_instance" and plugin:
+                # Two live processes re-register on every heartbeat, so quiet means one is gone.
+                if plugin.registered_at and current - plugin.registered_at >= DUPLICATE_QUIET:
+                    plugin.duplicate_instance = False
+                if not plugin.duplicate_instance:
+                    await resolve(db, row, notify=False)
             if row.kind == "plugin_offline":
                 if plugin and plugin.status == "online":
                     await resolve(db, row)
@@ -431,6 +477,11 @@ async def _prepare_notifications_unlocked(state):
     async with state.sessions.begin() as db:
         current = now()
         open_events = list(await db.scalars(select(Alert).where(Alert.status == "open")))
+        thresholds = await db.scalar(select(SystemSettings.getter_failure_alert_after))
+        # Failing polls are reminded by their own counts, not by the clock.
+        polls = set(
+            await db.scalars(select(Instance.id).where(Instance.failed_rounds >= min(thresholds)))
+        )
         for event in open_events:
             if (
                 event.kind == "plugin_offline"
@@ -447,6 +498,7 @@ async def _prepare_notifications_unlocked(state):
                 and event.last_notified_at
                 and current - event.last_notified_at >= REMINDER_AFTER
                 and not event.pending_stage
+                and not (event.kind == "fetch_failed" and event.instance_id in polls)
             ):
                 event.pending_stage = "reminder"
                 event.pending_since = current
@@ -454,7 +506,8 @@ async def _prepare_notifications_unlocked(state):
         for event in await db.scalars(
             select(Alert).where(Alert.pending_stage.is_not(None), Alert.severity != "info")
         ):
-            key = (event.pending_stage, event.kind, event.severity)
+            severity = "normal" if event.pending_stage == "resolved" else event.severity
+            key = (event.pending_stage, event.kind, severity)
             groups.setdefault(key, []).append(event)
         for (stage, _, _), events in groups.items():
             if any(e.pending_since and current - e.pending_since >= MERGE_WINDOW for e in events):

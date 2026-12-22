@@ -375,7 +375,7 @@ class SummaryOut(APIModel):
 
 class SystemPolicy(APIModel):
     article_max_days: int = Field(ge=0)
-    getter_list_retry_delays: list[Annotated[int, Field(ge=0)]]
+    getter_failure_alert_after: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
     getter_fetch_retries: int = Field(ge=0)
     run_on_startup: bool
     flow_timeout_seconds: int = Field(gt=0)

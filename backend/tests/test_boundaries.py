@@ -8,7 +8,7 @@ import pytest
 from lab import fetched
 from sqlalchemy import select
 
-from pushikoo import alerts, rpc
+from pushikoo import alerts, engine, rpc
 from pushikoo.models import AlertDelivery, Plugin
 
 
@@ -157,11 +157,9 @@ async def test_alert_lock_timeout_and_age(lab, monkeypatch, alert_clock):
     assert row["status"] == "failed" and "timeout" in row["last_error"] and not lab.sent()
 
 
-async def test_list_backoff_and_session_rotation(lab):
+async def test_list_backoff_and_session_rotation(lab, monkeypatch):
     await lab.setup()
-    policy = (await lab.api("system/settings"))["policy"]
-    policy["getter_list_retry_delays"] = [0, 0]
-    await lab.api("system/settings", {"policy": policy}, "PATCH")
+    monkeypatch.setattr(engine, "LIST_RETRY_DELAYS", (0, 0))
 
     async def temporary(data):
         if len(lab.calls) < 3:

@@ -46,14 +46,14 @@ async def test_registry_boot_nonce_calls_and_schema_change(lab):
     assert instance["ui_url"] == f"/plugins/getter/ui/instances/{i}/"
     schema = {"type": "object", "required": ["uid"], "properties": {"uid": {"type": "string"}}}
     await lab.register("getter", nonce="b", instance=schema)
-    assert (await lab.api("plugins"))[0]["duplicate_instance"]
+    assert not (await lab.api("plugins"))[0]["duplicate_instance"]
     assert (await lab.c.post("/host/heartbeat", headers=headers, json=data)).status_code == 401
     assert (await lab.api("instances"))[0]["needs_config_fix"]
     j = await lab.instance("getter", "2")
     assert all(i["config_errors"] for i in await lab.api("instances"))
     fixed = await lab.api(f"instances/{j}/config", {"uid": "ID"}, "PUT")
     assert not fixed["instance"]["needs_config_fix"]
-    assert {"config_invalid", "duplicate_instance"} <= {a["kind"] for a in await lab.api("alerts")}
+    assert [a["kind"] for a in await lab.api("alerts")] == ["config_invalid"]
     async with lab.state.sessions.begin() as db:
         p = await db.get(Plugin, "getter")
         p.last_heartbeat_at = now() - timedelta(seconds=46)

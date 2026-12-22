@@ -1732,10 +1732,10 @@ export interface components {
             article_max_days: number;
             /** Flow Timeout Seconds */
             flow_timeout_seconds: number;
+            /** Getter Failure Alert After */
+            getter_failure_alert_after: number[];
             /** Getter Fetch Retries */
             getter_fetch_retries: number;
-            /** Getter List Retry Delays */
-            getter_list_retry_delays: number[];
             /** Run On Startup */
             run_on_startup: boolean;
             /** Warning Retry Max Hours */

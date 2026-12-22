@@ -122,7 +122,7 @@ async def test_pagination_filters_and_validation(lab):
     assert message["total"] == 1 and message["items"][0]["body"].endswith("3")
     files = await lab.page("files?search=page-3&limit=2")
     assert files["total"] == 1 and files["items"][0]["filename"] == "page-3.txt"
-    alerts_page = await lab.page("alerts?status=open&severity=normal&limit=2")
+    alerts_page = await lab.page("alerts?status=open&severity=critical&limit=2")
     assert alerts_page["total"] == 5
     for path in ("flows/instances", "flows/items", "messages", "files", "alerts"):
         for query in ("limit=0", "limit=201", "offset=-1"):
@@ -225,7 +225,7 @@ async def test_summary_uses_database_counts_and_requires_auth(lab):
         "items_failed": 1,
         "items_uncertain": 1,
         "alerts_open": 55,
-        "alerts_open_critical": 0,
+        "alerts_open_critical": 55,
         "alert_deliveries_failed": 1,
     }
     lab.c.headers.clear()

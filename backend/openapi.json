@@ -2633,18 +2633,19 @@
             "title": "Flow Timeout Seconds",
             "type": "integer"
           },
+          "getter_failure_alert_after": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Getter Failure Alert After",
+            "type": "array"
+          },
           "getter_fetch_retries": {
             "minimum": 0.0,
             "title": "Getter Fetch Retries",
             "type": "integer"
-          },
-          "getter_list_retry_delays": {
-            "items": {
-              "minimum": 0.0,
-              "type": "integer"
-            },
-            "title": "Getter List Retry Delays",
-            "type": "array"
           },
           "run_on_startup": {
             "title": "Run On Startup",
@@ -2658,7 +2659,7 @@
         },
         "required": [
           "article_max_days",
-          "getter_list_retry_delays",
+          "getter_failure_alert_after",
           "getter_fetch_retries",
           "run_on_startup",
           "flow_timeout_seconds",
