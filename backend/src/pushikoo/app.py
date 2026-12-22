@@ -1,5 +1,6 @@
 import logging
 import time
+import traceback
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
@@ -21,19 +22,64 @@ from .schemas import ErrorOut
 from .settings import Settings
 
 
+def _exception_entries(exc):
+    entries = []
+    seen = set()
+
+    def walk(current):
+        if current is None or id(current) in seen:
+            return
+        seen.add(id(current))
+        frames = []
+        if current.__traceback__ is not None:
+            for frame, lineno in traceback.walk_tb(current.__traceback__):
+                code = frame.f_code
+                frames.append(f"{code.co_filename}:{lineno} {code.co_name}")
+        cls = type(current)
+        name = (
+            cls.__qualname__
+            if cls.__module__ == "builtins"
+            else f"{cls.__module__}.{cls.__qualname__}"
+        )
+        entries.append((name, frames))
+        if isinstance(current, BaseExceptionGroup):
+            for child in current.exceptions:
+                walk(child)
+        cause = current.__cause__
+        if cause is None and not current.__suppress_context__:
+            cause = current.__context__
+        walk(cause)
+
+    walk(exc)
+    excess = sum(len(frames) for _, frames in entries) - 50
+    for _, frames in entries:
+        if excess <= 0:
+            break
+        drop = min(excess, len(frames))
+        del frames[:drop]
+        excess -= drop
+    lines = []
+    for name, frames in entries:
+        lines.append(name)
+        lines.extend(f"  {frame}" for frame in frames)
+    return "\n".join(lines)
+
+
 class JSONFormatter(logging.Formatter):
     """Log request metadata only; never serialize credentials or request bodies."""
 
     def format(self, record):
-        return __import__("json").dumps(
-            {
-                "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
-                "level": record.levelname.lower(),
-                "logger": record.name,
-                "message": record.getMessage(),
-            },
-            ensure_ascii=False,
-        )
+        payload = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "level": record.levelname.lower(),
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        if record.exc_info and record.exc_info[1] is not None:
+            # Types and frame locations only: exception messages, source lines and
+            # locals can contain URLs, config values or message content.
+            payload["exception"] = _exception_entries(record.exc_info[1])
+        return __import__("json").dumps(payload, ensure_ascii=False)
 
 
 def configure_logging(level="INFO"):
@@ -152,9 +198,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(Exception)
     async def safe_errors(request: Request, exc):
-        logging.getLogger("pushikoo.error").exception("request failed")
+        request_id = getattr(request.state, "request_id", None) or str(uuid4())
+        logging.getLogger("pushikoo.error").exception(
+            "request failed request_id=%s method=%s path=%s",
+            request_id,
+            request.method,
+            request.url.path,
+        )
         return JSONResponse(
             status_code=500,
+            headers={"X-Request-ID": request_id},
             content=ErrorOut(
                 code="internal_error", message="Internal server error", retryable=False
             ).model_dump(),

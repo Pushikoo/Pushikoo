@@ -93,7 +93,7 @@ async def periodic(delay, task, state):
         try:
             await task(state)
         except Exception as exc:
-            log.error("%s: %s", task.__name__, type(exc).__name__)
+            log.error("%s: %s", task.__name__, type(exc).__name__, exc_info=exc)
         await asyncio.sleep(delay)
 
 
@@ -115,8 +115,8 @@ async def start(state):
 
     def done(task):
         state.tasks.discard(task)
-        if not task.cancelled() and task.exception():
-            log.error("Task failed: %s", type(task.exception()).__name__)
+        if not task.cancelled() and (exc := task.exception()):
+            log.error("Task failed: %s", type(exc).__name__, exc_info=exc)
 
     def spawn(coro):
         task = asyncio.create_task(coro)
