@@ -1,7 +1,9 @@
+import asyncio
 from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import event, select
 
 from pushikoo import alerts
@@ -17,6 +19,15 @@ from pushikoo.models import (
     Message,
 )
 from pushikoo.rpc import now
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def no_background_tasks(lab):
+    """The seeded rows are old and name unknown plugins, so host maintenance would remove them."""
+    tasks = list(lab.state.tasks)
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def seed_lists(lab, count=5):
