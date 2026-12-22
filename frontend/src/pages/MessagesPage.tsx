@@ -12,8 +12,8 @@ import type { Message } from "@/api/types";
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
   PageHeader,
+  TableSkeleton,
 } from "@/components/common/StateViews";
 import { ManualSendDialog } from "@/components/common/ManualSendDialog";
 import { MarkdownView } from "@/components/markdown/MarkdownView";
@@ -21,15 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +30,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -46,7 +51,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDateTime } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { formatDateTime, getIntlLocale } from "@/lib/utils";
 
 export function MessagesPage() {
   const { t, i18n } = useTranslation();
@@ -68,6 +79,17 @@ export function MessagesPage() {
     [instancesQuery.data],
   );
 
+  const getterItems = useMemo(
+    () => [
+      { value: "all", label: t("messages.allGetters") },
+      ...getters.map((g) => ({
+        value: g.id,
+        label: `${g.plugin_name} / ${g.identifier}`,
+      })),
+    ],
+    [getters, t],
+  );
+
   const messages = messagesQuery.data ?? [];
 
   const toggleSelect = (id: string) => {
@@ -81,61 +103,63 @@ export function MessagesPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title={t("messages.title")}
-        description={t("messages.subtitle")}
-        badge={
-          <Badge variant="outline" className="font-mono text-xs">
-            {t("messages.markdownSpecBadge")}
-          </Badge>
-        }
         actions={
           selectedIds.length > 0 ? (
             <Button size="sm" onClick={() => setResendIds(selectedIds)}>
-              <Send className="h-3.5 w-3.5" />
+              <Send data-icon="inline-start" />
               {t("messages.resendSelected")} ({selectedIds.length})
             </Button>
           ) : undefined
         }
       />
 
-      {/* Filter bar */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <InputGroup className="sm:max-w-xs">
+          <InputGroupAddon align="inline-start">
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("messages.searchPlaceholder")}
-            className="pl-9"
           />
-        </div>
-        <Select value={getterFilter} onValueChange={setGetterFilter}>
-          <SelectTrigger className="w-[240px]">
+        </InputGroup>
+        <Select
+          items={getterItems}
+          value={getterFilter}
+          onValueChange={(v) => v && setGetterFilter(v)}
+        >
+          <SelectTrigger className="w-60">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("messages.allGetters")}</SelectItem>
-            {getters.map((g) => (
-              <SelectItem key={g.id} value={g.id}>
-                <span className="font-mono text-xs">
-                  {g.plugin_name} / {g.identifier}
-                </span>
-              </SelectItem>
-            ))}
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {getterItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  <span className="truncate font-mono text-xs">
+                    {item.label}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </div>
 
-      <Card>
+      <Card className="gap-0 py-0">
         {messagesQuery.isLoading ? (
-          <LoadingState />
+          <TableSkeleton rows={6} cols={6} />
         ) : messagesQuery.isError ? (
-          <ErrorState error={messagesQuery.error} onRetry={() => void messagesQuery.refetch()} />
+          <ErrorState
+            error={messagesQuery.error}
+            onRetry={() => void messagesQuery.refetch()}
+          />
         ) : messages.length === 0 ? (
           <EmptyState
-            icon={<MessageSquareText className="h-5 w-5" />}
+            icon={<MessageSquareText />}
             title={
               search || getterFilter !== "all"
                 ? t("common.noResults")
@@ -151,7 +175,7 @@ export function MessagesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-10">
+                <TableHead className="w-10 pl-4">
                   <Checkbox
                     checked={
                       messages.length > 0 &&
@@ -165,7 +189,7 @@ export function MessagesPage() {
                 <TableHead>{t("messages.colSource")}</TableHead>
                 <TableHead>{t("messages.colAuthor")}</TableHead>
                 <TableHead>{t("messages.colTime")}</TableHead>
-                <TableHead className="text-right">
+                <TableHead className="pr-4 text-right">
                   {t("messages.colActions")}
                 </TableHead>
               </TableRow>
@@ -173,57 +197,75 @@ export function MessagesPage() {
             <TableBody>
               {messages.map((msg) => (
                 <TableRow key={msg.id}>
-                  <TableCell>
+                  <TableCell className="pl-4">
                     <Checkbox
                       checked={selectedIds.includes(msg.id)}
                       onCheckedChange={() => toggleSelect(msg.id)}
                     />
                   </TableCell>
                   <TableCell>
-                    <div className="space-y-0.5 max-w-md min-w-[200px]">
-                      <div className="font-medium text-sm truncate">
+                    <div className="flex max-w-md min-w-48 flex-col gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewingMsg(msg)}
+                        className="truncate text-left text-sm font-medium hover:text-primary hover:underline"
+                      >
                         {msg.title || t("messages.untitled")}
-                      </div>
-                      <div className="text-[11px] font-mono text-muted-foreground">
+                      </button>
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                         {msg.source_id}
                         {msg.covers.length > 1
-                          ? ` (covers ${msg.covers.length})`
+                          ? ` (+${msg.covers.length - 1})`
                           : ""}
-                      </div>
+                      </span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs font-mono text-muted-foreground">
+                  <TableCell className="font-mono text-xs text-muted-foreground">
                     {msg.getter_instance_label}
                   </TableCell>
                   <TableCell className="text-xs">
                     {msg.author?.name ?? "—"}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                  <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(
                       msg.ts,
-                      i18n.language === "en" ? "en-US" : "zh-CN",
+                      getIntlLocale(i18n.language),
                     )}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
-                        onClick={() => setViewingMsg(msg)}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        {t("common.view")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        title={t("messages.manualResend")}
-                        aria-label={t("messages.manualResend")}
-                        onClick={() => setResendIds([msg.id])}
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                      </Button>
+                  <TableCell className="pr-4">
+                    <div className="flex items-center justify-end gap-0.5">
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("common.view")}
+                              onClick={() => setViewingMsg(msg)}
+                            />
+                          }
+                        >
+                          <Eye />
+                        </TooltipTrigger>
+                        <TooltipContent>{t("common.view")}</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("messages.manualResend")}
+                              onClick={() => setResendIds([msg.id])}
+                            />
+                          }
+                        >
+                          <Send />
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {t("messages.manualResend")}
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -264,23 +306,21 @@ function MessageDetailDialog({
 
   return (
     <Dialog open={Boolean(message)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {message?.title || t("messages.untitled")}
           </DialogTitle>
           {message && (
-            <DialogDescription className="flex flex-wrap items-center gap-2 pt-1">
+            <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
               <span>{message.author?.name ?? "—"}</span>
-              <span>·</span>
               <span className="font-mono text-xs">
                 {message.getter_instance_label}
               </span>
-              <span>·</span>
-              <span>
+              <span className="font-mono text-xs">
                 {formatDateTime(
                   message.ts,
-                  i18n.language === "en" ? "en-US" : "zh-CN",
+                  getIntlLocale(i18n.language),
                 )}
               </span>
             </DialogDescription>
@@ -288,68 +328,72 @@ function MessageDetailDialog({
         </DialogHeader>
 
         {message && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-2 text-xs">
-              <Badge variant="muted" className="font-mono">
-                {t("messages.sourceId")}: {message.source_id}
-              </Badge>
-              {message.covers.length > 0 && (
-                <Badge variant="outline" className="font-mono">
-                  {t("messages.coversIds")}: {message.covers.join(", ")}
+          <ScrollArea className="max-h-[65vh] pr-3">
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <Badge variant="muted" className="font-mono">
+                  {t("messages.sourceId")}: {message.source_id}
                 </Badge>
-              )}
-              {message.urls.map((url) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-primary hover:underline"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  {t("messages.originalLinks")}
-                </a>
-              ))}
-            </div>
-
-            <Tabs defaultValue="rendered">
-              <TabsList>
-                <TabsTrigger value="rendered">
-                  {t("messages.tabRendered")}
-                </TabsTrigger>
-                <TabsTrigger value="source">
-                  {t("messages.tabSource")}
-                </TabsTrigger>
-                <TabsTrigger value="extra">
-                  {t("messages.tabExtra")}
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="rendered">
-                <div className="rounded-lg border bg-card p-5">
-                  <MarkdownView content={message.body} />
-                </div>
-              </TabsContent>
-
-              <TabsContent value="source">
-                <pre className="rounded-lg border bg-muted/40 p-4 text-xs font-mono whitespace-pre-wrap break-words">
-                  {message.body}
-                </pre>
-              </TabsContent>
-
-              <TabsContent value="extra">
-                {Object.keys(message.extra).length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-4">
-                    {t("messages.noExtra")}
-                  </p>
-                ) : (
-                  <pre className="rounded-lg border bg-muted/40 p-4 text-xs font-mono whitespace-pre-wrap">
-                    {JSON.stringify(message.extra, null, 2)}
-                  </pre>
+                {message.covers.length > 0 && (
+                  <Badge variant="outline" className="font-mono">
+                    {t("messages.coversIds")}: {message.covers.join(", ")}
+                  </Badge>
                 )}
-              </TabsContent>
-            </Tabs>
-          </div>
+                {message.urls.map((url) => (
+                  <Button
+                    key={url}
+                    variant="outline"
+                    size="xs"
+                    nativeButton={false}
+                    render={
+                      <a href={url} target="_blank" rel="noopener noreferrer" />
+                    }
+                  >
+                    <ExternalLink data-icon="inline-start" />
+                    {t("messages.originalLinks")}
+                  </Button>
+                ))}
+              </div>
+
+              <Tabs defaultValue="rendered">
+                <TabsList>
+                  <TabsTrigger value="rendered">
+                    {t("messages.tabRendered")}
+                  </TabsTrigger>
+                  <TabsTrigger value="source">
+                    {t("messages.tabSource")}
+                  </TabsTrigger>
+                  <TabsTrigger value="extra">
+                    {t("messages.tabExtra")}
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="rendered">
+                  <div className="rounded-lg border bg-card p-5">
+                    <MarkdownView content={message.body} />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="source">
+                  <pre className="rounded-lg border bg-muted/40 p-4 font-mono text-xs break-words whitespace-pre-wrap">
+                    {message.body}
+                  </pre>
+                </TabsContent>
+
+                <TabsContent value="extra">
+                  {Object.keys(message.extra).length === 0 ? (
+                    <p className="py-4 text-sm text-muted-foreground">
+                      {t("messages.noExtra")}
+                    </p>
+                  ) : (
+                    <pre className="rounded-lg border bg-muted/40 p-4 font-mono text-xs whitespace-pre-wrap">
+                      {JSON.stringify(message.extra, null, 2)}
+                    </pre>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </div>
+          </ScrollArea>
         )}
 
         <DialogFooter>
@@ -358,7 +402,7 @@ function MessageDetailDialog({
           </Button>
           {message && (
             <Button onClick={() => onResend(message.id)}>
-              <Send className="h-3.5 w-3.5" />
+              <Send data-icon="inline-start" />
               {t("messages.manualResend")}
             </Button>
           )}

@@ -5,11 +5,13 @@ import {
   Activity,
   AlertTriangle,
   Ban,
+  Copy,
   Eye,
+  MoreHorizontal,
   RotateCcw,
   Send,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import {
   useDismissFlowItemMutation,
   useFlowItemsQuery,
@@ -18,12 +20,17 @@ import {
   useResendUncertainItemMutation,
   useRetryFlowItemMutation,
 } from "@/api/hooks";
-import type { FlowItem, FlowItemStatus, FlowRun, FlowRunStatus } from "@/api/types";
+import type {
+  FlowItem,
+  FlowItemStatus,
+  FlowRun,
+  FlowRunStatus,
+} from "@/api/types";
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
   PageHeader,
+  TableSkeleton,
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ManualSendDialog } from "@/components/common/ManualSendDialog";
@@ -35,18 +42,10 @@ import {
   RunStatusBadge,
 } from "@/components/common/StatusBadges";
 import { MarkdownView } from "@/components/markdown/MarkdownView";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -55,6 +54,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Table,
   TableBody,
   TableCell,
@@ -62,7 +84,33 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn, formatDateTime, formatDurationMs } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn, formatDateTime, formatDurationMs, getIntlLocale } from "@/lib/utils";
+
+const RUN_STATUSES: FlowRunStatus[] = [
+  "waiting",
+  "running",
+  "completed",
+  "failed",
+  "uncertain",
+  "cancelled",
+];
+
+const ITEM_STATUSES: FlowItemStatus[] = [
+  "pending",
+  "done",
+  "dropped",
+  "failed",
+  "uncertain",
+  "dismissed",
+  "retried",
+];
 
 export function ExecutionsPage() {
   const { t, i18n } = useTranslation();
@@ -109,6 +157,30 @@ export function ExecutionsPage() {
     [itemsQuery.data],
   );
 
+  const flowItems = useMemo(
+    () => [
+      { value: "all", label: t("executions.allFlows") },
+      ...(flowsQuery.data ?? []).map((f) => ({ value: f.id, label: f.name })),
+    ],
+    [flowsQuery.data, t],
+  );
+
+  const runStatusItems = [
+    { value: "all", label: t("executions.allStatuses") },
+    ...RUN_STATUSES.map((st) => ({
+      value: st,
+      label: t(`executions.runStatus.${st}`),
+    })),
+  ];
+
+  const itemStatusItems = [
+    { value: "all", label: t("executions.allStatuses") },
+    ...ITEM_STATUSES.map((st) => ({
+      value: st,
+      label: t(`executions.itemStatus.${st}`),
+    })),
+  ];
+
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
     const next = new URLSearchParams(searchParams);
@@ -121,61 +193,58 @@ export function ExecutionsPage() {
     try {
       if (confirmUncertain.action === "resend") {
         await resendUncertain.mutateAsync(confirmUncertain.item.id);
-        toast.success(t("executions.itemResent"));
+        toast.add({ title: t("executions.itemResent"), type: "success" });
       } else {
         await dismissItem.mutateAsync(confirmUncertain.item.id);
-        toast.success(t("executions.itemDismissed"));
+        toast.add({ title: t("executions.itemDismissed"), type: "success" });
       }
       setConfirmUncertain(null);
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   const handleRetryItem = async (itemId: string) => {
     try {
       await retryItem.mutateAsync(itemId);
-      toast.success(t("executions.retryTriggered"));
+      toast.add({ title: t("executions.retryTriggered"), type: "success" });
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   const handleDismissItem = async (itemId: string) => {
     try {
       await dismissItem.mutateAsync(itemId);
-      toast.success(t("executions.itemDismissed"));
+      toast.add({ title: t("executions.itemDismissed"), type: "success" });
     } catch {
-      toast.error(t("common.error"));
+      toast.add({ title: t("common.error"), type: "error" });
     }
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={t("executions.title")}
-        description={t("executions.subtitle")}
-      />
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t("executions.title")} />
 
       {uncertainCount > 0 && (
-        <Alert variant="warning" className="items-center justify-between flex-wrap">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 text-warning" />
-            <span className="text-sm font-medium">
-              {t("executions.uncertainBanner", { count: uncertainCount })}
-            </span>
-          </div>
+        <Alert variant="warning">
+          <AlertTriangle />
+          <AlertTitle>
+            {t("executions.uncertainBanner", { count: uncertainCount })}
+          </AlertTitle>
           {activeTab !== "items" && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setItemStatusFilter("uncertain");
-                handleTabChange("items");
-              }}
-            >
-              {t("overview.goHandle")}
-            </Button>
+            <AlertAction>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setItemStatusFilter("uncertain");
+                  handleTabChange("items");
+                }}
+              >
+                {t("overview.goHandle")}
+              </Button>
+            </AlertAction>
           )}
         </Alert>
       )}
@@ -188,79 +257,65 @@ export function ExecutionsPage() {
           </TabsList>
 
           <div className="flex flex-wrap gap-2">
-            <Select value={flowFilter} onValueChange={setFlowFilter}>
-              <SelectTrigger className="w-[200px]">
+            <Select
+              items={flowItems}
+              value={flowFilter}
+              onValueChange={(v) => v && setFlowFilter(v)}
+            >
+              <SelectTrigger className="w-48">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("executions.allFlows")}</SelectItem>
-                {(flowsQuery.data ?? []).map((f) => (
-                  <SelectItem key={f.id} value={f.id}>
-                    {f.name}
-                  </SelectItem>
-                ))}
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {flowItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
 
             {activeTab === "runs" ? (
               <Select
+                items={runStatusItems}
                 value={runStatusFilter}
                 onValueChange={(v) =>
-                  setRunStatusFilter(v as "all" | FlowRunStatus)
+                  v && setRunStatusFilter(v as "all" | FlowRunStatus)
                 }
               >
-                <SelectTrigger className="w-[150px]">
+                <SelectTrigger className="w-36">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">
-                    {t("executions.allStatuses")}
-                  </SelectItem>
-                  {(
-                    [
-                      "waiting",
-                      "running",
-                      "completed",
-                      "failed",
-                      "uncertain",
-                      "cancelled",
-                    ] as FlowRunStatus[]
-                  ).map((st) => (
-                    <SelectItem key={st} value={st}>
-                      {t(`executions.runStatus.${st}`)}
-                    </SelectItem>
-                  ))}
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {runStatusItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             ) : (
               <Select
+                items={itemStatusItems}
                 value={itemStatusFilter}
                 onValueChange={(v) =>
-                  setItemStatusFilter(v as "all" | FlowItemStatus)
+                  v && setItemStatusFilter(v as "all" | FlowItemStatus)
                 }
               >
-                <SelectTrigger className="w-[150px]">
+                <SelectTrigger className="w-36">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">
-                    {t("executions.allStatuses")}
-                  </SelectItem>
-                  {(
-                    [
-                      "pending",
-                      "done",
-                      "dropped",
-                      "failed",
-                      "uncertain",
-                      "dismissed",
-                      "retried",
-                    ] as FlowItemStatus[]
-                  ).map((st) => (
-                    <SelectItem key={st} value={st}>
-                      {t(`executions.itemStatus.${st}`)}
-                    </SelectItem>
-                  ))}
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {itemStatusItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             )}
@@ -269,103 +324,106 @@ export function ExecutionsPage() {
 
         {/* Runs tab */}
         <TabsContent value="runs">
-          <Card>
+          <Card className="gap-0 py-0">
             {runsQuery.isLoading ? (
-              <LoadingState />
+              <TableSkeleton rows={6} cols={5} />
             ) : runsQuery.isError ? (
-              <ErrorState error={runsQuery.error} onRetry={() => void runsQuery.refetch()} />
+              <ErrorState
+                error={runsQuery.error}
+                onRetry={() => void runsQuery.refetch()}
+              />
             ) : (runsQuery.data ?? []).length === 0 ? (
               <EmptyState
-                icon={<Activity className="h-5 w-5" />}
+                icon={<Activity />}
                 title={t("executions.emptyRuns")}
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("executions.colRun")}</TableHead>
-                    <TableHead>{t("executions.colFlow")}</TableHead>
-                    <TableHead>{t("executions.colKind")}</TableHead>
+                    <TableHead className="pl-4">{t("executions.colFlow")}</TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
-                    <TableHead>{t("executions.colCounts")}</TableHead>
-                    <TableHead>{t("executions.colDuration")}</TableHead>
-                    <TableHead>{t("executions.colStarted")}</TableHead>
                     <TableHead className="text-right">
+                      {t("executions.colDuration")}
+                    </TableHead>
+                    <TableHead>{t("executions.colStarted")}</TableHead>
+                    <TableHead className="pr-4 text-right">
                       {t("common.actions")}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(runsQuery.data ?? []).map((run) => (
-                    <TableRow key={run.id}>
-                      <TableCell className="font-mono text-xs">
-                        {run.id}
-                      </TableCell>
-                      <TableCell className="font-medium text-sm">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span>{run.flow_name}</span>
-                          {run.is_baseline && (
-                            <Badge variant="outline" className="text-[10px]">
-                              {t("executions.nodeStatus.baseline")}
-                            </Badge>
-                          )}
-                          {run.push_dry_run && (
-                            <Badge variant="info" className="text-[10px]">
-                              {t("executions.dryRunBadge")}
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="muted" className="text-[11px]">
-                          {t(`executions.runKind.${run.kind}`)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <RunStatusBadge status={run.status} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {(
-                            Object.entries(run.item_counts) as [
-                              FlowItemStatus,
-                              number,
-                            ][]
-                          )
-                            .filter(([, count]) => count > 0)
-                            .map(([st, count]) => (
-                              <Badge
-                                key={st}
-                                variant="outline"
-                                className="text-[10px] px-1.5 py-0"
-                              >
+                  {(runsQuery.data ?? []).map((run) => {
+                    const countEntries = (
+                      Object.entries(run.item_counts) as [
+                        FlowItemStatus,
+                        number,
+                      ][]
+                    ).filter(([, count]) => count > 0);
+                    return (
+                      <TableRow key={run.id}>
+                        <TableCell className="pl-4 text-sm font-medium">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedRun(run)}
+                              className="cursor-pointer text-left hover:text-primary hover:underline"
+                            >
+                              {run.flow_name}
+                            </button>
+                            {run.kind !== "scheduled" && (
+                              <Badge variant="muted">
+                                {t(`executions.runKind.${run.kind}`)}
+                              </Badge>
+                            )}
+                            {run.is_baseline && (
+                              <Badge variant="outline">
+                                {t("executions.nodeStatus.baseline")}
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                            <RunStatusBadge status={run.status} />
+                            {countEntries.map(([st, count]) => (
+                              <Badge key={st} variant="outline">
                                 {t(`executions.itemStatus.${st}`)} {count}
                               </Badge>
                             ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                        {formatDurationMs(run.duration_ms)}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {formatDateTime(
-                          run.started_at,
-                          i18n.language === "en" ? "en-US" : "zh-CN",
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs"
-                          onClick={() => setSelectedRun(run)}
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          {t("common.view")}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                          {formatDurationMs(run.duration_ms)}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                          {formatDateTime(
+                            run.started_at,
+                            getIntlLocale(i18n.language),
+                          )}
+                        </TableCell>
+                        <TableCell className="pr-4 text-right">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("common.view")}
+                                  onClick={() => setSelectedRun(run)}
+                                />
+                              }
+                            >
+                              <Eye />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t("executions.runDetailTitle")}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -374,26 +432,28 @@ export function ExecutionsPage() {
 
         {/* FlowItems tab */}
         <TabsContent value="items">
-          <Card>
+          <Card className="gap-0 py-0">
             {itemsQuery.isLoading ? (
-              <LoadingState />
+              <TableSkeleton rows={6} cols={5} />
             ) : itemsQuery.isError ? (
-              <ErrorState error={itemsQuery.error} onRetry={() => void itemsQuery.refetch()} />
+              <ErrorState
+                error={itemsQuery.error}
+                onRetry={() => void itemsQuery.refetch()}
+              />
             ) : (itemsQuery.data ?? []).length === 0 ? (
               <EmptyState
-                icon={<Activity className="h-5 w-5" />}
+                icon={<Activity />}
                 title={t("executions.emptyItems")}
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("executions.colItem")}</TableHead>
+                    <TableHead className="pl-4">{t("executions.colItem")}</TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
                     <TableHead>{t("executions.colDeliveries")}</TableHead>
-                    <TableHead>{t("executions.colNode")}</TableHead>
                     <TableHead>{t("common.time")}</TableHead>
-                    <TableHead className="text-right">
+                    <TableHead className="pr-4 text-right">
                       {t("common.actions")}
                     </TableHead>
                   </TableRow>
@@ -403,131 +463,150 @@ export function ExecutionsPage() {
                     <TableRow
                       key={item.id}
                       className={cn(
-                        item.status === "uncertain" && "bg-warning/8",
+                        item.status === "uncertain" && "bg-warning-subtle/40",
                         item.status === "failed" && "bg-destructive/5",
                       )}
                     >
-                      <TableCell>
-                        <div className="space-y-1 max-w-md min-w-[200px]">
-                          <div className="font-medium text-sm truncate">
+                      <TableCell className="pl-4 whitespace-normal">
+                        <div className="flex max-w-64 min-w-44 flex-col gap-0.5">
+                          <span className="truncate text-sm font-medium">
                             {item.preview_title}
-                          </div>
-                          <div className="text-xs text-muted-foreground truncate">
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
                             {item.preview_excerpt}
-                          </div>
+                          </span>
                           {item.last_error && (
-                            <div className="text-[11px] font-mono text-destructive">
+                            <span className="line-clamp-2 font-mono text-[11px] text-destructive">
                               {item.last_error}
-                            </div>
+                            </span>
                           )}
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-wrap items-center gap-1">
-                          <ItemStatusBadge status={item.status} />
-                          {item.push_dry_run && (
-                            <Badge variant="info" className="text-[10px]">
-                              {t("executions.dryRunBadge")}
-                            </Badge>
-                          )}
-                        </div>
+                        <ItemStatusBadge status={item.status} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-normal">
                         {item.deliveries.length === 0 ? (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span
+                            className="font-mono text-xs text-muted-foreground"
+                            title={item.current_node_label ?? undefined}
+                          >
+                            {item.current_node_label
+                              ? item.current_node_label.split(" / ").pop() ??
+                                item.current_node_label
+                              : "—"}
+                          </span>
                         ) : (
-                          <div className="flex flex-wrap gap-1">
+                          <div className="flex flex-col gap-1">
                             {item.deliveries.map((d) => (
-                              <div
+                              <span
                                 key={d.id}
-                                className="inline-flex items-center gap-1"
+                                className="inline-flex items-center gap-1.5"
                               >
-                                <span className="text-[11px] font-mono text-muted-foreground">
-                                  {d.instance_label.split(" / ").pop() ?? d.instance_label}:
+                                <span className="max-w-32 truncate font-mono text-[11px] text-muted-foreground">
+                                  {d.instance_label.split(" / ").pop() ??
+                                    d.instance_label}
                                 </span>
                                 <PushDeliveryStatusBadge status={d.status} />
-                              </div>
+                              </span>
                             ))}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="text-xs font-mono text-muted-foreground">
-                        {item.current_node_label ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      <TableCell className="font-mono text-xs text-muted-foreground tabular-nums whitespace-nowrap">
                         {formatDateTime(
                           item.updated_at,
-                          i18n.language === "en" ? "en-US" : "zh-CN",
+                          getIntlLocale(i18n.language),
                         )}
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={() => setSnapshotItem(item)}
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            {t("executions.viewSnapshots")}
-                          </Button>
+                      <TableCell className="pr-4 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                           {item.status === "uncertain" && (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="warning"
-                                className="h-7 px-2 text-xs"
-                                onClick={() =>
-                                  setConfirmUncertain({ item, action: "resend" })
-                                }
-                              >
-                                <Send className="h-3.5 w-3.5" />
-                                {t("executions.uncertainResend")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 px-2 text-xs"
-                                onClick={() =>
-                                  setConfirmUncertain({ item, action: "ignore" })
-                                }
-                              >
-                                <Ban className="h-3.5 w-3.5" />
-                                {t("executions.uncertainIgnore")}
-                              </Button>
-                            </>
+                            <Button
+                              size="sm"
+                              variant="warning"
+                              onClick={() =>
+                                setConfirmUncertain({ item, action: "resend" })
+                              }
+                            >
+                              <Send data-icon="inline-start" />
+                              {t("executions.uncertainResend")}
+                            </Button>
                           )}
                           {item.status === "failed" && (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 px-2 text-xs"
-                                onClick={() => void handleRetryItem(item.id)}
-                                disabled={retryItem.isPending}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                                {t("executions.retryItem")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 px-2 text-xs"
-                                onClick={() => void handleDismissItem(item.id)}
-                              >
-                                {t("executions.dismiss")}
-                              </Button>
-                            </>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={retryItem.isPending}
+                              onClick={() => void handleRetryItem(item.id)}
+                            >
+                              <RotateCcw data-icon="inline-start" />
+                              {t("executions.retryItem")}
+                            </Button>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            title={t("executions.manualSend")}
-                            aria-label={t("executions.manualSend")}
-                            onClick={() => setManualSendIds([item.id])}
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("executions.viewSnapshots")}
+                                  onClick={() => setSnapshotItem(item)}
+                                />
+                              }
+                            >
+                              <Eye />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t("executions.viewSnapshots")}
+                            </TooltipContent>
+                          </Tooltip>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("common.actions")}
+                                />
+                              }
+                            >
+                              <MoreHorizontal />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuGroup>
+                                <DropdownMenuItem
+                                  onClick={() => setManualSendIds([item.id])}
+                                >
+                                  <Send />
+                                  {t("executions.manualSend")}
+                                </DropdownMenuItem>
+                                {item.status === "uncertain" && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      setConfirmUncertain({
+                                        item,
+                                        action: "ignore",
+                                      })
+                                    }
+                                  >
+                                    <Ban />
+                                    {t("executions.uncertainIgnore")}
+                                  </DropdownMenuItem>
+                                )}
+                                {item.status === "failed" && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      void handleDismissItem(item.id)
+                                    }
+                                  >
+                                    <Ban />
+                                    {t("executions.dismiss")}
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuGroup>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -539,8 +618,8 @@ export function ExecutionsPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Run Detail Dialog */}
-      <RunDetailDialog
+      {/* Run Detail Sheet */}
+      <RunDetailSheet
         run={selectedRun}
         onClose={() => setSelectedRun(null)}
         onInspectItem={(item) => {
@@ -589,7 +668,7 @@ export function ExecutionsPage() {
   );
 }
 
-function RunDetailDialog({
+function RunDetailSheet({
   run,
   onClose,
   onInspectItem,
@@ -601,116 +680,149 @@ function RunDetailDialog({
   const { t, i18n } = useTranslation();
   const itemsQuery = useFlowItemsQuery(run ? { run_id: run.id } : undefined);
 
+  const copyRunId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      toast.add({ title: t("common.copied"), type: "success" });
+    } catch {
+      toast.add({ title: id, type: "info" });
+    }
+  };
+
   return (
-    <Dialog open={Boolean(run)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex flex-wrap items-center gap-2">
+    <Sheet open={Boolean(run)} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full sm:max-w-xl">
+        <SheetHeader>
+          <SheetTitle className="flex flex-wrap items-center gap-2">
             <span>{t("executions.runDetailTitle")}</span>
-            {run && <code className="text-xs font-mono text-muted-foreground">{run.id}</code>}
             {run && <RunStatusBadge status={run.status} />}
-          </DialogTitle>
+          </SheetTitle>
           {run && (
-            <DialogDescription>
-              {run.flow_name} ·{" "}
-              {formatDateTime(
-                run.started_at,
-                i18n.language === "en" ? "en-US" : "zh-CN",
-              )}{" "}
-              · {t("executions.durationLabel", { duration: formatDurationMs(run.duration_ms) })}
-            </DialogDescription>
+            <SheetDescription className="flex flex-col gap-1 tabular-nums">
+              <span>
+                {run.flow_name}
+                {"  "}
+                {formatDateTime(
+                  run.started_at,
+                  getIntlLocale(i18n.language),
+                )}
+                {"  "}
+                {t("executions.durationLabel", {
+                  duration: formatDurationMs(run.duration_ms),
+                })}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] break-all">
+                <span>{run.id}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("common.copy")}
+                  onClick={() => void copyRunId(run.id)}
+                >
+                  <Copy />
+                </Button>
+              </span>
+            </SheetDescription>
           )}
-        </DialogHeader>
+        </SheetHeader>
 
         {run && (
-          <div className="space-y-5 py-1">
-            {run.is_baseline && (
-              <Alert variant="info">{t("executions.baselineNote")}</Alert>
-            )}
+          <ScrollArea className="flex-1 px-4 pb-4">
+            <div className="flex flex-col gap-5">
+              {run.is_baseline && (
+                <Alert variant="info">
+                  <AlertDescription>
+                    {t("executions.baselineNote")}
+                  </AlertDescription>
+                </Alert>
+              )}
 
-            <div className="space-y-2">
-              <h4 className="text-sm font-medium">
-                {t("executions.nodeTimeline")}
-              </h4>
-              <div className="space-y-2">
-                {(run.node_executions ?? []).map((ne) => (
-                  <div
-                    key={ne.id}
-                    className="rounded-md border p-3 space-y-1.5 bg-card"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-mono text-muted-foreground">
-                          #{ne.node_index + 1}
-                        </span>
-                        <RoleBadge role={ne.role} />
-                        <span className="text-xs font-mono font-medium">
-                          {ne.instance_label}
-                        </span>
-                      </div>
-                      <NodeStatusBadge status={ne.status} />
-                    </div>
-                    <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground font-mono">
-                      <span>{formatDurationMs(ne.duration_ms)}</span>
-                      <span>{t("executions.itemsIn", { count: ne.items_in })}</span>
-                      <span>
-                        {t("executions.itemsOut", { count: ne.items_out })}
-                      </span>
-                    </div>
-                    {ne.message && (
-                      <p className="text-xs text-muted-foreground">
-                        {ne.message}
-                      </p>
-                    )}
-                    {ne.error_message && (
-                      <p className="text-xs font-mono text-destructive rounded bg-destructive/8 px-2 py-1">
-                        {ne.error_message}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {(itemsQuery.data ?? []).length > 0 && (
-              <div className="space-y-2">
-                <h4 className="text-sm font-medium">
-                  {t("executions.relatedItems")}
+              <div className="flex flex-col gap-2">
+                <h4 className="text-xs font-medium text-muted-foreground">
+                  {t("executions.nodeTimeline")}
                 </h4>
-                <div className="space-y-1.5">
-                  {(itemsQuery.data ?? []).map((item) => (
+                <div className="flex flex-col gap-2">
+                  {(run.node_executions ?? []).map((ne) => (
                     <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 rounded-md border px-3 py-2"
+                      key={ne.id}
+                      className="flex flex-col gap-1.5 rounded-lg border bg-card p-3"
                     >
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium truncate">
-                          {item.preview_title}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                            #{ne.node_index + 1}
+                          </span>
+                          <RoleBadge role={ne.role} />
+                          <span className="font-mono text-xs font-medium">
+                            {ne.instance_label}
+                          </span>
                         </div>
-                        <div className="text-[11px] text-muted-foreground truncate">
-                          {item.current_node_label}
-                        </div>
+                        <NodeStatusBadge status={ne.status} />
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <ItemStatusBadge status={item.status} />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => onInspectItem(item)}
-                        >
-                          {t("executions.viewSnapshots")}
-                        </Button>
+                      <div className="flex flex-wrap gap-3 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <span>{formatDurationMs(ne.duration_ms)}</span>
+                        <span>
+                          {t("executions.itemsIn", { count: ne.items_in })}
+                        </span>
+                        <span>
+                          {t("executions.itemsOut", { count: ne.items_out })}
+                        </span>
                       </div>
+                      {ne.message && (
+                        <p className="text-xs text-muted-foreground">
+                          {ne.message}
+                        </p>
+                      )}
+                      {ne.error_message && (
+                        <p className="rounded-md bg-destructive/8 px-2 py-1 font-mono text-xs text-destructive">
+                          {ne.error_message}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
               </div>
-            )}
-          </div>
+
+              {(itemsQuery.data ?? []).length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h4 className="text-xs font-medium text-muted-foreground">
+                    {t("executions.relatedItems")}
+                  </h4>
+                  <div className="flex flex-col divide-y rounded-lg border">
+                    {(itemsQuery.data ?? []).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 px-3 py-2"
+                      >
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="truncate text-xs font-medium">
+                            {item.preview_title}
+                          </span>
+                          <span className="truncate font-mono text-[11px] text-muted-foreground">
+                            {item.current_node_label}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <ItemStatusBadge status={item.status} />
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => onInspectItem(item)}
+                          >
+                            {t("executions.viewSnapshots")}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -722,11 +834,11 @@ export function SnapshotDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [rawMode, setRawMode] = useState(false);
+  const [viewMode, setViewMode] = useState<"rendered" | "raw">("rendered");
 
   return (
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
             <span>{t("executions.snapshotTitle")}</span>
@@ -738,65 +850,168 @@ export function SnapshotDialog({
         </DialogHeader>
 
         {item && (
-          <div className="space-y-5">
-            {/* Per-pusher deliveries */}
-            <div className="space-y-2">
-              <h4 className="text-sm font-medium">
-                {t("executions.deliveriesTitle")}
-              </h4>
-              {item.deliveries.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {t("executions.noDeliveries")}
+          <ScrollArea className="max-h-[70vh] pr-3">
+            <div className="flex flex-col gap-5">
+              {/* Per-pusher deliveries */}
+              <div className="flex flex-col gap-2">
+                <h4 className="text-xs font-medium text-muted-foreground">
+                  {t("executions.deliveriesTitle")}
+                </h4>
+                {item.deliveries.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("executions.noDeliveries")}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {item.deliveries.map((del) => (
+                      <div
+                        key={del.id}
+                        className={cn(
+                          "flex flex-col gap-2 rounded-lg border bg-card p-3",
+                          del.status === "dry_run" && "border-info/35 bg-info/6",
+                          del.status === "uncertain" &&
+                            "border-warning/35 bg-warning-subtle/50",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <Badge
+                              variant="outline"
+                              className="font-mono tabular-nums"
+                            >
+                              #{del.node_index + 1}
+                            </Badge>
+                            <span className="truncate font-mono text-xs font-medium">
+                              {del.instance_label}
+                            </span>
+                            <PushDeliveryStatusBadge status={del.status} />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                            <span>
+                              {t("executions.attemptsLabel", {
+                                count: del.attempts,
+                              })}
+                            </span>
+                            {del.call_id && (
+                              <span>
+                                {t("executions.callIdLabel")}: {del.call_id}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {del.last_error && (
+                          <p className="rounded-md bg-destructive/8 px-2 py-1 font-mono text-xs text-destructive">
+                            {del.last_error}
+                          </p>
+                        )}
+                        {del.payload && (
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              {del.status === "dry_run"
+                                ? t("executions.dryRunPayloadTitle")
+                                : t("executions.deliveryPayloadTitle")}
+                            </span>
+                            <pre className="max-h-60 overflow-y-auto rounded-md border bg-background p-2.5 font-mono text-[11px] break-words whitespace-pre-wrap">
+                              {JSON.stringify(del.payload, null, 2)}
+                            </pre>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {(item.snapshots ?? []).length > 0 && (
+                <div className="flex justify-end">
+                  <ToggleGroup
+                    variant="outline"
+                    size="sm"
+                    spacing={0}
+                    value={[viewMode]}
+                    onValueChange={(vals) => {
+                      if (vals[0] === "rendered" || vals[0] === "raw") {
+                        setViewMode(vals[0]);
+                      }
+                    }}
+                  >
+                    <ToggleGroupItem value="rendered">
+                      {t("executions.renderedPreview")}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="raw">
+                      {t("executions.rawMarkdown")}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+              )}
+
+              {(item.snapshots ?? []).length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  {t("executions.noSnapshots")}
                 </p>
               ) : (
-                <div className="space-y-2">
-                  {item.deliveries.map((del) => (
+                <div className="flex flex-col gap-3">
+                  {(item.snapshots ?? []).map((snap, idx) => (
                     <div
-                      key={del.id}
-                      className={cn(
-                        "rounded-lg border p-3 space-y-2 bg-card",
-                        del.status === "dry_run" && "border-info/40 bg-info/5",
-                        del.status === "uncertain" && "border-warning/40 bg-warning/8",
-                      )}
+                      key={`${snap.instance_id}-${idx}`}
+                      className="flex flex-col gap-2.5 rounded-lg border bg-card p-3.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            #{del.node_index + 1}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant="outline"
+                            className="font-mono tabular-nums"
+                          >
+                            #{snap.node_index + 1}
                           </Badge>
-                          <span className="text-xs font-mono font-medium truncate">
-                            {del.instance_label}
+                          <RoleBadge role={snap.role} />
+                          <span className="font-mono text-xs font-medium">
+                            {snap.instance_label}
                           </span>
-                          <PushDeliveryStatusBadge status={del.status} />
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
-                          <span>
-                            {t("executions.attemptsLabel", {
-                              count: del.attempts,
-                            })}
-                          </span>
-                          {del.call_id && (
-                            <span>
-                              {t("executions.callIdLabel")}: {del.call_id}
-                            </span>
-                          )}
+                        <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
+                          <span>{formatDurationMs(snap.duration_ms)}</span>
+                          <Badge
+                            variant={
+                              snap.status === "ok"
+                                ? "success"
+                                : snap.status === "dry_run"
+                                  ? "info"
+                                  : snap.status === "dropped"
+                                    ? "muted"
+                                    : snap.status === "uncertain"
+                                      ? "warning"
+                                      : "destructive"
+                            }
+                          >
+                            {snap.status}
+                          </Badge>
                         </div>
                       </div>
-                      {del.last_error && (
-                        <p className="text-xs font-mono text-destructive rounded bg-destructive/8 px-2 py-1">
-                          {del.last_error}
+
+                      {snap.reason && (
+                        <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+                          {t("executions.droppedReason", {
+                            reason: snap.reason,
+                          })}
                         </p>
                       )}
-                      {del.payload && (
-                        <div className="space-y-1">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {del.status === "dry_run"
-                              ? t("executions.dryRunPayloadTitle")
-                              : t("executions.deliveryPayloadTitle")}
-                          </div>
-                          <pre className="rounded-md border bg-background p-2.5 text-[11px] font-mono whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
-                            {JSON.stringify(del.payload, null, 2)}
-                          </pre>
+
+                      {snap.error && (
+                        <p className="rounded-md bg-destructive/8 px-2.5 py-1.5 font-mono text-xs text-destructive">
+                          {snap.error}
+                        </p>
+                      )}
+
+                      {snap.body && (
+                        <div className="rounded-md border bg-muted/20 p-3">
+                          {viewMode === "raw" ? (
+                            <pre className="font-mono text-xs break-words whitespace-pre-wrap">
+                              {snap.body}
+                            </pre>
+                          ) : (
+                            <MarkdownView content={snap.body} />
+                          )}
                         </div>
                       )}
                     </div>
@@ -804,105 +1019,7 @@ export function SnapshotDialog({
                 </div>
               )}
             </div>
-
-            <div className="flex justify-end">
-              <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setRawMode(false)}
-                  className={cn(
-                    "px-2.5 py-1 text-xs rounded-sm font-medium cursor-pointer",
-                    !rawMode
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {t("executions.renderedPreview")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRawMode(true)}
-                  className={cn(
-                    "px-2.5 py-1 text-xs rounded-sm font-medium cursor-pointer",
-                    rawMode
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {t("executions.rawMarkdown")}
-                </button>
-              </div>
-            </div>
-
-            {(item.snapshots ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">
-                {t("executions.noSnapshots")}
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {(item.snapshots ?? []).map((snap, idx) => (
-                  <div
-                    key={`${snap.instance_id}-${idx}`}
-                    className="rounded-lg border p-3.5 space-y-2.5 bg-card"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          #{snap.node_index + 1}
-                        </Badge>
-                        <RoleBadge role={snap.role} />
-                        <span className="text-xs font-mono font-medium">
-                          {snap.instance_label}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
-                        <span>{formatDurationMs(snap.duration_ms)}</span>
-                        <Badge
-                          variant={
-                            snap.status === "ok"
-                              ? "success"
-                              : snap.status === "dry_run"
-                                ? "info"
-                                : snap.status === "dropped"
-                                  ? "muted"
-                                  : snap.status === "uncertain"
-                                    ? "warning"
-                                    : "destructive"
-                          }
-                        >
-                          {snap.status}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    {snap.reason && (
-                      <p className="text-xs text-muted-foreground rounded bg-muted px-2.5 py-1.5">
-                        {t("executions.droppedReason", { reason: snap.reason })}
-                      </p>
-                    )}
-
-                    {snap.error && (
-                      <p className="text-xs font-mono text-destructive rounded bg-destructive/8 px-2.5 py-1.5">
-                        {snap.error}
-                      </p>
-                    )}
-
-                    {snap.body && (
-                      <div className="rounded-md border bg-muted/20 p-3">
-                        {rawMode ? (
-                          <pre className="text-xs font-mono whitespace-pre-wrap break-words">
-                            {snap.body}
-                          </pre>
-                        ) : (
-                          <MarkdownView content={snap.body} />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          </ScrollArea>
         )}
       </DialogContent>
     </Dialog>

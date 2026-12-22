@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,9 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { useTranslation } from "react-i18next";
+import { Spinner } from "@/components/ui/spinner";
 
 export function ConfirmDialog({
   open,
@@ -51,15 +50,13 @@ export function ConfirmDialog({
           </AlertDialogCancel>
           <AlertDialogAction
             disabled={loading}
-            className={cn(
-              variant === "destructive" && buttonVariants({ variant: "destructive" }),
-              variant === "warning" && buttonVariants({ variant: "warning" }),
-            )}
+            variant={variant}
             onClick={(e) => {
               e.preventDefault();
               void onConfirm();
             }}
           >
+            {loading && <Spinner data-icon="inline-start" />}
             {confirmLabel ?? t("common.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -5,16 +5,42 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff, KeyRound, Languages, Moon, ShieldCheck, Sun } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useOidcLoginMutation, useTokenLoginMutation } from "@/api/hooks";
 import { isMockMode } from "@/api/client";
 import { useTheme } from "@/lib/theme";
 import { setAppLocale } from "@/i18n";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { BrandMark } from "@/components/layout/BrandMark";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 
 export function LoginPage() {
   const { t, i18n } = useTranslation();
@@ -38,7 +64,7 @@ export function LoginPage() {
       await oidcLogin.mutateAsync();
       navigate("/", { replace: true });
     } catch {
-      toast.error(t("login.oidcFailed"));
+      toast.add({ title: t("login.oidcFailed"), type: "error" });
     }
   };
 
@@ -51,19 +77,45 @@ export function LoginPage() {
     }
   });
 
+  const tokenError = form.formState.errors.token;
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4 py-10 relative">
-      {/* Top-right utility toggles */}
-      <div className="absolute top-4 right-4 flex items-center gap-1.5">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1.5 text-xs"
-          onClick={() => setAppLocale(i18n.language === "en" ? "zh" : "en")}
-        >
-          <Languages className="h-4 w-4" />
-          {i18n.language === "en" ? "中文" : "EN"}
-        </Button>
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
+      <div className="fixed top-4 right-4 flex items-center gap-1">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" size="sm" />}
+          >
+            <Languages data-icon="inline-start" />
+            {i18n.language === "en"
+              ? "EN"
+              : i18n.language === "ja"
+                ? "日本語"
+                : "中文"}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() => setAppLocale("zh")}
+                className={i18n.language === "zh" ? "font-semibold" : undefined}
+              >
+                简体中文
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setAppLocale("ja")}
+                className={i18n.language === "ja" ? "font-semibold" : undefined}
+              >
+                日本語
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setAppLocale("en")}
+                className={i18n.language === "en" ? "font-semibold" : undefined}
+              >
+                English
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -72,116 +124,109 @@ export function LoginPage() {
             setTheme(resolvedTheme === "dark" ? "light" : "dark")
           }
         >
-          {resolvedTheme === "dark" ? (
-            <Sun className="h-4 w-4" />
-          ) : (
-            <Moon className="h-4 w-4" />
-          )}
+          {resolvedTheme === "dark" ? <Sun /> : <Moon />}
         </Button>
       </div>
 
-      <div className="w-full max-w-md space-y-5">
-        <div className="flex flex-col items-center text-center gap-2">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground text-lg font-bold shadow-sm">
-            P
-          </div>
+      <div className="page-enter flex w-full max-w-sm flex-col gap-5">
+        <div className="flex flex-col items-center gap-2.5 text-center">
+          <BrandMark className="size-11" />
           <div className="flex items-center gap-2">
             <span className="text-lg font-semibold tracking-tight">
               {t("app.name")}
             </span>
             {isMockMode() && (
-              <Badge variant="warning" className="text-[10px]">
-                {t("app.mockBadge")}
-              </Badge>
+              <Badge variant="warning">{t("app.mockBadge")}</Badge>
             )}
           </div>
         </div>
 
         <Card>
-          <CardHeader className="space-y-1 text-center pb-4">
-            <CardTitle className="text-xl">{t("login.title")}</CardTitle>
-            <CardDescription>{t("login.subtitle")}</CardDescription>
+          <CardHeader className="text-center">
+            <CardTitle>{t("login.title")}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-5">
-            {/* OIDC SSO */}
-            <div className="space-y-1.5">
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
               <Button
                 type="button"
-                className="w-full h-10"
+                size="lg"
+                className="w-full"
                 disabled={oidcLogin.isPending || tokenLogin.isPending}
                 onClick={() => void handleOidc()}
               >
-                <ShieldCheck className="h-4 w-4" />
+                {oidcLogin.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <ShieldCheck data-icon="inline-start" />
+                )}
                 {t("login.oidcButton")}
               </Button>
               {isMockMode() && (
-                <p className="text-[11px] text-center text-muted-foreground">
+                <p className="text-center text-xs text-muted-foreground">
                   {t("login.oidcHint")}
                 </p>
               )}
             </div>
 
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-card px-2.5 text-muted-foreground">
-                  {t("login.divider")}
-                </span>
-              </div>
+            <div className="flex items-center gap-3">
+              <Separator className="flex-1" />
+              <span className="text-xs text-muted-foreground">
+                {t("login.divider")}
+              </span>
+              <Separator className="flex-1" />
             </div>
 
-            {/* Static token form */}
-            <form onSubmit={(e) => void onSubmit(e)} className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-token">{t("login.tokenLabel")}</Label>
-                <div className="relative">
-                  <KeyRound className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="login-token"
-                    type={showToken ? "text" : "password"}
-                    autoComplete="off"
-                    placeholder={t("login.tokenPlaceholder")}
-                    className="pl-9 pr-9"
-                    {...form.register("token")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowToken((v) => !v)}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                    aria-label={showToken ? "Hide" : "Show"}
-                  >
-                    {showToken ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-                {form.formState.errors.token && (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.token.message}
-                  </p>
-                )}
-                {isMockMode() && (
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("login.tokenHint")}
-                  </p>
-                )}
-              </div>
+            <form
+              onSubmit={(e) => void onSubmit(e)}
+              className="flex flex-col gap-4"
+            >
+              <FieldGroup className="gap-3">
+                <Field data-invalid={Boolean(tokenError) || undefined}>
+                  <FieldLabel htmlFor="login-token">
+                    {t("login.tokenLabel")}
+                  </FieldLabel>
+                  <InputGroup>
+                    <InputGroupAddon align="inline-start">
+                      <KeyRound />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="login-token"
+                      type={showToken ? "text" : "password"}
+                      autoComplete="off"
+                      aria-invalid={Boolean(tokenError) || undefined}
+                      placeholder={t("login.tokenPlaceholder")}
+                      {...form.register("token")}
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-xs"
+                        onClick={() => setShowToken((v) => !v)}
+                        aria-label={showToken ? "Hide" : "Show"}
+                      >
+                        {showToken ? <EyeOff /> : <Eye />}
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  {tokenError && <FieldError>{tokenError.message}</FieldError>}
+                  {isMockMode() && (
+                    <FieldDescription>{t("login.tokenHint")}</FieldDescription>
+                  )}
+                </Field>
+              </FieldGroup>
 
               <Button
                 type="submit"
                 variant="outline"
-                className="w-full h-9"
+                size="lg"
+                className="w-full"
                 disabled={tokenLogin.isPending || oidcLogin.isPending}
               >
+                {tokenLogin.isPending && <Spinner data-icon="inline-start" />}
                 {t("login.tokenSubmit")}
               </Button>
             </form>
 
-            <p className="text-[11px] text-center text-muted-foreground pt-1">
+            <p className="text-center text-xs text-muted-foreground">
               {t("login.securityNote")}
             </p>
           </CardContent>

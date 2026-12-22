@@ -1,9 +1,4 @@
-import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export { cn } from "cn";
 
 export function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -23,6 +18,13 @@ export function formatDurationMs(ms: number | null | undefined): string {
   const min = Math.floor(ms / 60_000);
   const sec = Math.round((ms % 60_000) / 1000);
   return `${min}m ${sec}s`;
+}
+
+export function getIntlLocale(lang?: string): string {
+  if (!lang) return "zh-CN";
+  if (lang.startsWith("ja")) return "ja-JP";
+  if (lang.startsWith("en")) return "en-US";
+  return "zh-CN";
 }
 
 export function formatDateTime(

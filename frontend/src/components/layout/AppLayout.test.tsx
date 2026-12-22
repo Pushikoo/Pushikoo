@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/i18n";
 import { ThemeProvider } from "@/lib/theme";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import * as clientModule from "@/api/client";
 import { AppLayout } from "./AppLayout";
 
@@ -41,9 +42,11 @@ describe("AppLayout dry-run banner", () => {
     render(
       <QueryClientProvider client={qc}>
         <ThemeProvider>
-          <MemoryRouter>
-            <AppLayout />
-          </MemoryRouter>
+          <TooltipProvider>
+            <MemoryRouter>
+              <AppLayout />
+            </MemoryRouter>
+          </TooltipProvider>
         </ThemeProvider>
       </QueryClientProvider>,
     );

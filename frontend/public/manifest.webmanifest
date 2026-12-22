@@ -1,0 +1,26 @@
+{
+  "name": "Pushikoo",
+  "short_name": "Pushikoo",
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#0E6F73",
+  "background_color": "#F6F7F9",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

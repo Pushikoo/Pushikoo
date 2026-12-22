@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import "@/i18n";
 import type { PluginInfo } from "@/api/types";
 import * as clientModule from "@/api/client";
@@ -44,7 +46,11 @@ describe("PluginsPage unregistered plugin", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <PluginsPage />
+        <TooltipProvider>
+          <MemoryRouter>
+            <PluginsPage />
+          </MemoryRouter>
+        </TooltipProvider>
       </QueryClientProvider>,
     );
 

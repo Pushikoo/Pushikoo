@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type {
@@ -9,7 +10,6 @@ import type {
   PluginStatus,
   PushDeliveryStatus,
 } from "@/api/types";
-import { useTranslation } from "react-i18next";
 
 export function PluginStatusBadge({ status }: { status: PluginStatus }) {
   const { t } = useTranslation();
@@ -32,7 +32,7 @@ export function PluginStatusBadge({ status }: { status: PluginStatus }) {
 
   return (
     <Badge variant={variant}>
-      <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />
+      <span className={cn("size-1.5 rounded-full", dotColor)} aria-hidden="true" />
       {t(`plugins.status.${status}`)}
     </Badge>
   );
