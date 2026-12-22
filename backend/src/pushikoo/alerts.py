@@ -1,39 +1,185 @@
+"""Event-based alert lifecycle, notification batching, and durable delivery."""
+
 import asyncio
 from datetime import timedelta
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from pushikoo_sdk.markdown import escape
 from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 
 from .models import (
     Alert,
     AlertDelivery,
+    AlertNotification,
+    AlertNotificationEvent,
     AlertRecipient,
     FlowItem,
+    FlowNode,
     FlowRun,
     Instance,
+    Plugin,
     SystemSettings,
 )
 from .rpc import Fault, now, prepare, send
 
+MERGE_WINDOW = timedelta(seconds=60)
+ESCALATION_AFTER = timedelta(minutes=10)
+REMINDER_AFTER = timedelta(hours=6)
+EVENT_RETENTION = timedelta(days=30)
+ONE_SHOT_RETENTION = timedelta(hours=24)
 
-async def issue(db, kind, message, *, plugin=None, iid=None, action_url=None):
-    alert = Alert(
-        id=uuid4(),
-        kind=kind,
-        title=kind.replace("_", " ").title(),
-        message=message,
-        plugin_name=plugin,
-        instance_id=iid,
-        action_url=action_url,
+KIND_SEVERITY = {
+    "image_degraded": "info",
+    "plugin_offline": "normal",
+}
+ONE_SHOT = {"push_uncertain", "duplicate_instance", "image_degraded"}
+SUGGESTIONS = {
+    "plugin_offline": "请检查插件容器是否在运行。",
+    "config_invalid": "请打开插件配置并修正错误。",
+    "action_required": "请按链接完成人工处理。",
+    "fetch_failed": "请检查抓取插件和来源；失败内容不会自动补发。",
+    "node_failed": "请检查流程执行记录；失败内容不会自动补发。",
+    "push_uncertain": "请检查推送插件的投递状态。",
+    "duplicate_instance": "请停止重复运行的插件实例。",
+    "image_degraded": "请检查图片来源或网络设置。",
+}
+NAMES = {
+    "action_required": "需要人工处理",
+    "plugin_offline": "插件离线",
+    "config_invalid": "配置需修正",
+    "fetch_failed": "抓取失败",
+    "node_failed": "流程执行失败",
+    "push_uncertain": "推送结果不确定",
+    "duplicate_instance": "插件重复运行",
+    "image_degraded": "图片处理降级",
+}
+
+
+def _severity(kind):
+    return KIND_SEVERITY.get(kind, "normal")
+
+
+def _merge_key(kind, plugin, iid, flow=None):
+    target = plugin or (f"instance:{iid}" if iid else (f"flow:{flow}" if flow else "global"))
+    return f"{kind}:{target}"
+
+
+def _title(kind, severity="normal", count=1, resolved=False):
+    name = NAMES[kind]
+    prefix = "已恢复：" if resolved else ("【严重】" if severity == "critical" else "")
+    return f"{prefix}{name}" if count == 1 else f"{prefix}{count} 个{name}"
+
+
+async def _notification_title(db, events, stage, severity):
+    event = events[0]
+    name = NAMES[event.kind]
+    if len(events) > 1:
+        subject = f"{len(events)} 个{name}"
+    elif event.instance_id:
+        instance = await db.get(Instance, event.instance_id)
+        label = (
+            f"{instance.plugin_name}.{instance.identifier}" if instance else str(event.instance_id)
+        )
+        subject = f"{name}（{label}）"
+    elif event.plugin_name:
+        subject = f"{name}：{event.plugin_name}"
+    else:
+        subject = name
+    if stage == "resolved":
+        return f"已恢复：{subject}"
+    if stage == "reminder":
+        return f"仍未恢复：{subject}"
+    if stage == "escalated":
+        return f"【严重】{subject}超过 10 分钟"
+    return subject
+
+
+def _reason(message):
+    return {
+        "Three missed heartbeats": "连续三次心跳未收到",
+        "Plugin unavailable": "插件不可用",
+        "Plugin timed out": "插件请求超时",
+        "Run or recovery timed out": "流程或恢复等待超时",
+    }.get(message, message)
+
+
+def _line(alert, timezone="Asia/Shanghai", resolved=False):
+    timestamp = (
+        (alert.resolved_at or alert.last_occurred_at)
+        .astimezone(ZoneInfo(timezone))
+        .strftime("%m-%d %H:%M")
     )
-    db.add(alert)
+    target = escape(
+        alert.plugin_name or (str(alert.instance_id) if alert.instance_id else "主程序")
+    )
+    count = f"，累计 {alert.occurrence_count} 次" if alert.occurrence_count > 1 else ""
+    reason = escape(_reason(alert.message))
+    suffix = ""
+    if resolved:
+        seconds = max(0, int((alert.resolved_at - alert.created_at).total_seconds()))
+        duration = f"{seconds // 3600} 小时" if seconds >= 3600 else f"{seconds // 60} 分钟"
+        suffix = f"，已恢复，持续 {duration}"
+    link = f" <{escape(alert.action_url)}>" if alert.action_url else ""
+    return f"{target}：{timestamp}{count}，原因：{reason}{suffix}{link}"
+
+
+def _notification_text(events, stage, timezone):
+    if not events:
+        return ""
+    kind = events[0].kind
+    lines = [
+        _line(
+            event,
+            timezone,
+            resolved=stage == "resolved" or event.status == "resolved",
+        )
+        for event in events[:20]
+    ]
+    if len(events) > 20:
+        lines.append(f"另有 {len(events) - 20} 个")
+    lines.append(SUGGESTIONS[kind])
+    return "\n".join(lines)
+
+
+async def _recipients(db, severity, resolved=False):
+    q = select(AlertRecipient, Instance).join(Instance)
+    rows = await db.execute(q)
+    return [
+        (r, i)
+        for r, i in rows
+        if (not resolved or r.notify_resolved)
+        and (severity == "critical" or r.min_severity == "normal")
+    ]
+
+
+async def _make_notification(db, events, stage):
+    if not events:
+        return None
+    severity = "critical" if any(e.severity == "critical" for e in events) else events[0].severity
+    settings = await db.get(SystemSettings, 1)
+    notification = AlertNotification(
+        id=uuid4(),
+        stage=stage,
+        kind=events[0].kind,
+        severity=severity,
+        title=await _notification_title(db, events, stage, severity),
+        message=_notification_text(events, stage, settings.timezone),
+    )
+    db.add(notification)
     await db.flush()
-    dry = await db.scalar(select(SystemSettings.push_dry_run).with_for_update(read=True))
-    for instance in await db.scalars(select(Instance).join(AlertRecipient)):
+    for event in events:
+        db.add(AlertNotificationEvent(notification_id=notification.id, alert_id=event.id))
+        if stage != "resolved":
+            event.last_notified_at = now()
+        event.pending_stage = None
+        event.pending_since = None
+    for _recipient, instance in await _recipients(db, severity, stage == "resolved"):
+        dry = settings.push_dry_run
         db.add(
             AlertDelivery(
-                alert_id=alert.id,
+                notification_id=notification.id,
                 recipient_instance_id=instance.id,
                 recipient_label=f"{instance.plugin_name}.{instance.identifier}",
                 status="dry_run" if dry else "pending",
@@ -41,7 +187,50 @@ async def issue(db, kind, message, *, plugin=None, iid=None, action_url=None):
                 next_retry_at=None if dry else now(),
             )
         )
-    return alert
+    return notification
+
+
+async def issue(db, kind, message, *, plugin=None, iid=None, flow=None, action_url=None):
+    if iid and not plugin:
+        instance = await db.get(Instance, iid)
+        plugin = instance.plugin_name if instance else None
+    message = _reason(message)
+    severity = _severity(kind)
+    key = _merge_key(kind, plugin, iid, flow)
+    stmt = (
+        insert(Alert)
+        .values(
+            id=uuid4(),
+            kind=kind,
+            title=_title(kind, severity),
+            message=message,
+            plugin_name=plugin,
+            instance_id=iid,
+            flow_id=flow,
+            action_url=action_url,
+            severity=severity,
+            status="open",
+            merge_key=key,
+            occurrence_count=1,
+            last_occurred_at=now(),
+            pending_stage=None if severity == "info" else "opened",
+            pending_since=None if severity == "info" else now(),
+        )
+        .on_conflict_do_update(
+            index_elements=["merge_key"],
+            index_where=(Alert.status == "open"),
+            set_={
+                "message": message,
+                "action_url": action_url,
+                "occurrence_count": Alert.occurrence_count + 1,
+                "last_occurred_at": now(),
+                "severity": "critical" if severity == "critical" else Alert.severity,
+            },
+        )
+        .returning(Alert.id)
+    )
+    alert_id = await db.scalar(stmt)
+    return await db.get(Alert, alert_id)
 
 
 async def report(db, exc, node, default="node_failed"):
@@ -55,14 +244,144 @@ async def report(db, exc, node, default="node_failed"):
         db,
         kind,
         str(exc),
-        iid=node["instance_id"],
-        plugin=node["plugin_name"],
+        iid=node.get("instance_id"),
+        plugin=node.get("plugin_name"),
         action_url=getattr(exc, "action_url", None),
     )
 
 
+async def resolve(db, alert, *, notify=True):
+    if alert.status == "resolved":
+        return alert
+    alert.status = "resolved"
+    alert.resolved_at = now()
+    if notify and alert.last_notified_at:
+        alert.pending_stage = "resolved"
+        alert.pending_since = now()
+    elif alert.kind in ("plugin_offline", "config_invalid"):
+        alert.pending_stage = None
+        alert.pending_since = None
+    elif alert.pending_stage != "opened":
+        alert.pending_stage = None
+        alert.pending_since = None
+    return alert
+
+
+async def resolve_instance(db, iid, kinds=("action_required", "fetch_failed", "node_failed")):
+    rows = list(
+        await db.scalars(
+            select(Alert).where(
+                Alert.status == "open", Alert.instance_id == iid, Alert.kind.in_(kinds)
+            )
+        )
+    )
+    for row in rows:
+        await resolve(db, row)
+
+
+async def resolve_flow(db, flow_id):
+    rows = list(
+        await db.scalars(
+            select(Alert).where(
+                Alert.status == "open", Alert.kind == "node_failed", Alert.flow_id == flow_id
+            )
+        )
+    )
+    for row in rows:
+        await resolve(db, row)
+
+
+async def reconcile(state):
+    async with state.sessions.begin() as db:
+        current = now()
+        for row in await db.scalars(select(Alert).where(Alert.status == "open")):
+            if row.kind in ONE_SHOT and current - row.last_occurred_at >= ONE_SHOT_RETENTION:
+                await resolve(db, row, notify=False)
+                continue
+            if row.instance_id:
+                instance = await db.get(Instance, row.instance_id)
+                used = await db.scalar(
+                    select(FlowNode.instance_id).where(FlowNode.instance_id == row.instance_id)
+                )
+                if not instance or (
+                    row.kind
+                    in (
+                        "action_required",
+                        "fetch_failed",
+                        "node_failed",
+                        "push_uncertain",
+                        "image_degraded",
+                    )
+                    and not used
+                ):
+                    await resolve(db, row, notify=False)
+                    continue
+            if row.kind == "plugin_offline":
+                plugin = await db.get(Plugin, row.plugin_name)
+                if plugin and plugin.status == "online":
+                    await resolve(db, row)
+            elif row.kind == "config_invalid":
+                plugin = await db.get(Plugin, row.plugin_name)
+                if plugin and not plugin.needs_config_fix and not plugin.migration_pending:
+                    broken = await db.scalar(
+                        select(Instance.id).where(
+                            Instance.plugin_name == plugin.name,
+                            (Instance.needs_config_fix | Instance.migration_pending),
+                        )
+                    )
+                    if not broken:
+                        await resolve(db, row)
+
+
+async def _prepare_notifications(state):
+    async with state.sessions.begin() as db:
+        current = now()
+        open_events = list(await db.scalars(select(Alert).where(Alert.status == "open")))
+        for event in open_events:
+            if (
+                event.kind == "plugin_offline"
+                and event.severity == "normal"
+                and current - event.created_at >= ESCALATION_AFTER
+            ):
+                event.severity = "critical"
+                event.title = _title(event.kind, "critical", event.occurrence_count)
+                event.pending_stage = "escalated"
+                event.pending_since = current
+            elif (
+                event.kind not in ONE_SHOT
+                and event.severity != "info"
+                and event.last_notified_at
+                and current - event.last_notified_at >= REMINDER_AFTER
+                and not event.pending_stage
+            ):
+                event.pending_stage = "reminder"
+                event.pending_since = current
+            elif not event.pending_stage:
+                continue
+        groups = {}
+        for event in await db.scalars(
+            select(Alert).where(Alert.pending_stage.is_not(None), Alert.severity != "info")
+        ):
+            if event.pending_since and current - event.pending_since >= MERGE_WINDOW:
+                groups.setdefault((event.pending_stage, event.kind, event.severity), []).append(
+                    event
+                )
+        for (stage, _, _), events in groups.items():
+            await _make_notification(db, events, stage)
+        resolved = list(
+            await db.scalars(
+                select(Alert).where(
+                    Alert.status == "resolved",
+                    Alert.pending_stage == "resolved",
+                    Alert.pending_since <= current - MERGE_WINDOW,
+                )
+            )
+        )
+        if resolved:
+            await _make_notification(db, resolved, "resolved")
+
+
 async def freeze_pending(db, state):
-    # Caller holds the singleton settings lock. The latch is monotonic for a live run.
     live = FlowRun.status.in_(["running", "waiting"])
     await db.execute(update(FlowRun).where(live).values(push_dry_run=True))
     await db.execute(
@@ -79,13 +398,7 @@ async def freeze_pending(db, state):
                 AlertDelivery.lease_id.not_in(list(state.sending_alerts)),
             ),
         )
-        .values(
-            status="dry_run",
-            dry_run=True,
-            next_retry_at=None,
-            lease_id=None,
-            lease_until=None,
-        )
+        .values(status="dry_run", dry_run=True, next_retry_at=None, lease_id=None, lease_until=None)
     )
 
 
@@ -113,31 +426,28 @@ async def claim(state, key, manual=False):
 
 
 async def notify(state, key, manual=False):
+    await _prepare_notifications(state)
     delivery = await claim(state, key, manual)
     if not delivery:
         return
-    iid = delivery.recipient_instance_id
+    iid, error, terminal = delivery.recipient_instance_id, None, False
     lock = state.locks[iid]
-    error = None
-    terminal = False
     try:
         await asyncio.wait_for(lock.acquire(), timeout=60)
         try:
             async with state.sessions() as db:
-                alert = await db.get(Alert, delivery.alert_id)
+                notification = await db.get(AlertNotification, delivery.notification_id)
                 current = await db.get(AlertDelivery, key)
                 if not current or current.lease_id != delivery.lease_id:
                     return
-                if not alert or not await db.get(AlertRecipient, iid):
+                if not notification or not await db.get(AlertRecipient, iid):
                     raise Fault("Recipient removed")
-                body = escape(alert.message)
-                if alert.action_url:
-                    body += "\n\n<" + alert.action_url + ">"
+                body = notification.message
                 message = {
-                    "source_id": str(alert.id),
-                    "title": alert.title,
+                    "source_id": str(notification.id),
+                    "title": notification.title,
                     "body": body,
-                    "ts": alert.created_at.isoformat(),
+                    "ts": notification.created_at.isoformat(),
                 }
             prepared = await prepare(state, iid, "/pusher/push", message=message)
             async with state.sessions.begin() as db:
@@ -184,6 +494,8 @@ async def notify(state, key, manual=False):
 
 
 async def dispatch_due(state):
+    await reconcile(state)
+    await _prepare_notifications(state)
     async with state.sessions() as db:
         ids = list(
             await db.scalars(
@@ -209,11 +521,27 @@ async def cleanup(state):
     async with state.sessions.begin() as db:
         await db.execute(
             delete(Alert).where(
-                Alert.created_at < now() - timedelta(days=30),
+                Alert.status == "resolved",
+                Alert.resolved_at < now() - EVENT_RETENTION,
                 ~exists(
-                    select(AlertDelivery.id).where(
-                        AlertDelivery.alert_id == Alert.id, AlertDelivery.status == "pending"
+                    select(AlertDelivery.id)
+                    .join(
+                        AlertNotificationEvent,
+                        AlertNotificationEvent.notification_id == AlertDelivery.notification_id,
+                    )
+                    .where(
+                        AlertNotificationEvent.alert_id == Alert.id,
+                        AlertDelivery.status == "pending",
                     )
                 ),
+            )
+        )
+        await db.execute(
+            delete(AlertNotification).where(
+                ~exists(
+                    select(AlertNotificationEvent.notification_id).where(
+                        AlertNotificationEvent.notification_id == AlertNotification.id
+                    )
+                )
             )
         )

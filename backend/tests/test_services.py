@@ -10,8 +10,15 @@ from sqlalchemy import select
 from test_auth_and_api import client_for
 
 from pushikoo import alerts, rpc, runtime
-from pushikoo.models import AlertDelivery, Plugin
+from pushikoo.models import Alert, AlertDelivery, Plugin
 from pushikoo.rpc import now
+
+
+async def notifications_due(lab):
+    async with lab.state.sessions.begin() as db:
+        for event in await db.scalars(select(Alert).where(Alert.pending_since.is_not(None))):
+            event.pending_since = now() - alerts.MERGE_WINDOW
+    await alerts._prepare_notifications(lab.state)
 
 
 async def test_registry_boot_nonce_calls_and_schema_change(lab):
@@ -225,6 +232,7 @@ async def test_alert_action_and_dry_run(lab):
 
     lab.responses["/getter/list"] = login
     await lab.run()
+    await notifications_due(lab)
     async with lab.state.sessions() as db:
         delivery_id = await db.scalar(select(AlertDelivery.id))
     await alerts.notify(lab.state, delivery_id)
@@ -253,6 +261,7 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     async with lab.state.sessions.begin() as db:
         a = await alerts.issue(db, "node_failed", "failed")
         a.created_at = now() - timedelta(days=31)
+    await notifications_due(lab)
     (record,) = await lab.api("alerts")
     d = record["deliveries"][0]
     key = UUID(d["id"])
@@ -272,10 +281,15 @@ async def test_alert_lease_backoff_retry_and_cleanup(lab, monkeypatch):
     retried = (await lab.api(url, {}))["deliveries"][0]
     assert retried["status"] == "sent"
     await lab.api(url, {}, expect=409)
+    async with lab.state.sessions.begin() as db:
+        event = await db.get(Alert, a.id)
+        await alerts.resolve(db, event, notify=False)
+        event.resolved_at = now() - timedelta(days=31)
     await alerts.cleanup(lab.state)
     assert not await lab.api("alerts")
     async with lab.state.sessions.begin() as db:
         await alerts.issue(db, "node_failed", "second")
+    await notifications_due(lab)
     async with lab.state.sessions() as db:
         key = await db.scalar(select(AlertDelivery.id))
     assert await alerts.claim(lab.state, key)

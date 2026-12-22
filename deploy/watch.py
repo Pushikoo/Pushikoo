@@ -21,7 +21,7 @@ SELECT json_build_object(
  'baselines', (SELECT count(*) FROM getter_states WHERE baseline_at IS NOT NULL),
  'expected_baselines', (SELECT count(*) FROM getter_states),
  'weibo_login_required', EXISTS(SELECT 1 FROM alerts WHERE plugin_name='pushikoo-weibo-getter'
-     AND kind='action_required' AND created_at >= '{start}'::timestamptz),
+     AND kind='action_required' AND last_occurred_at >= '{start}'::timestamptz),
  'scheduled', (SELECT count(*) FROM flow_runs WHERE kind='scheduled'),
  'scheduled_complete', (SELECT count(*) FROM flow_runs WHERE kind='scheduled' AND status='completed'),
  'scheduled_failed', (SELECT count(*) FROM flow_runs WHERE kind='scheduled' AND status='failed'),

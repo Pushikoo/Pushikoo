@@ -19,5 +19,8 @@ AlertKind = Literal[
     "config_invalid",
     "node_failed",
 ]
+AlertSeverity = Literal["info", "normal", "critical"]
+AlertStatus = Literal["open", "resolved"]
+NotificationStage = Literal["opened", "escalated", "reminder", "resolved"]
 DeliveryStatus = Literal["pending", "sent", "failed", "dry_run"]
 FileStatus = Literal["pending", "attached"]

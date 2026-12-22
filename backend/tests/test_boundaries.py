@@ -10,7 +10,14 @@ from lab import fetched
 from sqlalchemy import select
 
 from pushikoo import alerts, rpc
-from pushikoo.models import AlertDelivery, Plugin
+from pushikoo.models import Alert, AlertDelivery, Plugin
+
+
+async def notifications_due(lab):
+    async with lab.state.sessions.begin() as db:
+        for event in await db.scalars(select(Alert).where(Alert.pending_since.is_not(None))):
+            event.pending_since = rpc.now() - alerts.MERGE_WINDOW
+    await alerts._prepare_notifications(lab.state)
 
 
 @pytest.mark.parametrize(
@@ -118,6 +125,7 @@ async def test_alert_switch_while_waiting_on_lock(lab):
     async with lab.state.locks[UUID(p)]:
         async with lab.state.sessions.begin() as db:
             await alerts.issue(db, "node_failed", "test")
+        await notifications_due(lab)
         async with lab.state.sessions() as db:
             key = await db.scalar(select(AlertDelivery.id))
         task = asyncio.create_task(alerts.notify(lab.state, key))
@@ -138,7 +146,8 @@ async def test_alert_lock_timeout_and_age(lab, monkeypatch):
     await lab.api("alerts/recipients", {"instance_id": p})
     async with lab.state.sessions.begin() as db:
         await alerts.issue(db, "node_failed", "test")
-        await db.flush()
+    await notifications_due(lab)
+    async with lab.state.sessions.begin() as db:
         d = await db.scalar(select(AlertDelivery))
         d.created_at = rpc.now() - timedelta(days=2)
 

@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from sqlalchemy import delete, exists, select, update
+from sqlalchemy import case, delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import alerts, engine, files, flows, runtime
@@ -17,6 +17,8 @@ from .flows import need
 from .models import (
     Alert,
     AlertDelivery,
+    AlertNotification,
+    AlertNotificationEvent,
     AlertRecipient,
     Cron,
     Flow,
@@ -34,6 +36,7 @@ from .schemas import (
     AlertOut,
     AlertRecipientCreate,
     AlertRecipientOut,
+    AlertRecipientUpdate,
     CronCreate,
     CronOut,
     CronUpdate,
@@ -105,7 +108,16 @@ v1.include_router(instances)
 
 
 async def alert_out(db, a):
-    deliveries = list(await db.scalars(select(AlertDelivery).where(AlertDelivery.alert_id == a.id)))
+    deliveries = [
+        {**vars(delivery), "stage": stage}
+        for delivery, stage in await db.execute(
+            select(AlertDelivery, AlertNotification.stage)
+            .join(AlertNotification)
+            .join(AlertNotificationEvent)
+            .where(AlertNotificationEvent.alert_id == a.id)
+            .order_by(AlertDelivery.created_at)
+        )
+    ]
     return AlertOut(**vars(a), deliveries=deliveries)
 
 
@@ -360,10 +372,10 @@ async def file_content(request: Request, file_id: UUID, db: AsyncSession = Depen
 
 @v1.get("/alerts", response_model=list[AlertOut])
 async def list_alerts(db: AsyncSession = Depends(session)):
-    return [
-        await alert_out(db, a)
-        for a in await db.scalars(select(Alert).order_by(Alert.created_at.desc()))
-    ]
+    query = select(Alert).order_by(
+        case((Alert.status == "open", 0), else_=1), Alert.last_occurred_at.desc()
+    )
+    return [await alert_out(db, a) for a in await db.scalars(query)]
 
 
 @v1.post("/alerts/{alert_id}/deliveries/{delivery_id}/retry", response_model=AlertOut)
@@ -374,7 +386,15 @@ async def retry_alert(
     db: AsyncSession = Depends(session),
 ):
     delivery = await need(db, AlertDelivery, delivery_id)
-    if delivery.alert_id != alert_id:
+    belongs = await db.scalar(
+        select(AlertNotificationEvent.alert_id)
+        .where(
+            AlertNotificationEvent.notification_id == delivery.notification_id,
+            AlertNotificationEvent.alert_id == alert_id,
+        )
+        .limit(1)
+    )
+    if not belongs:
         raise HTTPException(404, "Unknown delivery")
     if delivery.status in ("sent", "dry_run"):
         raise HTTPException(409, "Delivery already complete")
@@ -382,6 +402,14 @@ async def retry_alert(
     await alerts.notify(request.app.state, delivery_id, manual=True)
     db.expire_all()
     return await alert_out(db, await need(db, Alert, alert_id))
+
+
+@v1.post("/alerts/{alert_id}/resolve", response_model=AlertOut)
+async def resolve_alert(alert_id: UUID, db: AsyncSession = Depends(session)):
+    row = await need(db, Alert, alert_id, lock=True)
+    await alerts.resolve(db, row, notify=False)
+    await db.commit()
+    return await alert_out(db, row)
 
 
 @v1.get("/alerts/recipients", response_model=list[AlertRecipientOut])
@@ -397,10 +425,30 @@ async def add_alert_recipient(payload: AlertRecipientCreate, db: AsyncSession = 
     i = await need(db, Instance, payload.instance_id)
     if (await need(db, Plugin, i.plugin_name)).role != "pusher":
         raise HTTPException(422, "Pusher required")
-    row = AlertRecipient(instance_id=i.id)
+    row = AlertRecipient(
+        instance_id=i.id,
+        min_severity=payload.min_severity,
+        notify_resolved=payload.notify_resolved,
+    )
     db.add(row)
     await db.commit()
     return AlertRecipientOut(**vars(row), plugin_name=i.plugin_name, identifier=i.identifier)
+
+
+@v1.patch("/alerts/recipients/{instance_id}", response_model=AlertRecipientOut)
+async def update_alert_recipient(
+    instance_id: UUID,
+    payload: AlertRecipientUpdate,
+    db: AsyncSession = Depends(session),
+):
+    row = await need(db, AlertRecipient, instance_id, lock=True)
+    for key, value in payload.model_dump(exclude_none=True).items():
+        setattr(row, key, value)
+    instance = await need(db, Instance, instance_id)
+    await db.commit()
+    return AlertRecipientOut(
+        **vars(row), plugin_name=instance.plugin_name, identifier=instance.identifier
+    )
 
 
 @v1.delete("/alerts/recipients/{instance_id}", status_code=204, response_model=None)

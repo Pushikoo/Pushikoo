@@ -39,6 +39,11 @@
             ],
             "title": "Next Retry At"
           },
+          "notification_id": {
+            "format": "uuid",
+            "title": "Notification Id",
+            "type": "string"
+          },
           "recipient_instance_id": {
             "format": "uuid",
             "title": "Recipient Instance Id",
@@ -60,6 +65,16 @@
             ],
             "title": "Sent At"
           },
+          "stage": {
+            "enum": [
+              "opened",
+              "escalated",
+              "reminder",
+              "resolved"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "pending",
@@ -73,6 +88,8 @@
         },
         "required": [
           "id",
+          "notification_id",
+          "stage",
           "recipient_instance_id",
           "recipient_label",
           "status",
@@ -141,9 +158,63 @@
             "title": "Kind",
             "type": "string"
           },
+          "last_notified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Notified At"
+          },
+          "last_occurred_at": {
+            "format": "date-time",
+            "title": "Last Occurred At",
+            "type": "string"
+          },
+          "merge_key": {
+            "title": "Merge Key",
+            "type": "string"
+          },
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "occurrence_count": {
+            "title": "Occurrence Count",
+            "type": "integer"
+          },
+          "pending_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Since"
+          },
+          "pending_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "opened",
+                  "escalated",
+                  "reminder",
+                  "resolved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Stage"
           },
           "plugin_name": {
             "anyOf": [
@@ -155,6 +226,35 @@
               }
             ],
             "title": "Plugin Name"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "normal",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
           },
           "title": {
             "title": "Title",
@@ -169,6 +269,15 @@
           "plugin_name",
           "instance_id",
           "action_url",
+          "severity",
+          "status",
+          "merge_key",
+          "occurrence_count",
+          "last_occurred_at",
+          "resolved_at",
+          "last_notified_at",
+          "pending_stage",
+          "pending_since",
           "created_at"
         ],
         "title": "AlertOut",
@@ -180,6 +289,20 @@
             "format": "uuid",
             "title": "Instance Id",
             "type": "string"
+          },
+          "min_severity": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "critical"
+            ],
+            "title": "Min Severity",
+            "type": "string"
+          },
+          "notify_resolved": {
+            "default": true,
+            "title": "Notify Resolved",
+            "type": "boolean"
           }
         },
         "required": [
@@ -204,6 +327,18 @@
             "title": "Instance Id",
             "type": "string"
           },
+          "min_severity": {
+            "enum": [
+              "normal",
+              "critical"
+            ],
+            "title": "Min Severity",
+            "type": "string"
+          },
+          "notify_resolved": {
+            "title": "Notify Resolved",
+            "type": "boolean"
+          },
           "plugin_name": {
             "title": "Plugin Name",
             "type": "string"
@@ -213,9 +348,43 @@
           "instance_id",
           "plugin_name",
           "identifier",
+          "min_severity",
+          "notify_resolved",
           "added_at"
         ],
         "title": "AlertRecipientOut",
+        "type": "object"
+      },
+      "AlertRecipientUpdate": {
+        "properties": {
+          "min_severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Severity"
+          },
+          "notify_resolved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Resolved"
+          }
+        },
+        "title": "AlertRecipientUpdate",
         "type": "object"
       },
       "AuthSessionOut": {
@@ -2884,6 +3053,122 @@
         "tags": [
           "management"
         ]
+      },
+      "patch": {
+        "operationId": "update_alert_recipient_api_v1_alerts_recipients__instance_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRecipientUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRecipientOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Alert Recipient",
+        "tags": [
+          "management"
+        ]
       }
     },
     "/api/v1/alerts/{alert_id}/deliveries/{delivery_id}/retry": {
@@ -2999,6 +3284,114 @@
           }
         ],
         "summary": "Retry Alert",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/alerts/{alert_id}/resolve": {
+      "post": {
+        "operationId": "resolve_alert_api_v1_alerts__alert_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve Alert",
         "tags": [
           "management"
         ]

@@ -54,7 +54,8 @@ file_blobs 1 ──────────────────────�
 messages 1 ────────────────────────── * file_refs
 flow_items 1 ──────────────────────── * file_refs
 instances 1 ───────────────────────── 0..1 alert_recipients
-alerts 1 ───────────────────────────── * alert_deliveries
+alerts * ───────────────── * alert_notifications (alert_notification_events)
+alert_notifications 1 ─────────────── * alert_deliveries
 ```
 
 ### Table responsibilities
@@ -78,8 +79,11 @@ alerts 1 ───────────────────────�
 | `file_blobs` | SHA-256 PK, verified MIME/size/dimensions and unique relative storage path. |
 | `files` | Logical UUID referenced by `pushikoo://`; blob, original name, upload call, pending/attached lifecycle and unreferenced time. |
 | `file_refs` | Reference of exactly one message or FlowItem to one logical file; FK/cascade and uniqueness retain referential accounting. |
-| `alerts` | Alert type/title/message, originating plugin/instance, optional action URL and creation time. |
-| `alert_recipients` | One configured existing pusher instance per recipient; deletion cascades the active recipient setting. |
-| `alert_deliveries` | One delivery per alert/recipient, frozen display label, real-vs-dry mode, durable status, lease ID/until, attempts, next retry, sent time and last error. Recipient UUID is historical, not an FK that erases delivery history on instance deletion. |
+| `alerts` | Merged event keyed by kind and affected plugin/instance/flow; severity, open/resolved lifecycle, occurrence count, first/latest/recovery/notification times, latest reason/action and durable pending notification stage. |
+| `alert_notifications` | Immutable opened/escalated/reminder/resolved notification containing a Chinese title/body for one merged batch. `alert_notification_events` preserves its many-to-many event membership. |
+| `alert_recipients` | One configured existing pusher instance per recipient, with minimum normal/critical severity and whether to receive recovery notifications; deletion cascades the active recipient setting. |
+| `alert_deliveries` | One delivery per notification/recipient, frozen display label, real-vs-dry mode, durable status, lease ID/until, attempts, next retry, sent time and last error. Recipient UUID is historical, not an FK that erases delivery history on instance deletion. |
 
 JSONB schemas/configuration are retained as submitted values. `secret_paths` records where a write-only secret was present at save time; reads must still redact against the latest registered schema, and secret saves merge omitted leaves before validation. Baseline records, message claims, and pusher delivery outcomes are per-flow/getter/item identity; there is no global “seen source ID” that can suppress another flow. File bytes are separate from logical URI identities, and FlowItem references keep files alive independently of the original message.
+
+Alerts are event based: repeated occurrences update one open event, notifications batch for 60 seconds, plugin-offline events escalate after 10 minutes, and unresolved continuous events remind every 6 hours. Recovery is notified only after an earlier notification; short-lived plugin/config events remain silent. Delivery leasing, retry and `push_dry_run` checks apply at notification creation, claim and immediately before sending, so dry-run mode never performs a real alert push.

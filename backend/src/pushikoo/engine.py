@@ -535,9 +535,26 @@ async def run_nodes(state, run, policy):
             record.items_out = produced
             record.retryable = bool(error and error.retryable)
             record.error_message = str(error) if error else None
+            completed = status in ("success", "baseline")
+            did_work = (
+                node["role"] == "getter"
+                and completed
+                or node["role"] == "processer"
+                and completed
+                and produced > 0
+                or node["role"] == "pusher"
+                and completed
+                and produced > 0
+                and not await db.scalar(select(FlowRun.push_dry_run).where(FlowRun.id == run.id))
+            )
+            if did_work:
+                await alerts.resolve_instance(db, UUID(node["instance_id"]))
             await advance(db, run.id, index)
     async with state.sessions.begin() as db:
-        await finish(db, await db.get(FlowRun, run.id))
+        current = await db.get(FlowRun, run.id)
+        await finish(db, current)
+        if current.status == "completed" and current.flow_id:
+            await alerts.resolve_flow(db, current.flow_id)
 
 
 async def interrupted(db, run, reason):
@@ -646,4 +663,4 @@ async def execute(state, key, *, recover=False):
             if run:
                 await interrupted(db, run, reason)
                 await finish(db, run, reason)
-                await alerts.issue(db, "node_failed", reason)
+                await alerts.issue(db, "node_failed", reason, flow=run.flow_id if run else None)

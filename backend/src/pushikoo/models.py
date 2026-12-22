@@ -1,7 +1,7 @@
 """PostgreSQL schema. Historical execution identifiers intentionally outlive live instances."""
 
 from datetime import datetime
-from typing import Annotated, get_args
+from typing import Annotated, Literal, get_args
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
@@ -10,11 +10,14 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .states import (
     AlertKind,
+    AlertSeverity,
+    AlertStatus,
     DeliveryStatus,
     FileStatus,
     ImageMode,
     ItemStatus,
     NodeStatus,
+    NotificationStage,
     PluginStatus,
     PushStatus,
     Role,
@@ -393,30 +396,84 @@ class AlertRecipient(Base):
     instance_id: Mapped[UUID] = mapped_column(
         sa.ForeignKey("instances.id", ondelete="CASCADE"), primary_key=True
     )
+    min_severity: Mapped[Literal["normal", "critical"]] = mapped_column(
+        choice(Literal["normal", "critical"], "alert_recipient_severity"),
+        server_default="normal",
+    )
+    notify_resolved: Mapped[bool] = mapped_column(server_default=sa.true())
     added_at: Mapped[Created]
 
 
 class Alert(Base):
     __tablename__ = "alerts"
+    __table_args__ = (
+        sa.Index(
+            "uq_alerts_open_merge_key",
+            "merge_key",
+            unique=True,
+            postgresql_where=sa.text("status = 'open'"),
+        ),
+    )
     id: Mapped[Key]
     kind: Mapped[AlertKind] = mapped_column(choice(AlertKind, "kind"))
     title: Mapped[str]
     message: Mapped[str]
     plugin_name: Mapped[str | None]
     instance_id: Mapped[UUID | None]
+    flow_id: Mapped[UUID | None] = mapped_column(sa.ForeignKey("flows.id", ondelete="SET NULL"))
     action_url: Mapped[str | None]
+    severity: Mapped[AlertSeverity] = mapped_column(
+        choice(AlertSeverity, "alert_severity"), server_default="normal"
+    )
+    status: Mapped[AlertStatus] = mapped_column(
+        choice(AlertStatus, "alert_status"), server_default="open"
+    )
+    merge_key: Mapped[str]
+    occurrence_count: Mapped[int] = mapped_column(server_default="1")
+    last_occurred_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
+    resolved_at: Mapped[datetime | None]
+    last_notified_at: Mapped[datetime | None]
+    pending_stage: Mapped[NotificationStage | None] = mapped_column(
+        choice(NotificationStage, "notification_stage")
+    )
+    pending_since: Mapped[datetime | None]
     created_at: Mapped[Created] = mapped_column(index=True)
+
+
+class AlertNotification(Base):
+    __tablename__ = "alert_notifications"
+    id: Mapped[Key]
+    stage: Mapped[NotificationStage] = mapped_column(
+        choice(NotificationStage, "notification_stage")
+    )
+    kind: Mapped[AlertKind] = mapped_column(choice(AlertKind, "kind"))
+    severity: Mapped[AlertSeverity] = mapped_column(choice(AlertSeverity, "alert_severity"))
+    title: Mapped[str]
+    message: Mapped[str]
+    created_at: Mapped[Created]
+
+
+class AlertNotificationEvent(Base):
+    __tablename__ = "alert_notification_events"
+    notification_id: Mapped[UUID] = mapped_column(
+        sa.ForeignKey("alert_notifications.id", ondelete="CASCADE"), primary_key=True
+    )
+    alert_id: Mapped[UUID] = mapped_column(
+        sa.ForeignKey("alerts.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
 
 
 class AlertDelivery(Base):
     __tablename__ = "alert_deliveries"
     __table_args__ = (
-        sa.UniqueConstraint("alert_id", "recipient_instance_id"),
+        sa.UniqueConstraint("notification_id", "recipient_instance_id"),
         sa.Index(None, "status", "next_retry_at", "lease_until"),
         sa.CheckConstraint("attempts >= 0", name="attempts"),
     )
     id: Mapped[Key]
-    alert_id: Mapped[UUID] = mapped_column(sa.ForeignKey("alerts.id", ondelete="CASCADE"))
+    notification_id: Mapped[UUID] = mapped_column(
+        sa.ForeignKey("alert_notifications.id", ondelete="CASCADE")
+    )
     recipient_instance_id: Mapped[UUID]
     recipient_label: Mapped[str]
     status: Mapped[DeliveryStatus] = mapped_column(

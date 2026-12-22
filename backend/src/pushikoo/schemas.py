@@ -8,9 +8,12 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, Stric
 
 from .states import (
     AlertKind,
+    AlertSeverity,
+    AlertStatus,
     DeliveryStatus,
     ItemStatus,
     NodeStatus,
+    NotificationStage,
     PushStatus,
     RunStatus,
     SnapshotStatus,
@@ -300,6 +303,8 @@ class FileOut(APIModel):
 
 class AlertDeliveryOut(APIModel):
     id: UUID
+    notification_id: UUID
+    stage: NotificationStage
     recipient_instance_id: UUID
     recipient_label: str
     status: DeliveryStatus
@@ -318,18 +323,36 @@ class AlertOut(APIModel):
     plugin_name: str | None
     instance_id: UUID | None
     action_url: str | None
+    severity: AlertSeverity
+    status: AlertStatus
+    merge_key: str
+    occurrence_count: int
+    last_occurred_at: datetime
+    resolved_at: datetime | None
+    last_notified_at: datetime | None
+    pending_stage: NotificationStage | None
+    pending_since: datetime | None
     created_at: datetime
     deliveries: list[AlertDeliveryOut] = Field(default_factory=list)
 
 
 class AlertRecipientCreate(BaseModel):
     instance_id: UUID
+    min_severity: Literal["normal", "critical"] = "normal"
+    notify_resolved: bool = True
+
+
+class AlertRecipientUpdate(BaseModel):
+    min_severity: Literal["normal", "critical"] | None = None
+    notify_resolved: bool | None = None
 
 
 class AlertRecipientOut(APIModel):
     instance_id: UUID
     plugin_name: str
     identifier: str
+    min_severity: Literal["normal", "critical"]
+    notify_resolved: bool
     added_at: datetime
 
 
