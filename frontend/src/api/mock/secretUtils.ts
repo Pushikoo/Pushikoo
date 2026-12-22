@@ -95,7 +95,7 @@ export function redactWriteOnlyFields(
 }
 
 /**
- * Merges incoming save payload with stored config according to design.md §8:
+ * Merges incoming save payload with stored config according to the backend secret-merge rules:
  * - writeOnly field omitted => keep old value
  * - writeOnly field explicitly `null` => clear value
  * - writeOnly field string value => overwrite value

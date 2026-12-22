@@ -11,7 +11,7 @@ function createPushikooMarkdown(
   resolveFile: (id: string) => string | null,
   missingText: (id: string) => string,
 ): MarkdownIt {
-  // Strictly follow pushikoo-md-1 (design.md §4):
+  // Strictly follow pushikoo-md-1 (protocol/markdown.md):
   // - CommonMark + GFM tables + strikethrough + task lists
   // - NO raw HTML (html: false escapes tags as literal text)
   // - NO GFM extended autolinks (linkify: false)
