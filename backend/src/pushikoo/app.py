@@ -245,13 +245,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 app = create_app()
 
 
+def uvicorn_options(settings: Settings) -> dict:
+    return {
+        "host": settings.api_host,
+        "port": settings.api_port,
+        "workers": 1,
+        "access_log": False,
+        "log_config": None,
+    }
+
+
 def main():
     import uvicorn
 
-    uvicorn.run(
-        "pushikoo.app:app",
-        host=app.state.settings.api_host,
-        port=app.state.settings.api_port,
-        workers=1,
-        access_log=False,
-    )
+    uvicorn.run("pushikoo.app:app", **uvicorn_options(app.state.settings))

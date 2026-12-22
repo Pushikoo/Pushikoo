@@ -2,12 +2,18 @@ import io
 import json
 import logging
 import re
+import socket
+import sys
+import threading
+import time
 from pathlib import Path
 
 import httpx
+import uvicorn
+from fastapi import FastAPI
 from pydantic import SecretStr
 
-from pushikoo.app import JSONFormatter, create_app
+from pushikoo.app import JSONFormatter, configure_logging, create_app, uvicorn_options
 from pushikoo.settings import Settings
 
 
@@ -117,6 +123,78 @@ def test_exception_frames_capped_to_innermost():
     assert any(" innermost" in frame for frame in frames)
     assert "test_exception_frames_capped_to_innermost" not in exception
     assert "deep-message" not in exception
+
+
+def test_real_uvicorn_logging_is_json_and_redacted():
+    secret = "KEY=uvicorn-secret-marker"
+    test_app = FastAPI()
+
+    @test_app.get("/boom")
+    async def boom():
+        raise RuntimeError(secret)
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    settings = Settings(
+        _env_file=None,
+        api_host="127.0.0.1",
+        api_port=port,
+        database_url=SecretStr("postgresql+asyncpg://pushikoo@127.0.0.1:1/pushikoo"),
+        session_secret=SecretStr("test-only-signing-key-with-more-than-32-chars"),
+        base_host="http://test",
+        static_dir=Path("/nonexistent-static"),
+    )
+    out = io.StringIO()
+    err = io.StringIO()
+    old_out, old_err = sys.stdout, sys.stderr
+    root = logging.getLogger()
+    old_handlers = root.handlers[:]
+    old_level = root.level
+    sys.stdout = out
+    sys.stderr = err
+    try:
+        configure_logging()
+        server = uvicorn.Server(uvicorn.Config(test_app, **uvicorn_options(settings)))
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 5
+            while not server.started:
+                if time.monotonic() > deadline:
+                    raise RuntimeError("uvicorn did not start")
+                time.sleep(0.01)
+            with httpx.Client(base_url=f"http://127.0.0.1:{port}", trust_env=False) as client:
+                response = client.get("/boom")
+            assert response.status_code == 500
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)
+            assert not thread.is_alive()
+    finally:
+        sys.stdout, sys.stderr = old_out, old_err
+        root.handlers[:] = old_handlers
+        root.setLevel(old_level)
+
+    output = out.getvalue() + err.getvalue()
+    lines = [line for line in output.splitlines() if line.strip()]
+    assert lines
+    records = [json.loads(line) for line in lines]
+    errors = [
+        record
+        for record in records
+        if record["logger"] == "uvicorn.error" and "exception" in record
+    ]
+    assert len(errors) == 1
+    error = errors[0]
+    assert error["message"].strip() == "Exception in ASGI application"
+    assert "RuntimeError" in error["exception"]
+    assert "test_logging.py" in error["exception"]
+    assert " boom" in error["exception"]
+    assert "uvicorn-secret-marker" not in output
+    assert "raise RuntimeError" not in output
+    assert any("Started server process" in record["message"] for record in records)
+    assert any("Shutting down" in record["message"] for record in records)
 
 
 async def test_http_500_log_matches_request_id_header():
