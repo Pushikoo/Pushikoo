@@ -61,7 +61,7 @@ jobs:
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked python scripts/export_openapi.py --check
-      - run: uv run --locked pytest -q
+      - run: uv run --locked pytest -q -n 4
       - name: End-to-end against the example plugins
         timeout-minutes: 10
         run: uv run --locked python e2e/run.py

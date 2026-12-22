@@ -19,7 +19,7 @@ uv run pushikoo
 |---|---|
 | `uv run --locked ruff check .` | Lint |
 | `uv run --locked ruff format --check .` | Formatting |
-| `uv run --locked pytest -q` | Tests, against disposable PostgreSQL containers |
+| `uv run --locked pytest -q -n auto` | Tests, against disposable PostgreSQL containers |
 | `uv run --locked python scripts/export_openapi.py [--check]` | Write or verify `openapi.json`, the source of the frontend types |
 | `uv run --locked python e2e/run.py` | Host image and three example plugins in a temporary Compose project |
 

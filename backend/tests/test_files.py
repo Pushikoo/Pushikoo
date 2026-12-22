@@ -243,7 +243,7 @@ async def test_remote_image_sdk_html_degrade_and_strict(lab, monkeypatch):
     [
         "![x](file:///a)",
         "[![x][a]](https://a)\n\n[a]: data:image/png;base64,AA==",
-        f"[bad](pushikoo://files/{uuid4()})",
+        f"[bad](pushikoo://files/{UUID(int=1)})",
     ],
 )
 async def test_protocol_rejects_forbidden_output(lab, body):

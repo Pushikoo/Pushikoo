@@ -39,6 +39,7 @@ dev = [
     "pyyaml>=6",
     "respx>=0.22",
     "ruff>=0.14",
+    "pytest-xdist>=3.8",
 ]
 
 [tool.pytest.ini_options]

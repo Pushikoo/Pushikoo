@@ -42,6 +42,6 @@ Release in dependency order: protocol (a commit on `main` here) → SDK → plug
 
 | Directory | Commands |
 |---|---|
-| `backend/` | `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, `uv run --locked pytest -q`, `uv run --locked python scripts/export_openapi.py --check` |
+| `backend/` | `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, `uv run --locked pytest -q -n auto`, `uv run --locked python scripts/export_openapi.py --check` |
 | `frontend/` | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm api:check` |
 | `protocol/` | See [protocol/README.md](protocol/README.md#conformance-checker) |
