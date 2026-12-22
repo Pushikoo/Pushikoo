@@ -85,6 +85,25 @@ def test_nested_secret():
     )
 
 
+def test_i18n_annotation_is_schema_only_metadata():
+    schema = {
+        "type": "object",
+        "properties": {
+            "password": {
+                "type": "string",
+                "title": "Password",
+                "writeOnly": True,
+                "x-i18n": {
+                    "zh": {"title": "密码", "description": "填写访问密码"},
+                    "ja": {"title": "パスワード"},
+                },
+            }
+        },
+    }
+    check_manifest({**manifest(), "config_schema": schema})
+    assert schema["properties"]["password"]["writeOnly"] is True
+
+
 def test_body_and_files():
     data = {"context": context(), "message": message()}
     with pytest.raises(Violation):
@@ -235,7 +254,7 @@ def test_registration_and_files():
         assert incompatible.status_code == 409
         assert incompatible.json()["code"] == "protocol_incompatible"
         assert register(manifest={}).status_code == 422
-        assert incompatible.json()["protocol_version"] == "1.0.0"
+        assert incompatible.json()["protocol_version"] == "1.1.0"
         for invalid in (1, "1", "01.0.0", "1.0.0-01", "1.2", "1.0.0+a..b"):
             assert register(protocol_version=invalid).status_code == 422
         legacy = {**body, "protocol": 1}
@@ -243,7 +262,7 @@ def test_registration_and_files():
         assert client.post("/host/register", json=legacy).status_code == 422
         first = register().json()
         assert (
-            first["host"]["protocol_version"] == "1.0.0"
+            first["host"]["protocol_version"] == "1.1.0"
             and "protocol" not in first["host"]
         )
         second = register().json()

@@ -1,4 +1,4 @@
-"""Protocol 1.0 host integration: SemVer, configuration migration and rendering."""
+"""Protocol 1.1 host integration: SemVer, configuration migration and rendering."""
 
 import httpx
 import pytest
@@ -10,10 +10,10 @@ from pushikoo.models import Instance, Plugin
 
 async def test_protocol_minor_is_compatible_and_exact_version_is_recorded(lab):
     registration = await lab.register("getter", protocol="1.27.4-beta.1+build.9")
-    assert registration["host"]["protocol_version"] == "1.0.0"
+    assert registration["host"]["protocol_version"] == "1.1.0"
     (plugin,) = await lab.api("plugins")
     assert plugin["protocol_version"] == "1.27.4-beta.1+build.9"
-    assert plugin["host_protocol_version"] == "1.0.0"
+    assert plugin["host_protocol_version"] == "1.1.0"
     await lab.register("getter", protocol="2.0.0", status=409)
     assert (await lab.api("plugins"))[0]["status"] == "incompatible"
 

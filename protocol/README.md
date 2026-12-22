@@ -1,4 +1,4 @@
-# Pushikoo HTTP 协议 1.0.0
+# Pushikoo HTTP 协议 1.1.0
 
 本目录是主程序、SDK 和独立插件共享的协议边界，不依赖旧后端或 SDK。所有命令从仓库的 `protocol/` 运行；本地需要 Python 3.12、uv、Node.js 22.12+ 和 Docker。两个 uv 项目各有锁文件。
 
@@ -15,7 +15,7 @@
 ### 建立会话
 
 1. 插件每个进程启动生成一次随机 `nonce`，向 `PUSHIKOO_URL/host/register` 提交 `join_secret`、SemVer 字符串 `protocol_version`、nonce、`url`（`PUSHIKOO_PLUGIN_URL`）及 manifest。插件名是包名，如 `pushikoo-weibo-getter`，不是 `weibo`。同名插件后注册者替换前一个会话。
-2. **只在注册时比较 MAJOR**。请求的 `protocol_version` 和响应的 `host.protocol_version` 均为必填完整 SemVer 字符串，当前为 `"1.0.0"`。MAJOR 不匹配返回 HTTP 409、`code: protocol_incompatible`、宿主的 `protocol_version` 和 `retryable: false`，SDK 每五分钟重新注册。不接受只发整数的旧协议，不发版本头。
+2. **只在注册时比较 MAJOR**。请求的 `protocol_version` 和响应的 `host.protocol_version` 均为必填完整 SemVer 字符串，当前为 `"1.1.0"`。MAJOR 不匹配返回 HTTP 409、`code: protocol_incompatible`、宿主的 `protocol_version` 和 `retryable: false`，SDK 每五分钟重新注册。不接受只发整数的旧协议，不发版本头。
 3. 两份 OpenAPI 的 `info.version` 是协议版本，独立于软件版本、配置版本和 Markdown profile。MAJOR 表示不兼容，MINOR 仅增加可选字段、可选接口或能力开关，PATCH 只改文字或澄清规则，不改变线上行为。双方必须忽略不认识的协议字段；使用新能力前检查能力表或对方的 MINOR。
 4. 注册成功保存 `session_token` 与扁平 `host` 能力表。之后双向请求均用 `Authorization: Bearer <session_token>`，包括 manifest、health 和文件内网下载。不得将 join secret 当会话使用，或把会话凭据传给公网地址。插件收到 401 或在心跳中看到 `host_boot_id` 改变时重新注册，主程序收到插件 401 时将其标为未知。
 5. 每 15 秒心跳一次，空闲时 `calls: []`。执行中报告 `call_id`、`instance_id`、`operation`（如 `/getter/fetch`）和 `deadline`；不据此提交业务结果。连续三次未收到心跳标离线。看门狗准备退出时 `/health` 返回 503 和标准错误体。
@@ -25,6 +25,8 @@
 manifest 必填正整数 `config_version`，从 1 起，同时覆盖插件和实例两份 JSON Schema Draft 2020-12。注册响应交付会话后，若某份配置的保存版本较旧，主程序用会话 Bearer 逐份调用 `POST /config/migrate`，发送 `{scope: "plugin" | "instance", from_version, config}`，不带业务 context。插件返回 `{config}`，目标为当前 manifest 声明的版本。接口必须幂等、无副作用；请求和响应含密钥，禁止记录内容或在错误中回显值。
 
 新配置校验通过后整体替换并保存新版本，不按管理端的缺省保留规则回填旧字段。可重试失败暂停相应调用，心跳或重新注册后重试；不可重试失败和校验失败标为需人工修正。同版本和降级只校验，用户保存时写入当前版本。管理端始终隐藏 writeOnly 值。插件级配置待处理时影响该插件全部实例。插件不持久保存配置。
+
+配置 Schema 的任意子 Schema 可以带显示注解 `x-i18n`。键为 BCP 47 语言标签；每个语言的值只允许包含可选的非空字符串 `title` 和 `description`，不得包含凭据。读取某个显示字段时按“完整语言标签 → 主语言 → 原 `title` / `description`”逐字段回退，例如 `zh-CN` 先查 `zh-CN`，再查 `zh`；标题和说明互不影响。该注解只控制界面显示，不参与配置校验、不改变配置结构，也不增加 `config_version`；不认识该注解的一方必须忽略。枚举值不在此约定中翻译。
 
 ### 业务约定
 

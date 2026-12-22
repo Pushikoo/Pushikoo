@@ -71,7 +71,7 @@ class Lab:
         role,
         name=None,
         *,
-        protocol="1.0.0",
+        protocol="1.1.0",
         config_version=1,
         nonce="a",
         ui=True,
