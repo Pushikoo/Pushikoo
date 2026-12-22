@@ -34,6 +34,7 @@ import {
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { RoleBadge } from "@/components/common/StatusBadges";
 import { JsonSchemaForm } from "@/components/schema-form/JsonSchemaForm";
+import { useConfigDraft } from "@/hooks/useConfigDraft";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -557,26 +558,10 @@ function InstanceConfigDialog({
     instance && instance.registered ? instance.id : null,
   );
   const saveCfg = useSaveInstanceConfigMutation();
-  const [draftState, setDraftState] = useState<{
-    key: string | null;
-    value: unknown;
-  }>({ key: null, value: undefined });
-
-  const loadedKey =
-    instance && cfgQuery.data
-      ? `${instance.id}:${cfgQuery.dataUpdatedAt}`
-      : null;
-
-  useEffect(() => {
-    if (loadedKey && cfgQuery.data) {
-      setDraftState({ key: loadedKey, value: cfgQuery.data.data });
-    }
-  }, [loadedKey, cfgQuery.data]);
-
-  const draft = draftState.key === loadedKey ? draftState.value : undefined;
-  const setDraft = (next: unknown) => {
-    setDraftState({ key: loadedKey, value: next });
-  };
+  const { draft, setDraft, formKey, isReady } = useConfigDraft(
+    instance ? instance.id : null,
+    cfgQuery.data?.data,
+  );
 
   const handleSave = async () => {
     if (!instance) return;
@@ -628,19 +613,19 @@ function InstanceConfigDialog({
 
         {cfgQuery.isLoading ||
         (Boolean(plugin?.instance_config_schema) &&
-          loadedKey !== null &&
-          draft === undefined) ? (
+          !cfgQuery.isError &&
+          !isReady) ? (
           <LoadingState className="py-8" />
         ) : cfgQuery.isError ? (
           <ErrorState
             error={cfgQuery.error}
             onRetry={() => void cfgQuery.refetch()}
           />
-        ) : plugin && plugin.instance_config_schema && loadedKey ? (
+        ) : plugin && plugin.instance_config_schema && formKey ? (
           <ScrollArea className="-mx-4 -mb-4 max-h-[64vh] border-t border-border/60 bg-background/40">
             <div className="px-5 py-4">
               <JsonSchemaForm
-                key={loadedKey}
+                key={formKey}
                 schema={plugin.instance_config_schema}
                 value={draft}
                 onChange={setDraft}
