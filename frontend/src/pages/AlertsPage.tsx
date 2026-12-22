@@ -135,155 +135,163 @@ export function AlertsPage() {
               />
             </Card>
           ) : (
-            <div className="flex flex-col gap-3">
-              {(alertsQuery.data ?? []).map((alert) => (
-                <Card key={alert.id} className="gap-0 py-0">
-                  <CardContent className="flex flex-col gap-3.5 p-4">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="flex min-w-0 flex-col gap-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant={
-                              alert.kind === "duplicate_instance" ||
-                              alert.kind === "plugin_offline"
-                                ? "destructive"
-                                : "warning"
-                            }
-                          >
-                            {t(`alerts.kind.${alert.kind}`)}
-                          </Badge>
-                          <h3 className="text-sm font-semibold">
-                            {alert.title}
-                          </h3>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {alert.message}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                          <span>
-                            {formatDateTime(
-                              alert.created_at,
-                              getIntlLocale(i18n.language),
-                            )}
-                          </span>
-                          {alert.plugin_name && <span>{alert.plugin_name}</span>}
-                        </div>
-                      </div>
-                      {alert.action_url &&
-                        (isMockMode() ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="shrink-0"
-                            onClick={() =>
-                              toast.add({
-                                title: t("plugins.uiMockHint", {
-                                  url: alert.action_url,
-                                }),
-                                type: "info",
-                              })
-                            }
-                          >
-                            <ExternalLink data-icon="inline-start" />
-                            {t("alerts.actionLink")}
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="shrink-0"
-                            nativeButton={false}
-                            render={
-                              <a
-                                href={alert.action_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              />
-                            }
-                          >
-                            <ExternalLink data-icon="inline-start" />
-                            {t("alerts.actionLink")}
-                          </Button>
-                        ))}
-                    </div>
-
-                    <Separator />
-
-                    <div className="flex flex-col gap-2">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {t("alerts.deliveries")}
-                      </span>
-                      {(alert.deliveries ?? []).length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t("alerts.noDeliveries")}
-                        </p>
-                      ) : (
-                        <div className="flex flex-col gap-1.5">
-                          {(alert.deliveries ?? []).map((del) => (
-                            <div
-                              key={del.id}
-                              className="flex flex-col gap-2 rounded-lg border bg-muted/20 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+            <div className="flex flex-col gap-3.5">
+              {(alertsQuery.data ?? []).map((alert) => {
+                const isCritical =
+                  alert.kind === "duplicate_instance" ||
+                  alert.kind === "plugin_offline";
+                return (
+                  <Card
+                    key={alert.id}
+                    className="gap-0 py-0"
+                  >
+                    <CardContent className="flex flex-col gap-3 p-4">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex min-w-0 flex-col gap-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge
+                              variant={isCritical ? "destructive" : "warning"}
                             >
-                              <div className="flex min-w-0 flex-col gap-0.5">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <DeliveryStatusBadge status={del.status} />
-                                  <span className="truncate font-mono text-xs font-medium">
-                                    {del.recipient_label}
-                                  </span>
-                                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                                    {t("alerts.attempts", {
-                                      count: del.attempts,
-                                    })}
-                                  </span>
+                              {t(`alerts.kind.${alert.kind}`)}
+                            </Badge>
+                            <h3 className="text-[13.5px] font-semibold">
+                              {alert.title}
+                            </h3>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {alert.message}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground/85 tabular-nums">
+                            <span>
+                              {formatDateTime(
+                                alert.created_at,
+                                getIntlLocale(i18n.language),
+                              )}
+                            </span>
+                            {alert.plugin_name && (
+                              <>
+                                <span className="opacity-40">·</span>
+                                <span>{alert.plugin_name}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        {alert.action_url &&
+                          (isMockMode() ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0"
+                              onClick={() =>
+                                toast.add({
+                                  title: t("plugins.uiMockHint", {
+                                    url: alert.action_url,
+                                  }),
+                                  type: "info",
+                                })
+                              }
+                            >
+                              <ExternalLink data-icon="inline-start" />
+                              {t("alerts.actionLink")}
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0"
+                              nativeButton={false}
+                              render={
+                                <a
+                                  href={alert.action_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                />
+                              }
+                            >
+                              <ExternalLink data-icon="inline-start" />
+                              {t("alerts.actionLink")}
+                            </Button>
+                          ))}
+                      </div>
+
+                      <Separator className="bg-border/70" />
+
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-[11.5px] font-medium text-muted-foreground">
+                          {t("alerts.deliveries")}
+                        </span>
+                        {(alert.deliveries ?? []).length === 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            {t("alerts.noDeliveries")}
+                          </p>
+                        ) : (
+                          <div className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-lg border border-border/70 bg-muted/20">
+                            {(alert.deliveries ?? []).map((del) => (
+                              <div
+                                key={del.id}
+                                className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                              >
+                                <div className="flex min-w-0 flex-col gap-0.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <DeliveryStatusBadge status={del.status} />
+                                    <span className="truncate font-mono text-xs font-medium">
+                                      {del.recipient_label}
+                                    </span>
+                                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                                      {t("alerts.attempts", {
+                                        count: del.attempts,
+                                      })}
+                                    </span>
+                                  </div>
+                                  {del.sent_at && (
+                                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                                      {t("alerts.sentAt", {
+                                        time: formatDateTime(
+                                          del.sent_at,
+                                          getIntlLocale(i18n.language),
+                                        ),
+                                      })}
+                                    </span>
+                                  )}
+                                  {del.status !== "sent" && del.next_retry_at && (
+                                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                                      {t("alerts.nextRetry", {
+                                        time: formatDateTime(
+                                          del.next_retry_at,
+                                          getIntlLocale(i18n.language),
+                                        ),
+                                      })}
+                                    </span>
+                                  )}
+                                  {del.last_error && (
+                                    <span className="font-mono text-[11px] text-destructive">
+                                      {del.last_error}
+                                    </span>
+                                  )}
                                 </div>
-                                {del.sent_at && (
-                                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                                    {t("alerts.sentAt", {
-                                      time: formatDateTime(
-                                        del.sent_at,
-                                        getIntlLocale(i18n.language),
-                                      ),
-                                    })}
-                                  </span>
-                                )}
-                                {del.status !== "sent" && del.next_retry_at && (
-                                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                                    {t("alerts.nextRetry", {
-                                      time: formatDateTime(
-                                        del.next_retry_at,
-                                        getIntlLocale(i18n.language),
-                                      ),
-                                    })}
-                                  </span>
-                                )}
-                                {del.last_error && (
-                                  <span className="font-mono text-[11px] text-destructive">
-                                    {del.last_error}
-                                  </span>
+                                {del.status !== "sent" && (
+                                  <Button
+                                    variant="outline"
+                                    size="xs"
+                                    className="shrink-0"
+                                    disabled={retryDelivery.isPending}
+                                    onClick={() =>
+                                      void handleRetry(alert.id, del.id)
+                                    }
+                                  >
+                                    <RotateCcw data-icon="inline-start" />
+                                    {t("alerts.retryDelivery")}
+                                  </Button>
                                 )}
                               </div>
-                              {del.status !== "sent" && (
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  className="shrink-0"
-                                  disabled={retryDelivery.isPending}
-                                  onClick={() =>
-                                    void handleRetry(alert.id, del.id)
-                                  }
-                                >
-                                  <RotateCcw data-icon="inline-start" />
-                                  {t("alerts.retryDelivery")}
-                                </Button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </TabsContent>

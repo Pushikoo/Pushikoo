@@ -35,9 +35,9 @@
     "alerts": "告警中心",
     "files": "文件库",
     "system": "系统设置",
-    "groupMonitor": "监控与配置",
+    "groupMonitor": "配置",
     "groupPipeline": "同步与调度",
-    "groupData": "数据与运维"
+    "groupData": "系统设置"
   },
   "common": {
     "save": "保存",
@@ -125,7 +125,7 @@
     "issueUnknown": "{{count}} 未知",
     "activeFlows": "流程总数",
     "enabledCrons": "{{count}} 个定时任务启用中",
-    "attentionItems": "待处理 FlowItem",
+    "attentionItems": "待处理同步条目",
     "attentionDetail": "{{uncertain}} 不确定 · {{failed}} 失败",
     "recentAlerts": "最近告警",
     "deliveryFailed": "{{count}} 条投递失败",
@@ -137,7 +137,7 @@
     "goHandle": "去处理",
     "recentRuns": "最近流程执行",
     "viewAll": "查看全部",
-    "pluginHealth": "插件状态分布",
+    "pluginHealth": "插件状态",
     "duplicateWarning": "检测到重复实例"
   },
   "plugins": {
@@ -243,7 +243,16 @@
     "emptyObject": "无配置字段",
     "validationError": "字段校验失败",
     "itemsCount": "{{count}} 项",
-    "dictBadge": "字典"
+    "dictBadge": "字典",
+    "nullableEnabled": "已启用",
+    "nullableUnset": "留空",
+    "errorRequired": "此项为必填",
+    "errorMinLength": "长度至少为 {{min}} 个字符",
+    "errorMaxLength": "长度不能超过 {{max}} 个字符",
+    "errorMinimum": "值不能小于 {{min}}",
+    "errorMaximum": "值不能大于 {{max}}",
+    "errorType": "格式应为 {{type}}",
+    "errorPattern": "格式不符合要求"
   },
   "flows": {
     "title": "流程管理",
@@ -353,7 +362,7 @@
   "executions": {
     "title": "执行记录",
     "tabRuns": "流程运行",
-    "tabItems": "FlowItem 列表",
+    "tabItems": "同步条目",
     "filterFlow": "流程筛选",
     "filterStatus": "状态筛选",
     "allFlows": "全部流程",
@@ -397,7 +406,8 @@
     "itemsIn": "输入 {{count}}",
     "itemsOut": "输出 {{count}}",
     "baselineNote": "本次为基线运行，仅标记已读不推送。",
-    "relatedItems": "关联 FlowItem",
+    "relatedItems": "关联同步条目",
+    "deliveryCount": "{{count}} 条投递",
     "pushStatus": {
       "pending": "待推送",
       "sending": "推送中",
@@ -437,7 +447,7 @@
     "itemDismissed": "已忽略该条目",
     "itemResent": "已发起重发",
     "emptyRuns": "暂无执行记录",
-    "emptyItems": "暂无 FlowItem 记录",
+    "emptyItems": "暂无同步条目记录",
     "currentNode": "当前节点",
     "colItem": "消息预览",
     "noSnapshots": "该条目尚无快照记录",
@@ -454,8 +464,8 @@
     "colTime": "发布时间",
     "colActions": "操作",
     "detailTitle": "消息详情",
-    "sourceId": "主 ID",
-    "coversIds": "涵盖 ID（covers）",
+    "sourceId": "来源 ID",
+    "coversIds": "合并来源 ID",
     "originalLinks": "原文链接",
     "tabRendered": "渲染视图",
     "tabSource": "Markdown 源码",
@@ -519,8 +529,8 @@
     "title": "文件库",
     "filterStatus": "状态筛选",
     "status": {
-      "pending": "pending（待引用）",
-      "attached": "attached（已引用）"
+      "pending": "待引用",
+      "attached": "已引用"
     },
     "colFile": "文件",
     "colType": "MIME / 尺寸",
@@ -562,9 +572,9 @@
     "warningRetryMaxHours": "告警重试最长时限（小时）",
     "runOnStartup": "启动时立即运行一轮",
     "runOnStartupDesc": "启动时自动触发已启用的定时流程",
-    "pushDryRun": "推送空跑模式（Dry Run）",
+    "pushDryRun": "Dry Run",
     "pushDryRunDesc": "只记录待推送内容，不实际发送",
-    "dryRunBanner": "当前已开启「推送空跑模式（Dry Run）」：新启动的运行不会实际推送至任何 Pusher。",
+    "dryRunBanner": "当前已开启 Dry Run：新启动的运行不会实际推送至任何 Pusher。",
     "dryRunBannerAction": "前往系统设置关闭",
     "sectionRegion": "时区与公网地址",
     "timezone": "系统时区",

@@ -35,9 +35,9 @@
     "alerts": "アラート",
     "files": "ファイル",
     "system": "システム設定",
-    "groupMonitor": "監視と設定",
+    "groupMonitor": "設定",
     "groupPipeline": "同期とスケジュール",
-    "groupData": "データと運用"
+    "groupData": "システム設定"
   },
   "common": {
     "save": "保存",
@@ -125,7 +125,7 @@
     "issueUnknown": "{{count}} 不明",
     "activeFlows": "フロー数",
     "enabledCrons": "{{count}} 件のスケジュールが有効",
-    "attentionItems": "要対応の FlowItem",
+    "attentionItems": "要対応の同期アイテム",
     "attentionDetail": "{{uncertain}} 不確定 · {{failed}} 失敗",
     "recentAlerts": "最近のアラート",
     "deliveryFailed": "{{count}} 件の配信失敗",
@@ -243,7 +243,16 @@
     "emptyObject": "設定項目なし",
     "validationError": "検証に失敗しました",
     "itemsCount": "{{count}} 件",
-    "dictBadge": "マップ"
+    "dictBadge": "マップ",
+    "nullableEnabled": "有効",
+    "nullableUnset": "未設定",
+    "errorRequired": "必須項目です",
+    "errorMinLength": "{{min}} 文字以上で入力してください",
+    "errorMaxLength": "{{max}} 文字以内で入力してください",
+    "errorMinimum": "{{min}} 以上の値を入力してください",
+    "errorMaximum": "{{max}} 以下の値を入力してください",
+    "errorType": "{{type}} 型である必要があります",
+    "errorPattern": "形式が一致しません"
   },
   "flows": {
     "title": "フロー",
@@ -353,7 +362,7 @@
   "executions": {
     "title": "実行履歴",
     "tabRuns": "フロー実行",
-    "tabItems": "FlowItem 一覧",
+    "tabItems": "同期アイテム",
     "filterFlow": "フロー絞り込み",
     "filterStatus": "状態絞り込み",
     "allFlows": "すべてのフロー",
@@ -397,7 +406,8 @@
     "itemsIn": "入力 {{count}}",
     "itemsOut": "出力 {{count}}",
     "baselineNote": "ベースライン実行：既読記録のみ行い、配信しません。",
-    "relatedItems": "関連 FlowItem",
+    "relatedItems": "関連する同期アイテム",
+    "deliveryCount": "{{count}} 件配信",
     "pushStatus": {
       "pending": "配信待ち",
       "sending": "配信中",
@@ -437,7 +447,7 @@
     "itemDismissed": "項目を無視しました",
     "itemResent": "再送を開始しました",
     "emptyRuns": "実行履歴がありません",
-    "emptyItems": "FlowItem がありません",
+    "emptyItems": "同期アイテムがありません",
     "currentNode": "現在のノード",
     "colItem": "メッセージプレビュー",
     "noSnapshots": "スナップショットがありません",
@@ -454,8 +464,8 @@
     "colTime": "投稿時刻",
     "colActions": "操作",
     "detailTitle": "メッセージ詳細",
-    "sourceId": "ソース ID",
-    "coversIds": "内包 ID（covers）",
+    "sourceId": "取得元 ID",
+    "coversIds": "統合された ID",
     "originalLinks": "元リンク",
     "tabRendered": "レンダリング",
     "tabSource": "Markdown ソース",
@@ -519,8 +529,8 @@
     "title": "ファイル",
     "filterStatus": "状態絞り込み",
     "status": {
-      "pending": "pending（未参照）",
-      "attached": "attached（参照済み）"
+      "pending": "参照待ち",
+      "attached": "参照済み"
     },
     "colFile": "ファイル",
     "colType": "MIME / サイズ",
@@ -562,9 +572,9 @@
     "warningRetryMaxHours": "アラート再試行上限（時間）",
     "runOnStartup": "起動時に即時実行",
     "runOnStartupDesc": "起動時に有効な定期フローを自動実行します",
-    "pushDryRun": "ドライランモード（Dry Run）",
+    "pushDryRun": "Dry Run",
     "pushDryRunDesc": "送信内容のみ記録し、実際には配信しません",
-    "dryRunBanner": "現在「ドライランモード（Dry Run）」が有効です：新規実行では Pusher への実送信は行われません。",
+    "dryRunBanner": "現在 Dry Run が有効です：新規実行では Pusher への実送信は行われません。",
     "dryRunBannerAction": "システム設定で無効化",
     "sectionRegion": "タイムゾーンと公開 URL",
     "timezone": "システムタイムゾーン",

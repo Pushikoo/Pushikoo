@@ -32,7 +32,12 @@ export function PluginStatusBadge({ status }: { status: PluginStatus }) {
 
   return (
     <Badge variant={variant}>
-      <span className={cn("size-1.5 rounded-full", dotColor)} aria-hidden="true" />
+      <span className="relative flex size-1.5 shrink-0" aria-hidden="true">
+        {status === "online" && (
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-45 [animation-duration:2.8s] motion-reduce:hidden" />
+        )}
+        <span className={cn("relative inline-flex size-1.5 rounded-full", dotColor)} />
+      </span>
       {t(`plugins.status.${status}`)}
     </Badge>
   );

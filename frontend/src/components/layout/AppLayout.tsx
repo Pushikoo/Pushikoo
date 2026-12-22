@@ -5,6 +5,7 @@ import {
   Activity,
   Bell,
   Boxes,
+  Check,
   Clock,
   FlaskConical,
   FolderOpen,
@@ -112,35 +113,41 @@ function AppSidebar({
         location.pathname.startsWith(`${item.to}/`);
 
   return (
-    <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip={t("app.name")}
-              render={<NavLink to="/" onClick={() => setOpenMobile(false)} />}
-            >
-              <BrandMark />
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                <span className="truncate font-semibold tracking-tight">
-                  {t("app.name")}
-                </span>
-                {isMockMode() && (
-                  <Badge variant="warning">{t("app.mockBadge")}</Badge>
-                )}
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+    <Sidebar collapsible="icon" variant="inset">
+      <SidebarHeader className="px-2 pt-2.5 pb-1">
+        <NavLink
+          to="/"
+          onClick={() => setOpenMobile(false)}
+          className="group/brand flex min-h-9 items-center gap-2.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0"
+          aria-label={t("app.name")}
+        >
+          <BrandMark className="size-7 shrink-0 rounded-[26%] transition-transform duration-200 group-hover/brand:scale-[1.03]" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden transition-[width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[collapsible=icon]:w-0 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:opacity-0">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 text-[15px] leading-tight font-semibold tracking-[-0.025em] text-foreground">
+                {t("app.name")}
+              </span>
+              <span className="shrink-0 rounded-md border border-sidebar-border bg-background/75 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+                v{appVersion}
+              </span>
+            </div>
+            {isMockMode() && (
+              <Badge variant="warning" className="h-4 w-fit px-1.5 text-[9.5px] leading-none">
+                {t("app.mockBadge")}
+              </Badge>
+            )}
+          </div>
+        </NavLink>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="gap-0 pt-1">
         {groups.map((group) => (
-          <SidebarGroup key={group.titleKey}>
-            <SidebarGroupLabel>{t(group.titleKey)}</SidebarGroupLabel>
+          <SidebarGroup key={group.titleKey} className="px-2 py-1.5">
+            <SidebarGroupLabel className="px-2 text-[10.5px] font-semibold tracking-[0.06em] uppercase text-muted-foreground/80">
+              {t(group.titleKey)}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = isRouteActive(item);
@@ -149,6 +156,11 @@ function AppSidebar({
                       <SidebarMenuButton
                         isActive={active}
                         tooltip={t(item.labelKey)}
+                        className={
+                          active
+                            ? "border-border bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-primary"
+                            : "text-sidebar-foreground hover:bg-foreground/[0.045] hover:text-foreground"
+                        }
                         render={
                           <NavLink
                             to={item.to}
@@ -161,7 +173,7 @@ function AppSidebar({
                         <span>{t(item.labelKey)}</span>
                       </SidebarMenuButton>
                       {item.badgeCount && item.badgeCount > 0 ? (
-                        <SidebarMenuBadge className="bg-warning-subtle text-warning-subtle-foreground tabular-nums">
+                        <SidebarMenuBadge className="rounded-full bg-warning-subtle px-1.5 text-[10.5px] font-semibold text-warning-subtle-foreground ring-1 ring-inset ring-warning/25 tabular-nums group-data-[collapsible=icon]:hidden">
                           {item.badgeCount}
                         </SidebarMenuBadge>
                       ) : null}
@@ -174,18 +186,16 @@ function AppSidebar({
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border/80 p-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip={t("app.logout")}
+              className="text-sidebar-foreground hover:bg-foreground/[0.045] hover:text-foreground"
               onClick={onLogout}
             >
               <LogOut />
               <span>{t("app.logout")}</span>
-              <span className="ml-auto text-[11px] font-mono text-muted-foreground tabular-nums group-data-[collapsible=icon]:hidden">
-                v{appVersion}
-              </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -296,17 +306,17 @@ export function AppLayout() {
         appVersion={appVersion}
       />
 
-      <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-3 backdrop-blur-sm lg:px-5">
-          <div className="flex min-w-0 items-center gap-2">
-            <SidebarTrigger className="-ml-0.5" aria-label={t("app.toggleSidebar")} />
-            <Separator orientation="vertical" className="mr-1 h-4" />
+      <SidebarInset className="min-w-0 overflow-hidden md:shadow-none">
+        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-3 backdrop-blur-md lg:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <SidebarTrigger className="-ml-0.5 text-muted-foreground hover:text-foreground" aria-label={t("app.toggleSidebar")} />
+            <Separator orientation="vertical" className="h-4" />
             <Breadcrumb>
               <BreadcrumbList>
                 {currentGroupKey && location.pathname !== "/" && (
                   <>
                     <BreadcrumbItem className="hidden sm:inline-flex">
-                      <BreadcrumbLink render={<Link to="/" />}>
+                      <BreadcrumbLink render={<Link to="/" />} className="text-muted-foreground hover:text-foreground">
                         {t("app.name")}
                       </BreadcrumbLink>
                     </BreadcrumbItem>
@@ -314,23 +324,27 @@ export function AppLayout() {
                   </>
                 )}
                 <BreadcrumbItem>
-                  <BreadcrumbPage>{t(currentLabelKey)}</BreadcrumbPage>
+                  <BreadcrumbPage className="font-medium tracking-tight">
+                    {t(currentLabelKey)}
+                  </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
           </div>
 
-          <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
             {/* Command palette trigger */}
             <Button
               variant="outline"
               size="sm"
-              className="hidden h-7 gap-2 px-2.5 text-xs font-normal text-muted-foreground sm:inline-flex"
+              className="hidden h-8 min-w-44 justify-between gap-3 rounded-lg bg-muted/40 px-2.5 text-xs font-normal text-muted-foreground shadow-none hover:bg-muted/75 sm:inline-flex"
               onClick={() => setCommandOpen(true)}
             >
-              <Search data-icon="inline-start" />
-              <span>{t("command.trigger")}</span>
-              <Kbd className="ml-1">⌘K</Kbd>
+              <span className="inline-flex items-center gap-1.5">
+                <Search className="size-3.5" />
+                <span>{t("command.trigger")}</span>
+              </span>
+              <Kbd className="bg-background text-[10px]">⌘K</Kbd>
             </Button>
             <Button
               variant="ghost"
@@ -342,6 +356,8 @@ export function AppLayout() {
               <Search />
             </Button>
 
+            <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
+
             {/* Language switcher */}
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -350,7 +366,7 @@ export function AppLayout() {
                     variant="ghost"
                     size="sm"
                     aria-label={t("app.switchLanguage")}
-                    className="h-7 px-2 text-xs"
+                    className="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
                   />
                 }
               >
@@ -363,25 +379,28 @@ export function AppLayout() {
                       : "中文"}
                 </span>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="min-w-36">
                 <DropdownMenuGroup>
                   <DropdownMenuItem
                     onClick={() => setAppLocale("zh")}
-                    className={i18n.language === "zh" ? "font-semibold" : undefined}
+                    className="justify-between"
                   >
-                    简体中文
+                    <span>简体中文</span>
+                    {i18n.language === "zh" && <Check className="size-3.5 text-primary" />}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setAppLocale("ja")}
-                    className={i18n.language === "ja" ? "font-semibold" : undefined}
+                    className="justify-between"
                   >
-                    日本語
+                    <span>日本語</span>
+                    {i18n.language === "ja" && <Check className="size-3.5 text-primary" />}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setAppLocale("en")}
-                    className={i18n.language === "en" ? "font-semibold" : undefined}
+                    className="justify-between"
                   >
-                    English
+                    <span>English</span>
+                    {i18n.language === "en" && <Check className="size-3.5 text-primary" />}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
@@ -394,34 +413,44 @@ export function AppLayout() {
                   <Button
                     variant="ghost"
                     size="icon-sm"
+                    className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
                     aria-label={t("app.toggleTheme")}
                   />
                 }
               >
                 {resolvedTheme === "dark" ? <Moon /> : <Sun />}
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="min-w-36">
                 <DropdownMenuGroup>
                   <DropdownMenuItem
                     onClick={() => setTheme("light")}
-                    className={theme === "light" ? "font-semibold" : undefined}
+                    className="justify-between"
                   >
-                    <Sun />
-                    {t("app.themeLight")}
+                    <span className="inline-flex items-center gap-2">
+                      <Sun />
+                      {t("app.themeLight")}
+                    </span>
+                    {theme === "light" && <Check className="size-3.5 text-primary" />}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setTheme("dark")}
-                    className={theme === "dark" ? "font-semibold" : undefined}
+                    className="justify-between"
                   >
-                    <Moon />
-                    {t("app.themeDark")}
+                    <span className="inline-flex items-center gap-2">
+                      <Moon />
+                      {t("app.themeDark")}
+                    </span>
+                    {theme === "dark" && <Check className="size-3.5 text-primary" />}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setTheme("system")}
-                    className={theme === "system" ? "font-semibold" : undefined}
+                    className="justify-between"
                   >
-                    <Monitor />
-                    {t("app.themeSystem")}
+                    <span className="inline-flex items-center gap-2">
+                      <Monitor />
+                      {t("app.themeSystem")}
+                    </span>
+                    {theme === "system" && <Check className="size-3.5 text-primary" />}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
@@ -432,7 +461,7 @@ export function AppLayout() {
         {pushDryRun && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/35 bg-warning-subtle px-4 py-1.5 text-xs text-warning-subtle-foreground lg:px-6"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning-subtle/85 px-4 py-2 text-xs text-warning-subtle-foreground lg:px-6"
           >
             <div className="flex items-center gap-2 font-medium">
               <FlaskConical className="size-3.5 shrink-0" />
@@ -447,11 +476,11 @@ export function AppLayout() {
           </div>
         )}
 
-        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-5 lg:px-7">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-6 lg:px-8">
           <div key={location.pathname} className="page-enter flex flex-1 flex-col">
             <Outlet />
           </div>
-        </main>
+        </div>
       </SidebarInset>
 
       {commandOpen && (

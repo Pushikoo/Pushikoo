@@ -35,9 +35,9 @@
     "alerts": "Alerts",
     "files": "Files",
     "system": "System",
-    "groupMonitor": "Monitor & Config",
+    "groupMonitor": "Configuration",
     "groupPipeline": "Sync & Schedule",
-    "groupData": "Data & Ops"
+    "groupData": "System Settings"
   },
   "common": {
     "save": "Save",
@@ -137,7 +137,7 @@
     "goHandle": "Review",
     "recentRuns": "Recent flow runs",
     "viewAll": "View all",
-    "pluginHealth": "Plugin status breakdown",
+    "pluginHealth": "Plugin status",
     "duplicateWarning": "Duplicate instance detected"
   },
   "plugins": {
@@ -243,7 +243,16 @@
     "emptyObject": "No configuration fields",
     "validationError": "Validation failed",
     "itemsCount": "{{count}} items",
-    "dictBadge": "Map"
+    "dictBadge": "Map",
+    "nullableEnabled": "Set",
+    "nullableUnset": "Empty",
+    "errorRequired": "This field is required",
+    "errorMinLength": "Must be at least {{min}} characters",
+    "errorMaxLength": "Must be at most {{max}} characters",
+    "errorMinimum": "Must be >= {{min}}",
+    "errorMaximum": "Must be <= {{max}}",
+    "errorType": "Expected type {{type}}",
+    "errorPattern": "Does not match required pattern"
   },
   "flows": {
     "title": "Flows",
@@ -353,7 +362,7 @@
   "executions": {
     "title": "Executions",
     "tabRuns": "Flow runs",
-    "tabItems": "FlowItems",
+    "tabItems": "Sync items",
     "filterFlow": "Flow",
     "filterStatus": "Status",
     "allFlows": "All flows",
@@ -397,7 +406,8 @@
     "itemsIn": "In {{count}}",
     "itemsOut": "Out {{count}}",
     "baselineNote": "Baseline run: IDs were marked read without pushing.",
-    "relatedItems": "FlowItems",
+    "relatedItems": "Related sync items",
+    "deliveryCount": "{{count}} delivery(s)",
     "pushStatus": {
       "pending": "Pending",
       "sending": "Sending",
@@ -437,7 +447,7 @@
     "itemDismissed": "Item dismissed",
     "itemResent": "Resend triggered",
     "emptyRuns": "No flow runs yet",
-    "emptyItems": "No FlowItems found",
+    "emptyItems": "No sync items found",
     "currentNode": "Current node",
     "colItem": "Message preview",
     "noSnapshots": "No snapshots recorded",
@@ -455,7 +465,7 @@
     "colActions": "Actions",
     "detailTitle": "Message Detail",
     "sourceId": "Source ID",
-    "coversIds": "Covers IDs",
+    "coversIds": "Merged IDs",
     "originalLinks": "Original URLs",
     "tabRendered": "Rendered",
     "tabSource": "Markdown source",
@@ -519,8 +529,8 @@
     "title": "Files",
     "filterStatus": "Status",
     "status": {
-      "pending": "pending",
-      "attached": "attached"
+      "pending": "Pending",
+      "attached": "Attached"
     },
     "colFile": "File",
     "colType": "MIME / Dimensions",
@@ -562,9 +572,9 @@
     "warningRetryMaxHours": "Alert retry max window (hours)",
     "runOnStartup": "Run flows on startup",
     "runOnStartupDesc": "Run enabled scheduled flows on startup",
-    "pushDryRun": "Push dry-run mode",
+    "pushDryRun": "Dry Run",
     "pushDryRunDesc": "Record payloads without sending to pushers",
-    "dryRunBanner": "Push dry-run mode is ON: new runs will not send to any real pusher.",
+    "dryRunBanner": "Dry Run is ON: new runs will not send to any real pusher.",
     "dryRunBannerAction": "Manage in System",
     "sectionRegion": "Timezone & Public URL",
     "timezone": "System timezone",

@@ -3,9 +3,14 @@ import { useTranslation } from "react-i18next";
 import {
   Activity,
   AlertTriangle,
+  ArrowUpRight,
   Bell,
+  ChevronRight,
+  Download,
   GitBranch,
   Puzzle,
+  Send,
+  SlidersHorizontal,
   Wrench,
 } from "lucide-react";
 import {
@@ -17,6 +22,7 @@ import {
   useInstancesQuery,
   usePluginsQuery,
 } from "@/api/hooks";
+import type { PluginRole } from "@/api/types";
 import { EmptyState, PageHeader } from "@/components/common/StateViews";
 import {
   PluginStatusBadge,
@@ -27,20 +33,41 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDateTime, formatDurationMs, getIntlLocale } from "@/lib/utils";
+import { cn, formatDateTime, formatDurationMs, getIntlLocale } from "@/lib/utils";
+
+function roleTile(role: PluginRole) {
+  if (role === "getter") {
+    return {
+      icon: <Download className="size-3.5" />,
+      className: "bg-info/12 text-info ring-info/20",
+    };
+  }
+  if (role === "processer") {
+    return {
+      icon: <SlidersHorizontal className="size-3.5" />,
+      className: "bg-secondary text-secondary-foreground ring-border",
+    };
+  }
+  return {
+    icon: <Send className="size-3.5" />,
+    className: "bg-primary/12 text-primary ring-primary/20",
+  };
+}
 
 function OverviewSkeleton() {
   return (
     <div className="flex flex-col gap-5" role="status" aria-live="polite">
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-6 w-36" />
-        <Skeleton className="h-4 w-72 max-w-full" />
+        <Skeleton className="h-7 w-36" />
       </div>
-      <div className="grid grid-cols-2 divide-y rounded-xl border bg-card sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="flex flex-col gap-2 p-4">
-            <Skeleton className="h-3.5 w-20" />
-            <Skeleton className="h-7 w-16" />
+          <div key={i} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="size-8 rounded-lg" />
+            </div>
+            <Skeleton className="h-8 w-20" />
             <Skeleton className="h-3 w-28" />
           </div>
         ))}
@@ -129,121 +156,199 @@ export function OverviewPage() {
     );
   }
   const hasPluginIssues = pluginIssueParts.length > 0;
-  const hasAttention = uncertainItems.length + failedItems.length > 0;
+  const attentionTotal = uncertainItems.length + failedItems.length;
+  const hasAttention = attentionTotal > 0;
+
+  const totalPlugins = Math.max(plugins.length, 1);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title={t("overview.title")} />
 
-      {/* Unified hairline KPI strip */}
-      <section className="grid grid-cols-2 divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      {/* 4 elevated modern KPI stat cards */}
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <Link
           to="/plugins"
-          className="flex flex-col gap-1.5 p-4 transition-colors hover:bg-muted/40"
+          className="group shadow-card relative flex flex-col justify-between gap-3 rounded-xl border border-card-border bg-card p-4 transition-all hover:border-primary/45 hover:shadow-md"
         >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>{t("overview.pluginsOnline")}</span>
-            <Puzzle className="size-3.5" aria-hidden="true" />
-          </div>
-          <div className="text-2xl font-semibold tracking-tight tabular-nums">
-            {onlineCount}
-            <span className="text-base font-normal text-muted-foreground">
-              {" "}/ {plugins.length}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("overview.pluginsOnline")}
+            </span>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/15 transition-colors group-hover:bg-primary/15">
+              <Puzzle className="size-4" aria-hidden="true" />
             </span>
           </div>
-          {hasPluginIssues ? (
-            <span className="text-xs text-warning-subtle-foreground tabular-nums">
-              {pluginIssueParts.join(" · ")}
-            </span>
-          ) : plugins.length > 0 ? (
-            <span className="text-xs text-muted-foreground">
-              {t("overview.allOnline")}
-            </span>
-          ) : null}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-baseline gap-1.5 tabular-nums">
+              <span className="text-[28px] leading-none font-semibold tracking-[-0.03em]">
+                {onlineCount}
+              </span>
+              <span className="text-sm font-normal text-muted-foreground">
+                / {plugins.length}
+              </span>
+            </div>
+            {plugins.length > 0 && (
+              <div
+                className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                aria-hidden="true"
+              >
+                {onlineCount > 0 && (
+                  <div
+                    className="h-full bg-success transition-all"
+                    style={{ width: `${(onlineCount / totalPlugins) * 100}%` }}
+                  />
+                )}
+                {incompatibleCount > 0 && (
+                  <div
+                    className="h-full bg-warning transition-all"
+                    style={{ width: `${(incompatibleCount / totalPlugins) * 100}%` }}
+                  />
+                )}
+                {offlineCount > 0 && (
+                  <div
+                    className="h-full bg-destructive transition-all"
+                    style={{ width: `${(offlineCount / totalPlugins) * 100}%` }}
+                  />
+                )}
+              </div>
+            )}
+            {hasPluginIssues ? (
+              <span className="truncate text-xs text-warning-subtle-foreground tabular-nums">
+                {pluginIssueParts.join(" · ")}
+              </span>
+            ) : plugins.length > 0 ? (
+              <span className="text-xs text-success">
+                {t("overview.allOnline")}
+              </span>
+            ) : null}
+          </div>
         </Link>
 
         <Link
           to="/flows"
-          className="flex flex-col gap-1.5 p-4 transition-colors hover:bg-muted/40"
+          className="group shadow-card relative flex flex-col justify-between gap-3 rounded-xl border border-card-border bg-card p-4 transition-all hover:border-info/45 hover:shadow-md"
         >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>{t("overview.activeFlows")}</span>
-            <GitBranch className="size-3.5" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("overview.activeFlows")}
+            </span>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-info/10 text-info ring-1 ring-inset ring-info/15 transition-colors group-hover:bg-info/15">
+              <GitBranch className="size-4" aria-hidden="true" />
+            </span>
           </div>
-          <div className="text-2xl font-semibold tracking-tight tabular-nums">
-            {flows.length}
+          <div className="flex flex-col gap-1.5">
+            <div className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+              {flows.length}
+            </div>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {t("overview.enabledCrons", { count: enabledCrons })}
+            </span>
           </div>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {t("overview.enabledCrons", { count: enabledCrons })}
-          </span>
         </Link>
 
         <Link
           to="/executions?tab=items"
-          className="flex flex-col gap-1.5 p-4 transition-colors hover:bg-muted/40"
-        >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>{t("overview.attentionItems")}</span>
-            <Activity className="size-3.5" aria-hidden="true" />
-          </div>
-          <div
-            className={
-              hasAttention
-                ? "text-2xl font-semibold tracking-tight text-destructive tabular-nums"
-                : "text-2xl font-semibold tracking-tight tabular-nums"
-            }
-          >
-            {uncertainItems.length + failedItems.length}
-          </div>
-          {hasAttention && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {t("overview.attentionDetail", {
-                uncertain: uncertainItems.length,
-                failed: failedItems.length,
-              })}
-            </span>
+          className={cn(
+            "group shadow-card relative flex flex-col justify-between gap-3 rounded-xl border border-card-border bg-card p-4 transition-all hover:shadow-md",
+            hasAttention ? "hover:border-destructive/45" : "hover:border-foreground/20",
           )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("overview.attentionItems")}
+            </span>
+            <span
+              className={cn(
+                "flex size-8 items-center justify-center rounded-lg ring-1 ring-inset transition-colors",
+                hasAttention
+                  ? "bg-destructive/10 text-destructive ring-destructive/20"
+                  : "bg-muted text-muted-foreground ring-border",
+              )}
+            >
+              <Activity className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <div
+              className={cn(
+                "text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums",
+                hasAttention && "text-destructive",
+              )}
+            >
+              {attentionTotal}
+            </div>
+            {hasAttention ? (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {t("overview.attentionDetail", {
+                  uncertain: uncertainItems.length,
+                  failed: failedItems.length,
+                })}
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground">—</span>
+            )}
+          </div>
         </Link>
 
         <Link
           to="/alerts"
-          className="flex flex-col gap-1.5 p-4 transition-colors hover:bg-muted/40"
-        >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>{t("overview.recentAlerts")}</span>
-            <Bell className="size-3.5" aria-hidden="true" />
-          </div>
-          <div className="text-2xl font-semibold tracking-tight tabular-nums">
-            {alerts.length}
-          </div>
-          {failedDeliveries > 0 && (
-            <span className="text-xs text-destructive tabular-nums">
-              {t("overview.deliveryFailed", { count: failedDeliveries })}
-            </span>
+          className={cn(
+            "group shadow-card relative flex flex-col justify-between gap-3 rounded-xl border border-card-border bg-card p-4 transition-all hover:shadow-md",
+            failedDeliveries > 0 ? "hover:border-warning/50" : "hover:border-foreground/20",
           )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("overview.recentAlerts")}
+            </span>
+            <span
+              className={cn(
+                "flex size-8 items-center justify-center rounded-lg ring-1 ring-inset transition-colors",
+                failedDeliveries > 0
+                  ? "bg-warning-subtle text-warning-subtle-foreground ring-warning/25"
+                  : "bg-muted text-muted-foreground ring-border",
+              )}
+            >
+              <Bell className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <div className="text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+              {alerts.length}
+            </div>
+            {failedDeliveries > 0 ? (
+              <span className="text-xs font-medium text-destructive tabular-nums">
+                {t("overview.deliveryFailed", { count: failedDeliveries })}
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground">—</span>
+            )}
+          </div>
         </Link>
       </section>
 
-      {/* Actionable banners (only rendered when anomalies exist) */}
+      {/* Compact left-accented actionable banners */}
       {(needsFix.length > 0 ||
         uncertainItems.length > 0 ||
         duplicatePlugins.length > 0) && (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           {uncertainItems.length > 0 && (
             <Alert variant="warning">
               <AlertTriangle />
-              <AlertTitle className="tabular-nums">
+              <AlertTitle className="text-[13px] tabular-nums">
                 {t("overview.uncertainTitle")} ({uncertainItems.length})
               </AlertTitle>
               <AlertDescription>{t("overview.uncertainDesc")}</AlertDescription>
               <AlertAction>
                 <Button
-                  size="sm"
+                  size="xs"
                   variant="outline"
                   nativeButton={false}
                   render={<Link to="/executions?tab=items&status=uncertain" />}
                 >
                   {t("overview.goHandle")}
+                  <ArrowUpRight data-icon="inline-end" />
                 </Button>
               </AlertAction>
             </Alert>
@@ -252,23 +357,24 @@ export function OverviewPage() {
           {needsFix.length > 0 && (
             <Alert variant="warning">
               <Wrench />
-              <AlertTitle className="tabular-nums">
+              <AlertTitle className="text-[13px] tabular-nums">
                 {t("overview.needsFixTitle")} ({needsFix.length})
               </AlertTitle>
               <AlertDescription>
                 {t("overview.needsFixDesc")}{" "}
-                <span className="font-mono">
+                <span className="rounded bg-background/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground ring-1 ring-border/70">
                   {needsFix.map((i) => i.identifier).join(", ")}
                 </span>
               </AlertDescription>
               <AlertAction>
                 <Button
-                  size="sm"
+                  size="xs"
                   variant="outline"
                   nativeButton={false}
                   render={<Link to="/instances?needsFix=1" />}
                 >
                   {t("overview.goFix")}
+                  <ArrowUpRight data-icon="inline-end" />
                 </Button>
               </AlertAction>
             </Alert>
@@ -277,18 +383,21 @@ export function OverviewPage() {
           {duplicatePlugins.length > 0 && (
             <Alert variant="destructive">
               <AlertTriangle />
-              <AlertTitle>{t("overview.duplicateWarning")}</AlertTitle>
-              <AlertDescription className="font-mono">
+              <AlertTitle className="text-[13px]">
+                {t("overview.duplicateWarning")}
+              </AlertTitle>
+              <AlertDescription className="font-mono text-xs text-foreground">
                 {duplicatePlugins.map((p) => p.name).join(", ")}
               </AlertDescription>
               <AlertAction>
                 <Button
-                  size="sm"
+                  size="xs"
                   variant="outline"
                   nativeButton={false}
                   render={<Link to="/plugins" />}
                 >
                   {t("common.view")}
+                  <ArrowUpRight data-icon="inline-end" />
                 </Button>
               </AlertAction>
             </Alert>
@@ -296,54 +405,62 @@ export function OverviewPage() {
         </div>
       )}
 
-      {/* Lower two-column summary */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      {/* Lower two-column balanced summary */}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <Card className="gap-0 py-0">
-          <CardHeader className="border-b py-3.5">
-            <CardTitle className="text-sm">{t("overview.recentRuns")}</CardTitle>
+          <CardHeader className="items-center border-b border-border/55 bg-muted/20 py-3.5">
+            <CardTitle className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <Activity className="size-4 text-muted-foreground" />
+              {t("overview.recentRuns")}
+            </CardTitle>
             <CardAction>
               <Button
                 variant="ghost"
                 size="xs"
+                className="text-muted-foreground hover:text-foreground"
                 nativeButton={false}
                 render={<Link to="/executions" />}
               >
                 {t("overview.viewAll")}
+                <ChevronRight data-icon="inline-end" />
               </Button>
             </CardAction>
           </CardHeader>
           <CardContent className="p-0">
             {runs.length === 0 ? (
-              <EmptyState title={t("executions.emptyRuns")} className="py-8" />
+              <EmptyState title={t("executions.emptyRuns")} className="py-10" />
             ) : (
-              <div className="flex flex-col divide-y">
-                {runs.slice(0, 5).map((run) => (
+              <div className="flex flex-col divide-y divide-border/50">
+                {runs.slice(0, 6).map((run) => (
                   <Link
                     key={run.id}
                     to="/executions"
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+                    className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
                   >
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium">
+                        <span className="truncate text-[13.5px] font-medium group-hover:text-primary transition-colors">
                           {run.flow_name}
                         </span>
                         {run.kind !== "scheduled" && (
-                          <Badge variant="muted">
+                          <Badge variant="muted" className="h-4.5 px-1.5 text-[10px]">
                             {t(`executions.runKind.${run.kind}`)}
                           </Badge>
                         )}
                       </div>
-                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                         {formatDateTime(
                           run.started_at,
                           getIntlLocale(i18n.language),
                         )}
-                        {"  "}
+                        <span className="mx-1.5 opacity-40">·</span>
                         {formatDurationMs(run.duration_ms)}
                       </span>
                     </div>
-                    <RunStatusBadge status={run.status} />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <RunStatusBadge status={run.status} />
+                      <ChevronRight className="size-3.5 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
+                    </div>
                   </Link>
                 ))}
               </div>
@@ -352,42 +469,62 @@ export function OverviewPage() {
         </Card>
 
         <Card className="gap-0 py-0">
-          <CardHeader className="border-b py-3.5">
-            <CardTitle className="text-sm">{t("overview.pluginHealth")}</CardTitle>
+          <CardHeader className="items-center border-b border-border/55 bg-muted/20 py-3.5">
+            <CardTitle className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <Puzzle className="size-4 text-muted-foreground" />
+              {t("overview.pluginHealth")}
+            </CardTitle>
             <CardAction>
               <Button
                 variant="ghost"
                 size="xs"
+                className="text-muted-foreground hover:text-foreground"
                 nativeButton={false}
                 render={<Link to="/plugins" />}
               >
                 {t("overview.viewAll")}
+                <ChevronRight data-icon="inline-end" />
               </Button>
             </CardAction>
           </CardHeader>
           <CardContent className="p-0">
             {plugins.length === 0 ? (
-              <EmptyState title={t("plugins.emptyTitle")} className="py-8" />
+              <EmptyState title={t("plugins.emptyTitle")} className="py-10" />
             ) : (
-              <div className="flex flex-col divide-y">
-                {plugins.slice(0, 6).map((plugin) => (
-                  <div
-                    key={plugin.name}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5"
-                  >
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="truncate font-mono text-xs font-medium">
-                        {plugin.name}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        {plugin.version ? `v${plugin.version}` : "—"}
-                        {"  "}
-                        {t(`roles.${plugin.role}`)}
-                      </span>
-                    </div>
-                    <PluginStatusBadge status={plugin.status} />
-                  </div>
-                ))}
+              <div className="flex flex-col divide-y divide-border/50">
+                {plugins.slice(0, 6).map((plugin) => {
+                  const tile = roleTile(plugin.role);
+                  return (
+                    <Link
+                      key={plugin.name}
+                      to={`/plugins?q=${encodeURIComponent(plugin.name)}`}
+                      className="group flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={cn(
+                            "flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+                            tile.className,
+                          )}
+                          aria-hidden="true"
+                        >
+                          {tile.icon}
+                        </span>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="truncate font-mono text-xs font-medium group-hover:text-primary transition-colors">
+                            {plugin.name}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                            {plugin.version ? `v${plugin.version}` : "—"}
+                            <span className="mx-1.5 opacity-40">·</span>
+                            {t(`roles.${plugin.role}`)}
+                          </span>
+                        </div>
+                      </div>
+                      <PluginStatusBadge status={plugin.status} />
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </CardContent>

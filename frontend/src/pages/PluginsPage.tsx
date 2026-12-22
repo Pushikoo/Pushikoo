@@ -4,11 +4,14 @@ import { useTranslation } from "react-i18next";
 import {
   Activity,
   AlertTriangle,
+  Download,
   ExternalLink,
   Puzzle,
   RefreshCw,
   Search,
+  Send,
   Settings2,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { toast } from "@/components/ui/toast";
@@ -152,58 +155,65 @@ export function PluginsPage() {
         }
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <InputGroup className="sm:max-w-xs">
-          <InputGroupAddon align="inline-start">
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("plugins.searchPlaceholder")}
-          />
-        </InputGroup>
-        <div className="flex gap-2">
-          <Select
-            items={roleItems}
-            value={roleFilter}
-            onValueChange={(v) => v && setRoleFilter(v as "all" | PluginRole)}
-          >
-            <SelectTrigger className="w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {roleItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <InputGroup className="h-9 rounded-lg bg-card sm:max-w-xs">
+            <InputGroupAddon align="inline-start">
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("plugins.searchPlaceholder")}
+            />
+          </InputGroup>
+          <div className="flex gap-2">
+            <Select
+              items={roleItems}
+              value={roleFilter}
+              onValueChange={(v) => v && setRoleFilter(v as "all" | PluginRole)}
+            >
+              <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {roleItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
-          <Select
-            items={statusItems}
-            value={statusFilter}
-            onValueChange={(v) =>
-              v && setStatusFilter(v as "all" | PluginStatus)
-            }
-          >
-            <SelectTrigger className="w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {statusItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+            <Select
+              items={statusItems}
+              value={statusFilter}
+              onValueChange={(v) =>
+                v && setStatusFilter(v as "all" | PluginStatus)
+              }
+            >
+              <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {statusItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
+        {(pluginsQuery.data ?? []).length > 0 && (
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            {filtered.length} / {pluginsQuery.data?.length ?? 0}
+          </span>
+        )}
       </div>
 
       <Card className="gap-0 py-0">
@@ -245,75 +255,100 @@ export function PluginsPage() {
                 <TableRow
                   key={plugin.name}
                   className={cn(
-                    plugin.needs_config_fix && "bg-warning-subtle/40 hover:bg-warning-subtle/60",
+                    plugin.needs_config_fix &&
+                      "shadow-[inset_3px_0_0_var(--warning)] bg-warning-subtle/30 hover:bg-warning-subtle/45",
+                    !plugin.needs_config_fix &&
+                      plugin.duplicate_instance &&
+                      "shadow-[inset_3px_0_0_var(--destructive)]",
                   )}
                 >
                   <TableCell className="pl-4 whitespace-normal">
-                    <div className="flex max-w-80 min-w-44 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-xs font-semibold">
-                          {plugin.name}
-                        </span>
-                        {!plugin.registered && (
-                          <Badge variant="warning">
-                            {t("plugins.unregisteredBadge")}
-                          </Badge>
+                    <div className="flex max-w-96 min-w-44 items-start gap-3">
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+                          plugin.role === "getter"
+                            ? "bg-info/10 text-info ring-info/20"
+                            : plugin.role === "processer"
+                              ? "bg-secondary text-secondary-foreground ring-border"
+                              : "bg-primary/10 text-primary ring-primary/20",
                         )}
-                        {plugin.needs_config_fix && (
-                          <Badge variant="warning">
-                            <AlertTriangle />
-                            {t("instances.needsFixBadge")}
-                          </Badge>
+                        aria-hidden="true"
+                      >
+                        {plugin.role === "getter" ? (
+                          <Download className="size-4" />
+                        ) : plugin.role === "processer" ? (
+                          <SlidersHorizontal className="size-4" />
+                        ) : (
+                          <Send className="size-4" />
+                        )}
+                      </span>
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[12.5px] font-semibold">
+                            {plugin.name}
+                          </span>
+                          {!plugin.registered && (
+                            <Badge variant="warning">
+                              {t("plugins.unregisteredBadge")}
+                            </Badge>
+                          )}
+                          {plugin.needs_config_fix && (
+                            <Badge variant="warning">
+                              <AlertTriangle />
+                              {t("instances.needsFixBadge")}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {plugin.url ?? "—"}
+                          <span className="mx-1.5 opacity-40">·</span>
+                          {t("plugins.instanceCount", {
+                            count: plugin.instance_count,
+                          })}
+                        </span>
+                        {plugin.needs_config_fix &&
+                          plugin.config_errors.length > 0 && (
+                            <span className="font-mono text-[11px] text-destructive">
+                              {plugin.config_errors.join("; ")}
+                            </span>
+                          )}
+                        {plugin.duplicate_instance && (
+                          <div className="flex items-start gap-1.5 rounded-md border border-destructive/20 border-l-2 border-l-destructive bg-destructive/6 px-2.5 py-1 text-[11px] leading-snug text-destructive">
+                            <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+                            <span>{t("plugins.duplicateAlert")}</span>
+                          </div>
+                        )}
+                        {plugin.status === "incompatible" && (
+                          <div className="flex items-start gap-1.5 rounded-md border border-warning/25 border-l-2 border-l-warning bg-warning-subtle/75 px-2.5 py-1 text-[11px] leading-snug text-warning-subtle-foreground">
+                            <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+                            <span>
+                              {t("plugins.incompatibleAlert", {
+                                plugin: plugin.protocol_version,
+                                host: plugin.host_protocol_version,
+                              })}
+                            </span>
+                          </div>
+                        )}
+                        {(plugin.in_flight_calls ?? []).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <Badge variant="info">
+                              <Activity className="animate-pulse" />
+                              {t("plugins.inFlightCalls", {
+                                count: (plugin.in_flight_calls ?? []).length,
+                              })}
+                            </Badge>
+                            {(plugin.in_flight_calls ?? []).map((c) => (
+                              <span
+                                key={c.call_id}
+                                className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+                              >
+                                {c.call_id} · {c.instance_identifier}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
-                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                        {plugin.url ?? "—"}
-                        {"  "}
-                        {t("plugins.instanceCount", {
-                          count: plugin.instance_count,
-                        })}
-                      </span>
-                      {plugin.needs_config_fix &&
-                        plugin.config_errors.length > 0 && (
-                          <span className="font-mono text-[11px] text-destructive">
-                            {plugin.config_errors.join("; ")}
-                          </span>
-                        )}
-                      {plugin.duplicate_instance && (
-                        <div className="flex items-start gap-1.5 rounded-md bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
-                          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                          <span>{t("plugins.duplicateAlert")}</span>
-                        </div>
-                      )}
-                      {plugin.status === "incompatible" && (
-                        <div className="flex items-start gap-1.5 rounded-md bg-warning-subtle px-2 py-1 text-[11px] text-warning-subtle-foreground">
-                          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                          <span>
-                            {t("plugins.incompatibleAlert", {
-                              plugin: plugin.protocol_version,
-                              host: plugin.host_protocol_version,
-                            })}
-                          </span>
-                        </div>
-                      )}
-                      {(plugin.in_flight_calls ?? []).length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          <Badge variant="info">
-                            <Activity className="animate-pulse" />
-                            {t("plugins.inFlightCalls", {
-                              count: (plugin.in_flight_calls ?? []).length,
-                            })}
-                          </Badge>
-                          {(plugin.in_flight_calls ?? []).map((c) => (
-                            <span
-                              key={c.call_id}
-                              className="font-mono text-[11px] text-muted-foreground"
-                            >
-                              {c.call_id} {c.instance_identifier}
-                            </span>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -516,13 +551,15 @@ function PluginConfigDialog({
         ) : (
           plugin &&
           schema && (
-            <ScrollArea className="max-h-[60vh] pr-3">
-              <JsonSchemaForm
-                schema={schema}
-                value={draft}
-                onChange={setDraft}
-                setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
-              />
+            <ScrollArea className="-mx-4 -mb-4 max-h-[64vh] border-t border-border/60 bg-background/40">
+              <div className="px-5 py-4">
+                <JsonSchemaForm
+                  schema={schema}
+                  value={draft}
+                  onChange={setDraft}
+                  setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
+                />
+              </div>
             </ScrollArea>
           )
         )}

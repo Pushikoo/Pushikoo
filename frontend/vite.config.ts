@@ -26,6 +26,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (!id.includes("node_modules")) return undefined;
+            if (id.includes("@rjsf") || id.includes("ajv")) return "vendor-rjsf";
             if (id.includes("cronstrue")) return "vendor-cron";
             if (id.includes("markdown-it")) return "vendor-markdown";
             if (id.includes("@dnd-kit")) return "vendor-dnd";

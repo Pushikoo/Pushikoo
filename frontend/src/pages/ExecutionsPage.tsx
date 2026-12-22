@@ -70,13 +70,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
   Table,
   TableBody,
   TableCell,
@@ -262,7 +255,7 @@ export function ExecutionsPage() {
               value={flowFilter}
               onValueChange={(v) => v && setFlowFilter(v)}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="h-9 w-48 rounded-lg bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -284,7 +277,7 @@ export function ExecutionsPage() {
                   v && setRunStatusFilter(v as "all" | FlowRunStatus)
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -305,7 +298,7 @@ export function ExecutionsPage() {
                   v && setItemStatusFilter(v as "all" | FlowItemStatus)
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -463,8 +456,10 @@ export function ExecutionsPage() {
                     <TableRow
                       key={item.id}
                       className={cn(
-                        item.status === "uncertain" && "bg-warning-subtle/40",
-                        item.status === "failed" && "bg-destructive/5",
+                        item.status === "uncertain" &&
+                          "shadow-[inset_3px_0_0_var(--warning)] bg-warning-subtle/30 hover:bg-warning-subtle/45",
+                        item.status === "failed" &&
+                          "shadow-[inset_3px_0_0_var(--destructive)] bg-destructive/4 hover:bg-destructive/8",
                       )}
                     >
                       <TableCell className="pl-4 whitespace-normal">
@@ -618,8 +613,8 @@ export function ExecutionsPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Run Detail Sheet */}
-      <RunDetailSheet
+      {/* Run Detail Dialog */}
+      <RunDetailDialog
         run={selectedRun}
         onClose={() => setSelectedRun(null)}
         onInspectItem={(item) => {
@@ -668,7 +663,7 @@ export function ExecutionsPage() {
   );
 }
 
-function RunDetailSheet({
+function RunDetailDialog({
   run,
   onClose,
   onInspectItem,
@@ -690,23 +685,23 @@ function RunDetailSheet({
   };
 
   return (
-    <Sheet open={Boolean(run)} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full sm:max-w-xl">
-        <SheetHeader>
-          <SheetTitle className="flex flex-wrap items-center gap-2">
+    <Dialog open={Boolean(run)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex flex-wrap items-center gap-2">
             <span>{t("executions.runDetailTitle")}</span>
             {run && <RunStatusBadge status={run.status} />}
-          </SheetTitle>
+          </DialogTitle>
           {run && (
-            <SheetDescription className="flex flex-col gap-1 tabular-nums">
+            <DialogDescription className="flex flex-col gap-1 tabular-nums">
               <span>
                 {run.flow_name}
-                {"  "}
+                <span className="mx-1.5 opacity-40">·</span>
                 {formatDateTime(
                   run.started_at,
                   getIntlLocale(i18n.language),
                 )}
-                {"  "}
+                <span className="mx-1.5 opacity-40">·</span>
                 {t("executions.durationLabel", {
                   duration: formatDurationMs(run.duration_ms),
                 })}
@@ -723,13 +718,13 @@ function RunDetailSheet({
                   <Copy />
                 </Button>
               </span>
-            </SheetDescription>
+            </DialogDescription>
           )}
-        </SheetHeader>
+        </DialogHeader>
 
         {run && (
-          <ScrollArea className="flex-1 px-4 pb-4">
-            <div className="flex flex-col gap-5">
+          <ScrollArea className="-mx-4 -mb-4 max-h-[68vh] border-t border-border/60 bg-background/40">
+            <div className="flex min-w-0 flex-col gap-5 px-5 py-4">
               {run.is_baseline && (
                 <Alert variant="info">
                   <AlertDescription>
@@ -739,15 +734,30 @@ function RunDetailSheet({
               )}
 
               <div className="flex flex-col gap-2">
-                <h4 className="text-xs font-medium text-muted-foreground">
+                <h4 className="text-xs font-medium tracking-wide text-muted-foreground">
                   {t("executions.nodeTimeline")}
                 </h4>
-                <div className="flex flex-col gap-2">
+                <div className="relative flex flex-col gap-2.5 pl-5 before:absolute before:top-4 before:bottom-4 before:left-[7px] before:w-px before:bg-border">
                   {(run.node_executions ?? []).map((ne) => (
                     <div
                       key={ne.id}
-                      className="flex flex-col gap-1.5 rounded-lg border bg-card p-3"
+                      className="shadow-card relative flex flex-col gap-1.5 rounded-lg border border-card-border bg-card p-3"
                     >
+                      <span
+                        className={cn(
+                          "absolute top-4 -left-[17px] size-2.5 rounded-full ring-4 ring-background",
+                          ne.status === "success"
+                            ? "bg-success"
+                            : ne.status === "failed"
+                              ? "bg-destructive"
+                              : ne.status === "uncertain"
+                                ? "bg-warning"
+                                : ne.status === "running"
+                                  ? "bg-info"
+                                  : "bg-muted-foreground/40",
+                        )}
+                        aria-hidden="true"
+                      />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -786,43 +796,70 @@ function RunDetailSheet({
 
               {(itemsQuery.data ?? []).length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <h4 className="text-xs font-medium text-muted-foreground">
-                    {t("executions.relatedItems")}
-                  </h4>
-                  <div className="flex flex-col divide-y rounded-lg border">
-                    {(itemsQuery.data ?? []).map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2"
-                      >
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="truncate text-xs font-medium">
-                            {item.preview_title}
-                          </span>
-                          <span className="truncate font-mono text-[11px] text-muted-foreground">
-                            {item.current_node_label}
-                          </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-medium tracking-wide text-muted-foreground">
+                      {t("executions.relatedItems")}
+                    </h4>
+                    <Badge variant="muted" className="h-4.5 px-1.5 font-mono text-[10px] tabular-nums">
+                      {(itemsQuery.data ?? []).length}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-card-border bg-card">
+                    {(itemsQuery.data ?? []).map((item) => {
+                      const title =
+                        item.preview_title?.trim() ||
+                        item.preview_excerpt?.trim() ||
+                        t("messages.untitled");
+                      const metaParts = [
+                        item.current_node_label?.trim() || null,
+                        item.deliveries.length > 0
+                          ? t("executions.deliveryCount", {
+                              count: item.deliveries.length,
+                            })
+                          : null,
+                        item.id.slice(0, 8),
+                      ].filter(Boolean);
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-muted/35"
+                        >
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span
+                              className={cn(
+                                "truncate text-[13px] font-medium",
+                                !item.preview_title?.trim() &&
+                                  !item.preview_excerpt?.trim() &&
+                                  "text-muted-foreground",
+                              )}
+                            >
+                              {title}
+                            </span>
+                            <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                              {metaParts.join(" · ")}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <ItemStatusBadge status={item.status} />
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() => onInspectItem(item)}
+                            >
+                              {t("executions.viewSnapshots")}
+                            </Button>
+                          </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <ItemStatusBadge status={item.status} />
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            onClick={() => onInspectItem(item)}
-                          >
-                            {t("executions.viewSnapshots")}
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
             </div>
           </ScrollArea>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -850,8 +887,8 @@ export function SnapshotDialog({
         </DialogHeader>
 
         {item && (
-          <ScrollArea className="max-h-[70vh] pr-3">
-            <div className="flex flex-col gap-5">
+          <ScrollArea className="-mx-4 -mb-4 max-h-[70vh] border-t border-border/60 bg-background/40">
+            <div className="flex min-w-0 flex-col gap-5 px-5 py-4">
               {/* Per-pusher deliveries */}
               <div className="flex flex-col gap-2">
                 <h4 className="text-xs font-medium text-muted-foreground">

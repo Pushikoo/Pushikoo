@@ -52,7 +52,7 @@ describe("AppLayout dry-run banner", () => {
     );
 
     expect(
-      await screen.findByText(/当前已开启「推送空跑模式（Dry Run）」/),
+      await screen.findByText(/当前已开启 Dry Run/),
     ).toBeInTheDocument();
   });
 });

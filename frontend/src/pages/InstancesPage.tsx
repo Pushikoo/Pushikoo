@@ -182,42 +182,49 @@ export function InstancesPage() {
         </Alert>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <InputGroup className="sm:max-w-xs">
-          <InputGroupAddon align="inline-start">
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("instances.searchPlaceholder")}
-          />
-        </InputGroup>
-        <Select
-          items={roleItems}
-          value={roleFilter}
-          onValueChange={(v) => v && setRoleFilter(v as "all" | PluginRole)}
-        >
-          <SelectTrigger className="w-36">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            <SelectGroup>
-              {roleItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <label className="flex cursor-pointer items-center gap-2 pl-1 text-xs text-muted-foreground select-none">
-          <Switch
-            checked={onlyNeedsFix}
-            onCheckedChange={handleToggleNeedsFix}
-          />
-          {t("instances.filterNeedsFix")}
-        </label>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <InputGroup className="h-9 rounded-lg bg-card sm:max-w-xs">
+            <InputGroupAddon align="inline-start">
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("instances.searchPlaceholder")}
+            />
+          </InputGroup>
+          <Select
+            items={roleItems}
+            value={roleFilter}
+            onValueChange={(v) => v && setRoleFilter(v as "all" | PluginRole)}
+          >
+            <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              <SelectGroup>
+                {roleItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <label className="flex cursor-pointer items-center gap-2 pl-1 text-xs text-muted-foreground select-none hover:text-foreground transition-colors">
+            <Switch
+              checked={onlyNeedsFix}
+              onCheckedChange={handleToggleNeedsFix}
+            />
+            {t("instances.filterNeedsFix")}
+          </label>
+        </div>
+        {(instancesQuery.data ?? []).length > 0 && (
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            {filtered.length} / {instancesQuery.data?.length ?? 0}
+          </span>
+        )}
       </div>
 
       <Card className="gap-0 py-0">
@@ -257,7 +264,8 @@ export function InstancesPage() {
                 <TableRow
                   key={inst.id}
                   className={cn(
-                    inst.needs_config_fix && "bg-warning-subtle/40 hover:bg-warning-subtle/60",
+                    inst.needs_config_fix &&
+                      "shadow-[inset_3px_0_0_var(--warning)] bg-warning-subtle/30 hover:bg-warning-subtle/45",
                   )}
                 >
                   <TableCell className="pl-4 whitespace-normal">
@@ -613,13 +621,15 @@ function InstanceConfigDialog({
             onRetry={() => void cfgQuery.refetch()}
           />
         ) : plugin && plugin.instance_config_schema ? (
-          <ScrollArea className="max-h-[60vh] pr-3">
-            <JsonSchemaForm
-              schema={plugin.instance_config_schema}
-              value={draft}
-              onChange={setDraft}
-              setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
-            />
+          <ScrollArea className="-mx-4 -mb-4 max-h-[64vh] border-t border-border/60 bg-background/40">
+            <div className="px-5 py-4">
+              <JsonSchemaForm
+                schema={plugin.instance_config_schema}
+                value={draft}
+                onChange={setDraft}
+                setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
+              />
+            </div>
           </ScrollArea>
         ) : (
           <p className="py-6 text-center text-sm text-muted-foreground">

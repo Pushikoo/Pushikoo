@@ -109,7 +109,7 @@ export function FilesPage() {
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-          <InputGroup className="sm:max-w-xs">
+          <InputGroup className="h-9 rounded-lg bg-card sm:max-w-xs">
             <InputGroupAddon align="inline-start">
               <Search />
             </InputGroupAddon>
@@ -126,7 +126,7 @@ export function FilesPage() {
               v && setStatusFilter(v as "all" | FileStatus)
             }
           >
-            <SelectTrigger className="w-44">
+            <SelectTrigger className="h-9 w-44 rounded-lg bg-card">
               <SelectValue />
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false}>
@@ -191,69 +191,73 @@ export function FilesPage() {
             return (
               <Card
                 key={file.id}
-                className="flex flex-col gap-0 overflow-hidden py-0 transition-colors hover:ring-ring/40"
+                className="group flex flex-col gap-0 overflow-hidden py-0 transition-all hover:shadow-md hover:ring-primary/35"
               >
                 <button
                   type="button"
                   onClick={() => setPreviewFile(file)}
-                  className="flex aspect-video cursor-pointer items-center justify-center overflow-hidden bg-muted"
+                  className="relative flex aspect-video cursor-pointer items-center justify-center overflow-hidden border-b border-border/70 bg-muted/60"
                 >
                   {isImg ? (
                     <img
                       src={file.preview_url}
                       alt={file.filename}
-                      className="size-full object-cover"
+                      className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
-                    <FileText className="size-9 text-muted-foreground" />
+                    <FileText className="size-9 text-muted-foreground/80 transition-colors group-hover:text-primary" />
                   )}
+                  <span
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/18"
+                    aria-hidden="true"
+                  >
+                    <span className="flex size-8 scale-90 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow-sm backdrop-blur-sm transition-all group-hover:scale-100 group-hover:opacity-100">
+                      <Eye className="size-4" />
+                    </span>
+                  </span>
                 </button>
-                <CardContent className="flex flex-1 flex-col justify-between gap-2 p-3">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-medium">
+                <CardContent className="flex flex-1 items-start justify-between gap-2 p-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewFile(file)}
+                        className="truncate text-left text-[12.5px] font-medium hover:text-primary transition-colors"
+                      >
                         {file.filename}
-                      </span>
+                      </button>
                       {file.status === "pending" && (
-                        <Badge variant="warning">{file.status}</Badge>
+                        <Badge variant="warning" className="h-4.5 px-1.5 text-[10px]">
+                          {t(`files.status.${file.status}`)}
+                        </Badge>
                       )}
                     </div>
-                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
                       {formatBytes(file.size)}
                       {file.width && file.height
-                        ? `  ${file.width}×${file.height}`
+                        ? ` · ${file.width}×${file.height}`
                         : ""}
-                      {"  "}
+                      {" · "}
                       {t("files.refCount", { count: file.ref_count })}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1 pt-1">
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      className="flex-1"
-                      onClick={() => setPreviewFile(file)}
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          className="shrink-0 text-muted-foreground hover:text-foreground"
+                          aria-label={t("files.copyUri")}
+                          onClick={() => void copyUri(file.id)}
+                        />
+                      }
                     >
-                      <Eye data-icon="inline-start" />
-                      {t("common.view")}
-                    </Button>
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={t("files.copyUri")}
-                            onClick={() => void copyUri(file.id)}
-                          />
-                        }
-                      >
-                        <Copy />
-                      </TooltipTrigger>
-                      <TooltipContent>{t("files.copyUri")}</TooltipContent>
-                    </Tooltip>
-                  </div>
+                      <Copy />
+                    </TooltipTrigger>
+                    <TooltipContent>{t("files.copyUri")}</TooltipContent>
+                  </Tooltip>
                 </CardContent>
               </Card>
             );
@@ -282,7 +286,9 @@ export function FilesPage() {
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm font-medium">{file.filename}</span>
                         {file.status === "pending" && (
-                          <Badge variant="warning">{file.status}</Badge>
+                          <Badge variant="warning">
+                            {t(`files.status.${file.status}`)}
+                          </Badge>
                         )}
                       </div>
                       <span className="font-mono text-[11px] text-muted-foreground">

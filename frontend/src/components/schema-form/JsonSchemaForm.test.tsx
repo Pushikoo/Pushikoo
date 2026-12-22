@@ -135,3 +135,83 @@ describe("JsonSchemaForm writeOnly states", () => {
     expect(overwritten.bots.amiya.token).toBe("fresh-token");
   });
 });
+
+describe("JsonSchemaForm RJSF nested & nullable fields", () => {
+  it("toggles Pydantic-style nullable array and collapses nested object sections", async () => {
+    const user = userEvent.setup();
+    const testGetterSchema: JsonSchema = {
+      type: "object",
+      properties: {
+        mockapi_delay: {
+          type: "number",
+          title: "Mockapi Delay",
+          description: "每次模拟 API 调用的延迟（秒）",
+          minimum: 0,
+        },
+        get_list_option: {
+          type: "object",
+          title: "GetListOption",
+          properties: {
+            ids: {
+              title: "Ids",
+              description: "端到端测试用固定列表；设置后覆盖 count",
+              anyOf: [
+                { type: "array", items: { type: "string" } },
+                { type: "null" },
+              ],
+            },
+            count: {
+              type: "integer",
+              title: "Count",
+              description: "模拟列表长度；增加此值可产生新 ID",
+              minimum: 0,
+            },
+          },
+        },
+      },
+    };
+
+    let latest: unknown = {
+      mockapi_delay: 0.5,
+      get_list_option: { ids: null, count: 5 },
+    };
+
+    function TestGetterHarness() {
+      const [val, setVal] = useState<unknown>(latest);
+      return (
+        <JsonSchemaForm
+          schema={testGetterSchema}
+          value={val}
+          onChange={(next) => {
+            setVal(next);
+            latest = next;
+          }}
+          setSecretPaths={[]}
+        />
+      );
+    }
+
+    render(<TestGetterHarness />);
+
+    // Nested object header is rendered & collapsible
+    expect(screen.getByText("GetListOption")).toBeInTheDocument();
+    // Nullable field displays clean "留空" state (no raw "array | 空值 (null)" switcher)
+    expect(screen.queryByRole("button", { name: "array" })).not.toBeInTheDocument();
+    expect(screen.getByText("留空")).toBeInTheDocument();
+
+    // Toggle Ids on -> initializes empty array and shows "添加项"
+    const toggle = screen.getByRole("switch");
+    await user.click(toggle);
+    expect(screen.getByText("已启用")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "添加项" }));
+    expect(
+      (latest as { get_list_option: { ids: unknown[] } }).get_list_option.ids,
+    ).toHaveLength(1);
+
+    // Toggle Ids back off -> sets null
+    await user.click(toggle);
+    expect(
+      (latest as { get_list_option: { ids: unknown } }).get_list_option.ids,
+    ).toBeNull();
+  });
+});

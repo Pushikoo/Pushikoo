@@ -106,14 +106,9 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-start gap-2">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">
-                    {t("crons.humanReadable")}
-                  </span>
-                  <span className="text-sm font-medium">
-                    {readable || value}
-                  </span>
-                </div>
+                <span className="text-sm font-medium">
+                  {readable || value}
+                </span>
               </div>
               <Badge variant="success">{parsed.fieldCount}</Badge>
             </div>

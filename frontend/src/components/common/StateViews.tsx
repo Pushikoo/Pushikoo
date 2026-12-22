@@ -31,19 +31,19 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 pb-4 sm:flex-row sm:items-start sm:justify-between",
+        "flex flex-col gap-3 pb-5 sm:flex-row sm:items-end sm:justify-between",
         className,
       )}
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-xl font-semibold tracking-[-0.025em] sm:text-[22px]">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="max-w-3xl text-[13px] text-muted-foreground">
+          <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}

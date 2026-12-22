@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   AlertCircle,
-  ArrowRight,
   CheckCircle2,
+  ChevronRight,
   Download,
   GitBranch,
   History,
@@ -189,38 +189,46 @@ export function FlowsPage() {
                     </div>
                   </TableCell>
                   <TableCell className="whitespace-normal">
-                    <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+                    <div className="flex flex-wrap items-center gap-y-2 py-0.5">
                       {flow.nodes.map((nodeId, idx) => {
                         const inst = instanceMap[nodeId];
                         const label = inst
                           ? `${shortPluginName(inst.plugin_name)} / ${inst.identifier}`
                           : nodeId;
-                        const badgeEl = (
-                          <Badge
-                            variant={
-                              inst?.plugin_role === "getter"
-                                ? "info"
-                                : inst?.plugin_role === "processer"
-                                  ? "secondary"
-                                  : "default"
-                            }
-                            className="font-mono"
+                        const roleTone =
+                          inst?.plugin_role === "getter"
+                            ? "border-info/25 bg-info/8 text-info"
+                            : inst?.plugin_role === "processer"
+                              ? "border-border bg-secondary/80 text-secondary-foreground"
+                              : "border-primary/25 bg-primary/8 text-primary";
+                        const chipEl = (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[11.5px] font-medium shadow-[0_1px_1px_0_rgb(15_23_42/0.03)] transition-colors [&>svg]:size-3",
+                              roleTone,
+                            )}
                           >
                             {roleIcon(inst?.plugin_role)}
-                            {label}
-                          </Badge>
+                            <span className="text-foreground/90">{label}</span>
+                          </span>
                         );
                         return (
                           <span
                             key={`${nodeId}-${idx}`}
-                            className="inline-flex items-center gap-1.5"
+                            className="inline-flex items-center"
                           >
+                            {idx > 0 && (
+                              <ChevronRight
+                                className="mx-1 size-3.5 shrink-0 text-muted-foreground/55"
+                                aria-hidden="true"
+                              />
+                            )}
                             {inst ? (
                               <Tooltip>
                                 <TooltipTrigger
                                   render={<span className="inline-flex cursor-default" />}
                                 >
-                                  {badgeEl}
+                                  {chipEl}
                                 </TooltipTrigger>
                                 <TooltipContent>
                                   <span className="font-mono text-xs">
@@ -229,13 +237,7 @@ export function FlowsPage() {
                                 </TooltipContent>
                               </Tooltip>
                             ) : (
-                              badgeEl
-                            )}
-                            {idx < flow.nodes.length - 1 && (
-                              <ArrowRight
-                                className="size-3 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                              />
+                              chipEl
                             )}
                           </span>
                         );
@@ -418,8 +420,8 @@ function FlowEditorDialog({
           <DialogDescription>{t("flows.baselineHint")}</DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[65vh] pr-3">
-          <div className="flex flex-col gap-5">
+        <ScrollArea className="-mx-4 -mb-4 max-h-[68vh] border-t border-border/60 bg-background/40">
+          <div className="flex flex-col gap-5 px-5 py-4">
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="flow-name">{t("flows.flowName")}</FieldLabel>

@@ -3,17 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+  "group/alert relative grid w-full gap-0.5 rounded-lg border border-l-[3px] px-3.5 py-2.5 text-left text-[13px] has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-20 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2 *:[svg]:mt-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-card text-card-foreground",
+        default: "bg-card text-card-foreground border-l-foreground/25 shadow-card",
         warning:
-          "border-warning/35 bg-warning-subtle text-warning-subtle-foreground *:data-[slot=alert-description]:text-warning-subtle-foreground/85 *:[svg]:text-warning-subtle-foreground",
+          "border-border/80 border-l-warning bg-warning-subtle/75 text-foreground *:data-[slot=alert-title]:text-warning-subtle-foreground *:data-[slot=alert-description]:text-muted-foreground *:[svg]:text-warning-subtle-foreground dark:border-warning/20 dark:border-l-warning dark:bg-warning-subtle/55",
         info:
-          "border-info/30 bg-info/10 text-foreground *:data-[slot=alert-description]:text-muted-foreground *:[svg]:text-info",
+          "border-border/80 border-l-info bg-info/6 text-foreground *:data-[slot=alert-title]:text-info *:data-[slot=alert-description]:text-muted-foreground *:[svg]:text-info dark:border-info/20 dark:border-l-info dark:bg-info/10",
         destructive:
-          "border-destructive/30 bg-destructive/8 text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
+          "border-border/80 border-l-destructive bg-destructive/6 text-foreground *:data-[slot=alert-title]:text-destructive *:data-[slot=alert-description]:text-muted-foreground *:[svg]:text-destructive dark:border-destructive/20 dark:border-l-destructive dark:bg-destructive/10",
       },
     },
     defaultVariants: {
@@ -58,7 +58,7 @@ function AlertDescription({
     <div
       data-slot="alert-description"
       className={cn(
-        "text-sm text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
+        "text-xs leading-relaxed text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
         className
       )}
       {...props}
@@ -70,7 +70,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-action"
-      className={cn("absolute top-2 right-2", className)}
+      className={cn("absolute top-1/2 right-3 -translate-y-1/2", className)}
       {...props}
     />
   )

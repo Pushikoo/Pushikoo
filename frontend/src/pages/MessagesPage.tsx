@@ -116,37 +116,44 @@ export function MessagesPage() {
         }
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <InputGroup className="sm:max-w-xs">
-          <InputGroupAddon align="inline-start">
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("messages.searchPlaceholder")}
-          />
-        </InputGroup>
-        <Select
-          items={getterItems}
-          value={getterFilter}
-          onValueChange={(v) => v && setGetterFilter(v)}
-        >
-          <SelectTrigger className="w-60">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            <SelectGroup>
-              {getterItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  <span className="truncate font-mono text-xs">
-                    {item.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <InputGroup className="h-9 rounded-lg bg-card sm:max-w-xs">
+            <InputGroupAddon align="inline-start">
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("messages.searchPlaceholder")}
+            />
+          </InputGroup>
+          <Select
+            items={getterItems}
+            value={getterFilter}
+            onValueChange={(v) => v && setGetterFilter(v)}
+          >
+            <SelectTrigger className="h-9 w-60 rounded-lg bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              <SelectGroup>
+                {getterItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    <span className="truncate font-mono text-xs">
+                      {item.label}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+        {messages.length > 0 && (
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            {messages.length}
+          </span>
+        )}
       </div>
 
       <Card className="gap-0 py-0">
@@ -328,13 +335,13 @@ function MessageDetailDialog({
         </DialogHeader>
 
         {message && (
-          <ScrollArea className="max-h-[65vh] pr-3">
-            <div className="flex flex-col gap-4">
+          <ScrollArea className="-mx-4 -mb-4 max-h-[68vh] border-t border-border/60 bg-background/40">
+            <div className="flex flex-col gap-4 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Badge variant="muted" className="font-mono">
                   {t("messages.sourceId")}: {message.source_id}
                 </Badge>
-                {message.covers.length > 0 && (
+                {message.covers.some((id) => id !== message.source_id) && (
                   <Badge variant="outline" className="font-mono">
                     {t("messages.coversIds")}: {message.covers.join(", ")}
                   </Badge>

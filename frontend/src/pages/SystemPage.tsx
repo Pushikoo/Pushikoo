@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { FlaskConical, Save, Trash2 } from "lucide-react";
+import { Cpu, FlaskConical, Globe, Network, Save, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { isNotImplementedError } from "@/api/errors";
 import {
@@ -228,11 +228,14 @@ export function SystemPage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Network & Proxy */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("system.sectionNetwork")}</CardTitle>
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b border-border/80 bg-muted/20 py-3.5">
+            <CardTitle className="flex items-center gap-2 text-[14px] font-semibold">
+              <Network className="size-4 text-muted-foreground" />
+              {t("system.sectionNetwork")}
+            </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel htmlFor="http_proxy">
@@ -270,11 +273,14 @@ export function SystemPage() {
         </Card>
 
         {/* Timezone & Public URL */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("system.sectionRegion")}</CardTitle>
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b border-border/80 bg-muted/20 py-3.5">
+            <CardTitle className="flex items-center gap-2 text-[14px] font-semibold">
+              <Globe className="size-4 text-muted-foreground" />
+              {t("system.sectionRegion")}
+            </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <FieldGroup className="gap-4">
               <Field>
                 <FieldLabel>{t("system.timezone")}</FieldLabel>
@@ -321,11 +327,14 @@ export function SystemPage() {
         </Card>
 
         {/* Policy */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>{t("system.sectionPolicy")}</CardTitle>
+        <Card className="gap-0 py-0 lg:col-span-2">
+          <CardHeader className="border-b border-border/80 bg-muted/20 py-3.5">
+            <CardTitle className="flex items-center gap-2 text-[14px] font-semibold">
+              <SlidersHorizontal className="size-4 text-muted-foreground" />
+              {t("system.sectionPolicy")}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-5 p-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Field>
                 <FieldLabel htmlFor="article_max_days">
@@ -468,13 +477,16 @@ export function SystemPage() {
         </Card>
 
         {/* Capabilities */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("system.sectionCapabilities")}</CardTitle>
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b border-border/80 bg-muted/20 py-3.5">
+            <CardTitle className="flex items-center gap-2 text-[14px] font-semibold">
+              <Cpu className="size-4 text-muted-foreground" />
+              {t("system.sectionCapabilities")}
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-3 text-xs">
-              <div className="flex flex-col gap-0.5">
+          <CardContent className="p-0">
+            <dl className="divide-y divide-border/70 text-xs">
+              <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                 <dt className="text-muted-foreground">
                   {t("system.capHostVersion")}
                 </dt>
@@ -482,7 +494,7 @@ export function SystemPage() {
                   {caps.host_version}
                 </dd>
               </div>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                 <dt className="text-muted-foreground">
                   {t("system.capProtocol")}
                 </dt>
@@ -490,19 +502,19 @@ export function SystemPage() {
                   v{caps.protocol_version}
                 </dd>
               </div>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                 <dt className="text-muted-foreground">
                   {t("system.capBootId")}
                 </dt>
                 <dd className="font-mono font-medium">{caps.host_boot_id}</dd>
               </div>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                 <dt className="text-muted-foreground">
                   {t("system.capMarkdown")}
                 </dt>
                 <dd className="font-mono font-medium">{caps.markdown}</dd>
               </div>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                 <dt className="text-muted-foreground">
                   {t("system.capMaxUpload")}
                 </dt>
@@ -510,7 +522,7 @@ export function SystemPage() {
                   {formatBytes(caps.max_upload_bytes)}
                 </dd>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5">
                 <Badge variant={caps.ui_proxy_enabled ? "success" : "muted"}>
                   {t("system.capUiProxy")}
                 </Badge>
@@ -523,12 +535,17 @@ export function SystemPage() {
         </Card>
 
         {/* Maintenance */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("system.sectionMaintenance")}</CardTitle>
-            <CardDescription>{t("system.pruneDesc")}</CardDescription>
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b border-border/80 bg-muted/20 py-3.5">
+            <CardTitle className="flex items-center gap-2 text-[14px] font-semibold">
+              <Wrench className="size-4 text-muted-foreground" />
+              {t("system.sectionMaintenance")}
+            </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col items-start gap-3 p-4">
+            <CardDescription className="text-xs leading-relaxed">
+              {t("system.pruneDesc")}
+            </CardDescription>
             <Button
               type="button"
               variant="outline"

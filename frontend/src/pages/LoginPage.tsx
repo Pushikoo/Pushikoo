@@ -80,11 +80,18 @@ export function LoginPage() {
   const tokenError = form.formState.errors.token;
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
-      <div className="fixed top-4 right-4 flex items-center gap-1">
+    <div className="auth-surface relative flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      {/* Floating utility pill */}
+      <div className="shadow-card fixed top-5 right-5 flex items-center gap-0.5 rounded-full border border-border/80 bg-card/80 p-1 backdrop-blur-md">
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="ghost" size="sm" />}
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              />
+            }
           >
             <Languages data-icon="inline-start" />
             {i18n.language === "en"
@@ -119,6 +126,7 @@ export function LoginPage() {
         <Button
           variant="ghost"
           size="icon-sm"
+          className="size-7 rounded-full text-muted-foreground hover:text-foreground"
           aria-label={t("app.toggleTheme")}
           onClick={() =>
             setTheme(resolvedTheme === "dark" ? "light" : "dark")
@@ -128,11 +136,13 @@ export function LoginPage() {
         </Button>
       </div>
 
-      <div className="page-enter flex w-full max-w-sm flex-col gap-5">
-        <div className="flex flex-col items-center gap-2.5 text-center">
-          <BrandMark className="size-11" />
+      <div className="page-enter flex w-full max-w-[390px] flex-col gap-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="flex size-14 items-center justify-center rounded-2xl border border-border/70 bg-card/90 shadow-[0_8px_24px_-10px_rgb(0_0_0/0.16)] backdrop-blur-sm">
+            <BrandMark className="size-10 rounded-[26%]" />
+          </div>
           <div className="flex items-center gap-2">
-            <span className="text-lg font-semibold tracking-tight">
+            <span className="text-xl font-semibold tracking-[-0.03em]">
               {t("app.name")}
             </span>
             {isMockMode() && (
@@ -141,16 +151,18 @@ export function LoginPage() {
           </div>
         </div>
 
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle>{t("login.title")}</CardTitle>
+        <Card className="gap-0 rounded-2xl bg-card/92 py-0 shadow-[0_16px_40px_-20px_rgb(15_23_42/0.18),0_2px_6px_-2px_rgb(15_23_42/0.05)] backdrop-blur-md dark:shadow-[0_24px_48px_-20px_rgb(0_0_0/0.65)]">
+          <CardHeader className="border-b border-border/70 px-6 py-5 text-center">
+            <CardTitle className="text-[15px] font-semibold tracking-[-0.015em]">
+              {t("login.title")}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
+          <CardContent className="flex flex-col gap-5 p-6">
+            <div className="flex flex-col gap-2">
               <Button
                 type="button"
                 size="lg"
-                className="w-full"
+                className="h-10 w-full rounded-xl font-medium"
                 disabled={oidcLogin.isPending || tokenLogin.isPending}
                 onClick={() => void handleOidc()}
               >
@@ -170,7 +182,7 @@ export function LoginPage() {
 
             <div className="flex items-center gap-3">
               <Separator className="flex-1" />
-              <span className="text-xs text-muted-foreground">
+              <span className="text-[11px] font-medium tracking-wide text-muted-foreground">
                 {t("login.divider")}
               </span>
               <Separator className="flex-1" />
@@ -182,10 +194,10 @@ export function LoginPage() {
             >
               <FieldGroup className="gap-3">
                 <Field data-invalid={Boolean(tokenError) || undefined}>
-                  <FieldLabel htmlFor="login-token">
+                  <FieldLabel htmlFor="login-token" className="text-xs font-medium text-muted-foreground">
                     {t("login.tokenLabel")}
                   </FieldLabel>
-                  <InputGroup>
+                  <InputGroup className="h-10 rounded-xl bg-background/80">
                     <InputGroupAddon align="inline-start">
                       <KeyRound />
                     </InputGroupAddon>
@@ -209,7 +221,9 @@ export function LoginPage() {
                   </InputGroup>
                   {tokenError && <FieldError>{tokenError.message}</FieldError>}
                   {isMockMode() && (
-                    <FieldDescription>{t("login.tokenHint")}</FieldDescription>
+                    <FieldDescription className="text-xs">
+                      {t("login.tokenHint")}
+                    </FieldDescription>
                   )}
                 </Field>
               </FieldGroup>
@@ -218,19 +232,19 @@ export function LoginPage() {
                 type="submit"
                 variant="outline"
                 size="lg"
-                className="w-full"
+                className="h-10 w-full rounded-xl font-medium"
                 disabled={tokenLogin.isPending || oidcLogin.isPending}
               >
                 {tokenLogin.isPending && <Spinner data-icon="inline-start" />}
                 {t("login.tokenSubmit")}
               </Button>
             </form>
-
-            <p className="text-center text-xs text-muted-foreground">
-              {t("login.securityNote")}
-            </p>
           </CardContent>
         </Card>
+
+        <p className="px-4 text-center text-xs text-muted-foreground/80">
+          {t("login.securityNote")}
+        </p>
       </div>
     </div>
   );

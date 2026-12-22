@@ -33,3 +33,8 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect() {}
   };
 }
+
+if (typeof window !== "undefined" && typeof window.PointerEvent === "undefined") {
+  // jsdom lacks PointerEvent; Base UI Switch dispatches synthetic pointer clicks
+  window.PointerEvent = MouseEvent as unknown as typeof PointerEvent;
+}

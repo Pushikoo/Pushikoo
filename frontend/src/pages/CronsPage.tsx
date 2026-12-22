@@ -165,11 +165,11 @@ export function CronsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <code className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs">
+                        <code className="rounded-md border border-border/80 bg-muted/60 px-2 py-0.5 font-mono text-[11.5px] font-medium text-foreground">
                           {cron.expression}
                         </code>
                         {parsed.valid && parsed.fieldCount !== 5 && (
-                          <Badge variant="outline" className="tabular-nums">
+                          <Badge variant="outline" className="h-4.5 px-1.5 text-[10px] font-mono tabular-nums">
                             {parsed.fieldCount}
                           </Badge>
                         )}
@@ -330,8 +330,8 @@ function CronDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[65vh] pr-3">
-          <div className="flex flex-col gap-4">
+        <ScrollArea className="-mx-4 -mb-4 max-h-[68vh] border-t border-border/60 bg-background/40">
+          <div className="flex flex-col gap-4 px-5 py-4">
             <Field>
               <FieldLabel>{t("crons.selectFlow")}</FieldLabel>
               <Select
