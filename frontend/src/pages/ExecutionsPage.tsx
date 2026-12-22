@@ -557,8 +557,8 @@ export function ExecutionsPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col items-start gap-1">
+                      <TableCell className="whitespace-normal">
+                        <div className="flex max-w-32 flex-col items-start gap-1">
                           <ItemStatusBadge status={item.status} />
                           <AutoRetryHint item={item} />
                         </div>
