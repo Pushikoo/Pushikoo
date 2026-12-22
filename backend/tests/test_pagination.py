@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timedelta
+from urllib.parse import quote
 from uuid import uuid4
 
 import pytest
@@ -241,3 +242,49 @@ async def test_summary_uses_database_counts_and_requires_auth(lab):
     }
     lab.c.headers.clear()
     assert (await lab.c.get("/api/v1/summary")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_message_search_requires_every_word(lab):
+    rows = {
+        "apart": ("版本说明", "原神 4.0 版本更新公告"),
+        "split": ("公告", "原神"),
+        "one": (None, "原神 新角色"),
+        "literal": ("Pushikoo", "100% 完成_率"),
+        "wildcard": (None, "1000 完成率 abc"),
+    }
+    async with lab.state.sessions.begin() as db:
+        for key, (title, body) in rows.items():
+            db.add(
+                Message(
+                    id=uuid4(),
+                    source_id=key,
+                    covers=[key],
+                    getter_plugin="search-getter",
+                    getter_instance_id=uuid4(),
+                    getter_instance_label="search",
+                    ts=now(),
+                    title=title,
+                    author=None,
+                    urls=[],
+                    body=body,
+                    details=[],
+                    extra={},
+                )
+            )
+
+    async def found(search):
+        page = await lab.page("messages?search=" + quote(search))
+        return sorted(item["source_id"] for item in page["items"])
+
+    assert await found("原神 公告") == ["apart", "split"]
+    assert await found("  公告\t原神  ") == ["apart", "split"]
+    assert await found("原神") == ["apart", "one", "split"]
+    assert await found("更新公告") == ["apart"]
+    assert await found("pushikoo") == ["literal"]
+    assert await found("%") == ["literal"]
+    assert await found("0%") == ["literal"]
+    assert await found("_") == ["literal"]
+    assert await found("完成_率") == ["literal"]
+    assert await found("a_c") == []
+    assert len(await found(" ")) == len(rows)

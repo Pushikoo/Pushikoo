@@ -381,10 +381,11 @@ async def list_messages(
     db: AsyncSession = Depends(session),
 ):
     q = select(Message).order_by(Message.ts.desc(), Message.id)
-    if search:
+    # Every whitespace-separated word must occur in the body or the title.
+    for word in (search or "").split():
         q = q.where(
-            Message.body.icontains(search, autoescape=True)
-            | Message.title.icontains(search, autoescape=True)
+            Message.body.icontains(word, autoescape=True)
+            | Message.title.icontains(word, autoescape=True)
         )
     if getter_instance_id:
         q = q.where(Message.getter_instance_id == getter_instance_id)
