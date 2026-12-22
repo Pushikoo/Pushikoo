@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from pushikoo import models as m
 
-from .legacy import TABLES, MigrationError, Plan, read_plan
+from .legacy import TABLES, MigrationError, Plan, check_timezone, read_plan
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 WEIBO = "pushikoo-weibo-getter"
@@ -165,6 +165,11 @@ def main(argv=None):
     parser.add_argument("--storage", required=True, type=Path)
     parser.add_argument("--volumes-out", required=True, type=Path)
     parser.add_argument(
+        "--timezone",
+        help="required: IANA time zone of the 0.x server, e.g. Asia/Tokyo "
+        "(see timedatectl or /etc/timezone there)",
+    )
+    parser.add_argument(
         "--database-url", default=os.getenv("DATABASE_URL"), help="defaults to DATABASE_URL"
     )
     parser.add_argument(
@@ -180,7 +185,8 @@ def main(argv=None):
 
     phase = "reading SQLite"
     try:
-        plan = read_plan(args.sqlite)
+        check_timezone(args.timezone)
+        plan = read_plan(args.sqlite, args.timezone)
         dest = (args.volumes_out / WEIBO / "plugin" / STATE).resolve()
         if dest == args.sqlite.resolve() or dest.is_relative_to(args.storage.resolve()):
             raise MigrationError("Volume output overlaps the legacy export")

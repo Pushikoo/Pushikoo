@@ -7,6 +7,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pushikoo import models as m
 from pushikoo.schemas import SystemPolicy
@@ -59,7 +60,24 @@ class Plan:
         self.counts[name] = {"import": imported, "skip": skipped}
 
 
-def settings(plan: Plan, system: dict):
+def check_timezone(name: str | None) -> str:
+    # 0.x scheduled crons and formatted times in the server's local zone. Never guess it.
+    if not name:
+        raise MigrationError(
+            "Missing --timezone: give the IANA time zone of the 0.x server, e.g. Asia/Tokyo."
+            " Check it on that server with `timedatectl` or `cat /etc/timezone`."
+        )
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise MigrationError(
+            "Unknown --timezone: expected an IANA name such as Asia/Tokyo."
+            " Check it on the 0.x server with `timedatectl` or `cat /etc/timezone`."
+        ) from None
+    return name
+
+
+def settings(plan: Plan, system: dict, timezone: str):
     # Older releases persisted policy keys that last-pip no longer models. Read the raw JSON.
     network = system.get("network", {})
     proxies = network.get("proxies", {})
@@ -133,7 +151,7 @@ def settings(plan: Plan, system: dict):
     for key in ("http_proxy", "https_proxy", "no_proxy"):
         if not isinstance(plan.settings.setdefault(key, ""), str):
             raise MigrationError("Invalid network.proxies")
-    plan.settings.update(validated.model_dump(), timezone="Asia/Shanghai")
+    plan.settings.update(validated.model_dump(), timezone=timezone)
     plan.count("system_settings", 1)
 
 
@@ -146,17 +164,17 @@ def document(raw):
     return value
 
 
-def read_plan(path: Path) -> Plan:
+def read_plan(path: Path, timezone: str) -> Plan:
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")  # One snapshot, including committed WAL entries.
-        return build_plan(db)
+        return build_plan(db, timezone)
 
 
-def build_plan(db: sqlite3.Connection) -> Plan:
+def build_plan(db: sqlite3.Connection, timezone: str) -> Plan:
     plan = Plan()
     rows = plan.rows
     configs = dict(db.execute("SELECT key, value FROM config"))
-    settings(plan, document(configs.pop("system", None)))
+    settings(plan, document(configs.pop("system", None)), timezone)
     instances = {
         UUID(uid): (package, identifier)
         for uid, package, identifier in db.execute(

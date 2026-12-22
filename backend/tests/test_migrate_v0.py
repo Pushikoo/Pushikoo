@@ -33,7 +33,8 @@ async def target(migrated_database):
         await engine.dispose()
 
 
-async def cli(source, *args, error=False):
+async def cli(source, *args, error=False, timezone="Asia/Shanghai"):
+    zone = ["--timezone", timezone] if timezone is not None else []
     process = await asyncio.create_subprocess_exec(
         sys.executable,
         "-m",
@@ -44,6 +45,7 @@ async def cli(source, *args, error=False):
         source.storage,
         "--volumes-out",
         source.volumes,
+        *zone,
         *args,
         cwd=ROOT,
         stdout=asyncio.subprocess.PIPE,
@@ -193,6 +195,21 @@ async def test_preview_and_import(export, target, migrated_database, tmp_path):
         assert not await target.scalar(sa.select(sa.exists().select_from(model)))
     await target.rollback()
     assert "not empty" in await cli(export, "--apply", error=True)
+
+
+@pytest.mark.parametrize("timezone", [None, "", "Mars/Olympus", "../UTC"])
+async def test_timezone_is_required_and_validated(export, target, timezone):
+    message = await cli(export, "--apply", error=True, timezone=timezone)
+    assert "--timezone" in message and "timedatectl" in message
+    assert "/etc/timezone" in message
+    assert not export.volumes.exists()
+    assert not await target.scalar(sa.select(sa.exists().select_from(m.Plugin)))
+    assert (await target.get(m.SystemSettings, 1)).timezone == "Asia/Shanghai"
+
+
+async def test_timezone_is_written_to_settings(export, target):
+    await cli(export, "--apply", timezone="Asia/Tokyo")
+    assert (await target.get(m.SystemSettings, 1)).timezone == "Asia/Tokyo"
 
 
 async def test_first_registration_and_redaction(export, target, migrated_database, tmp_path):

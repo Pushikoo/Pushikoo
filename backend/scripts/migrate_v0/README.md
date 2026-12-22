@@ -25,6 +25,8 @@ The commands use the [Compose deployment](../../../deploy/compose.yaml) with `.e
 
    The storage directory is the one containing `pushikoo-weibo-getter/`. The copy contains credentials.
 
+   Note the time zone of the 0.x server. 0.x ran crons and formatted message times in the server's local time zone, and the import writes it into the system settings. Read it on that server with `timedatectl` (the `Time zone` line) or `cat /etc/timezone`; it is an IANA name such as `Asia/Tokyo`.
+
 2. Create the schema:
 
    ```sh
@@ -38,10 +40,11 @@ The commands use the [Compose deployment](../../../deploy/compose.yaml) with `.e
    docker compose run --rm --no-deps --user 0 \
      -v "$PWD/snapshot:/snapshot:ro" -v "$DATA_ROOT/plugins:/plugins" \
      pushikoo python -m scripts.migrate_v0 \
-     --sqlite /snapshot/pushikoo.db --storage /snapshot/storage --volumes-out /plugins
+     --sqlite /snapshot/pushikoo.db --storage /snapshot/storage --volumes-out /plugins \
+     --timezone Asia/Tokyo
    ```
 
-   `objects` lists what is imported and why the rest is skipped. `clear` must be empty.
+   Replace `Asia/Tokyo` with the time zone noted in step 1. `objects` lists what is imported and why the rest is skipped. `clear` must be empty.
 
 4. Run the same command with `--apply`.
 
@@ -61,6 +64,7 @@ The commands use the [Compose deployment](../../../deploy/compose.yaml) with `.e
 ## Details
 
 - The target schema must be at the Alembic head of the image.
+- `--timezone` is required and must be a valid IANA name. The script does not guess it; without it, or with an unknown name, it stops before reading anything.
 - The import and the checks run in one transaction. If it fails, the database and the Weibo state file are left as they were. After a crash, check both before running it again.
 - A database that already contains plugins, flows or changed settings is rejected. `--force` replaces all plugins, instances, flows, crons and alert recipients; it still refuses once runs or read marks exist.
 - Unknown adapter packages abort the import. The supported ones are listed in `legacy.py`.
