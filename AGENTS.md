@@ -1,43 +1,47 @@
 # AGENTS.md
 
-Pushikoo 是消息同步框架：getter 抓取 → processer 处理 → pusher 推送。主程序和每个插件各是一个容器，通过 HTTP 协议通信，用 Docker Compose 部署。
+Pushikoo is a message synchronization framework: getter → processer → pusher. The host and every plugin run in separate containers, communicate over HTTP and are deployed with Docker Compose.
 
-## 仓库与分支
+## Repositories
 
-| 仓库 | 内容 | 开发分支 |
-|---|---|---|
-| `Pushikoo`（本仓库） | `backend/` 主程序（FastAPI + PostgreSQL）、`frontend/` 管理界面（React + shadcn/ui）、`protocol/` 协议、`deploy/` Compose 部署 | `refactor` |
-| `pushikoo-sdk-python` | Python 插件 SDK（PyPI `pushikoo-sdk`）和插件基础镜像 | `main`，发布打 `vX.Y.Z` tag |
-| `pushikoo-<角色>-<名称>` 等插件仓库 | 每个插件一个镜像，发布到 GHCR `:rewrite` | `rewrite`；`last-pip` tag 是旧 pip 插件的最后版本 |
-
-`main` 是旧版（pip 插件）。重写版未上线前不合并到 `main`。
-
-## 文档
-
-| 文档 | 内容 |
+| Repository | Contents |
 |---|---|
-| [protocol/README.md](protocol/README.md) | HTTP 协议 1.0.0：注册、心跳、配置迁移、各角色调用、一致性测试 |
-| [protocol/plugin-api.yaml](protocol/plugin-api.yaml)、[protocol/host-api.yaml](protocol/host-api.yaml) | 协议的唯一定义 |
-| [protocol/markdown.md](protocol/markdown.md) | 消息正文格式 `pushikoo-md-1` |
-| [backend/README.md](backend/README.md) | 主程序运行、重试与空跑语义、数据表 |
-| [frontend/README.md](frontend/README.md) | 前端脚本与目录 |
-| [deploy/README.md](deploy/README.md) | Compose 部署、旧库迁移、空跑验收 |
+| `Pushikoo` (this one) | `backend/` host, `frontend/` web UI, `protocol/` HTTP protocol, `deploy/` Compose file |
+| `pushikoo-sdk-python` | Plugin SDK (PyPI `pushikoo-sdk`), plugin base images, reusable plugin workflow |
+| `pushikoo-<role>-<name>` and similar | One plugin, one image each |
 
-## 规则
+All repositories develop on `main`, which only runs checks. They release by pushing a `vX.Y.Z` tag. The tag is the only source of the version. There are no changelog files. The `last-pip` tags mark the last pip-based (0.x) state.
 
-1. **协议改动先问用户。** `plugin-api.yaml`、`host-api.yaml`、`markdown.md` 的任何字段、接口或语义变化，都要先得到用户对具体改动的批准，再动手。版本按 SemVer：MAJOR 不兼容，MINOR 只加可选字段或接口，PATCH 只改文字。不写兼容层。
-2. **插件迁移只改格式和接口，不改业务行为。** 消息内容（正文、标题、作者、时间、图片顺序、链接、聚合方式）必须与 `last-pip` 一致，用旧库里的真实输出做黄金测试。确需偏离的，写明理由并经用户同意。
-3. **推送格式由 pusher 拼。** 默认模板是旧版 Template.v1：标题与空行、正文、图片、`作者 · %H:%M · details…`、每行一个原文链接。时间按 `context.timezone`。pusher 不得修改 FlowItem 快照。
-4. **API 改动后重新生成。** 在 `backend/` 运行 `uv run python scripts/export_openapi.py`，在 `frontend/` 运行 `pnpm api:generate`。
-5. **持久化格式变化要有 Alembic 迁移**，用 `uv run alembic revision` 生成，不手写文件名。
-6. **改文件前先重新读一遍**，用户可能手动改过。
-7. **凭据不进仓库。** `.env`、令牌、Cookie、插件配置值不得提交，也不得写进测试 fixture 或日志。推送前扫描新提交。
-8. **不碰生产。** 测试用一次性 Compose 项目和随机密钥；不连生产数据库，不向真实接收人推送。
+Release in dependency order: protocol (a commit on `main` here) → SDK → plugins → host. The SDK pins the protocol commit in `protocol/REVISION` and in two workflows. The host pins the exact SDK version, and `deploy/compose.yaml` pins the image versions.
 
-## 验证
+## Documentation
 
-| 位置 | 命令 |
+| Document | Contents |
 |---|---|
-| `backend/` | `uv run --locked ruff check .`、`uv run --locked ruff format --check .`、`uv run --locked pytest -q`、`uv run --locked python scripts/export_openapi.py --check` |
-| `frontend/` | `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`、`pnpm api:check` |
-| `protocol/` | 见 [protocol/README.md](protocol/README.md)「本地和 CI 验收」 |
+| [README.md](README.md) | Concepts, deployment, upgrades, backup |
+| [protocol/README.md](protocol/README.md) | Protocol: registration, heartbeat, configuration migration, calls, conformance checker |
+| [protocol/plugin-api.yaml](protocol/plugin-api.yaml), [protocol/host-api.yaml](protocol/host-api.yaml) | Normative protocol definition |
+| [protocol/markdown.md](protocol/markdown.md) | Message body format `pushikoo-md-1` |
+| [backend/README.md](backend/README.md) | Host development, retry, alert and retention behavior, data model |
+| [backend/scripts/migrate_v0/README.md](backend/scripts/migrate_v0/README.md) | Import from 0.x |
+| [frontend/README.md](frontend/README.md) | Frontend scripts and layout |
+
+## Rules
+
+1. **Ask the user before changing the protocol.** Any change to a field, endpoint or meaning in `plugin-api.yaml`, `host-api.yaml` or `markdown.md` needs approval of that specific change. Versioning follows SemVer: MAJOR for incompatible changes, MINOR for optional fields and endpoints, PATCH for wording. No compatibility layers.
+2. **Do not change what plugins deliver.** Body, title, author, time, image order, links and aggregation are covered by golden tests built from real 0.x output. Deviations need a reason and the user's consent.
+3. **Pushers build the final text.** The default template is title and blank line, body, images, `author · %H:%M · details…`, then one source link per line. Times use `context.timezone`. A pusher must not modify the flow item snapshot.
+4. **Regenerate after API changes.** Run `uv run python scripts/export_openapi.py` in `backend/`, then `pnpm api:generate` in `frontend/`.
+5. **Schema changes need an Alembic migration** created with `uv run alembic revision`. Do not invent file names.
+6. **Re-read a file before editing it.** The user may have changed it.
+7. **No credentials in the repository.** `.env` files, tokens, cookies and plugin configuration must not appear in commits, fixtures or logs. Scan new commits before pushing.
+8. **Stay away from production.** Tests use disposable Compose projects with random secrets. Never connect to a production database or push to real recipients.
+9. **Documentation is in English**, states current behavior and leaves history to Git.
+
+## Checks
+
+| Directory | Commands |
+|---|---|
+| `backend/` | `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, `uv run --locked pytest -q`, `uv run --locked python scripts/export_openapi.py --check` |
+| `frontend/` | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm api:check` |
+| `protocol/` | See [protocol/README.md](protocol/README.md#conformance-checker) |

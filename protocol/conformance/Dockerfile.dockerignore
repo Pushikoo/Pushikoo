@@ -1,12 +1,12 @@
 *
 !plugin-api.yaml
 !host-api.yaml
-!dialect.py
 !conformance/
 conformance/*
 !conformance/pyproject.toml
 !conformance/uv.lock
 !conformance/check.py
 !conformance/contract.py
+!conformance/dialect.py
 !conformance/host.py
 !conformance/fake.py

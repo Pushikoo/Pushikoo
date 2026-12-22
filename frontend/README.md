@@ -1,38 +1,42 @@
-# Pushikoo Frontend (React + TypeScript + Vite)
+# Pushikoo frontend
 
-Pushikoo WebUI rewrite built with React 19, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui style components, TanStack Query, React Router, react-hook-form + zod, and i18next (`zh` / `en` / `ja`).
+Web UI built with React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, TanStack Query, React Router and i18next. The host image serves the production build.
 
 ## Scripts
 
-```bash
+```sh
+corepack enable
 pnpm install
-pnpm dev         # Dev server on :3000 with proxy to VITE_BACKEND_URL
-pnpm typecheck   # tsc --noEmit
-pnpm lint        # ESLint
-pnpm test        # Vitest unit & component tests
-pnpm build       # Production build
+pnpm dev           # http://localhost:3000, proxies API requests to the backend
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm api:generate  # regenerate src/api/generated from ../backend/openapi.json
+pnpm api:check     # fail if the generated types are stale
 ```
 
-## Build Configuration
+## Environment
 
-- `VITE_BUILD_OUT_DIR` — Output directory relative to `frontend/` (default: `dist`).
-- `VITE_BASE_PATH` — Vite base path for static hosting under a subpath (default: `/`).
-- `VITE_API_MODE` — `mock` (default in Phase 1) or `http` (reserved for Phase 2 OpenAPI client).
-- `VITE_API_BASE_URL` — Optional backend API origin prefix for Phase 2.
-- `VITE_BACKEND_URL` — Dev proxy target for `/api`, `/f`, `/plugins` (default: `http://localhost:8000`).
-- `VITE_APP_VERSION` — App version string displayed in the sidebar footer.
+| Variable | Default | Meaning |
+|---|---|---|
+| `VITE_BACKEND_URL` | `http://localhost:8000` | Proxy target of the dev server |
+| `VITE_API_MODE` | `http` | `mock` runs the UI on in-memory data without a backend |
+| `VITE_API_BASE_URL` | empty | Backend origin if it differs from the page origin |
+| `VITE_BASE_PATH` | `/` | Base path for hosting under a subpath |
+| `VITE_BUILD_OUT_DIR` | `dist` | Build output directory |
+| `VITE_APP_VERSION` | `dev` | Version shown in the sidebar; the image build sets it from the release tag |
 
-## Architecture
+## Layout
 
-- `src/api/` — Centralized data layer. Pages only consume TanStack Query hooks in `src/api/hooks.ts`.
-  - `src/api/types.ts` — Domain types aligned with the backend OpenAPI.
-  - `src/api/client.ts` — `PushikooApiClient` interface and client factory.
-  - `src/api/mock/` — In-memory mock implementation with `writeOnly` backfill/clear/overwrite rules and offline SVG data-URI file previews.
-- `src/components/ui/` — shadcn/ui primitives (Radix UI + Tailwind + CVA).
-- `src/components/common/` — Shared EmptyState, LoadingState, ErrorState, ConfirmDialog, StatusBadge, PageHeader.
-- `src/components/schema-form/` — Recursive JSON Schema form renderer with `writeOnly` Keep / Clear / Overwrite controls.
-- `src/components/cron/` — 5/6/7-field cron parser, next-fire calculator with timezone support, human-readable preview, and editor.
-- `src/components/pipeline/` — Drag-and-drop free-order pipeline editor and validator.
-- `src/components/markdown/` — `pushikoo-md-1` Markdown renderer (CommonMark + tables/strikethrough/task lists, no raw HTML, no bare autolinks, `pushikoo://files/<id>` resolution).
-- `src/pages/` — All application views.
-- `src/i18n/` — Chinese (`zh`, default), English (`en`) and Japanese (`ja`) translation bundles.
+| Path | Contents |
+|---|---|
+| `src/api/` | API client. Pages use the hooks in `hooks.ts`; `client.ts` selects the HTTP or mock implementation |
+| `src/components/ui/` | shadcn/ui primitives |
+| `src/components/common/` | Shared states, dialogs, badges and page headers |
+| `src/components/schema-form/` | Forms generated from plugin JSON Schemas, including `writeOnly` secrets and `x-i18n` labels |
+| `src/components/cron/` | Cron editor, preview and next run calculation |
+| `src/components/pipeline/` | Flow editor |
+| `src/components/markdown/` | `pushikoo-md-1` renderer |
+| `src/pages/` | Routes |
+| `src/i18n/` | `zh` (default), `en` and `ja` translations |

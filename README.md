@@ -1,195 +1,100 @@
-<p align="center">
-  <h1 align="center">🚀 Pushikoo</h1>
-  <p align="center">A powerful, extensible message synchronization framework for aggregating, processing, and pushing content across platforms.</p>
-</p>
+# Pushikoo
 
-<p align="center">
-  <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></a>
-  <a href="https://github.com/Pushikoo/Pushikoo/actions"><img src="https://img.shields.io/github/actions/workflow/status/Pushikoo/Pushikoo/package.yml" alt="Build Status"></a>
-  <a href="https://pypi.org/project/pushikoo"><img src="https://img.shields.io/pypi/pyversions/pushikoo" alt="Python"></a>
-  <a href="https://pypi.org/project/pushikoo"><img src="https://badge.fury.io/py/pushikoo.svg" alt="PyPI version"></a>
-  <a href="https://github.com/Pushikoo/Pushikoo/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Pushikoo/Pushikoo.svg" alt="License"></a>
-</p>
+[![CI](https://github.com/Pushikoo/Pushikoo/actions/workflows/ci.yml/badge.svg)](https://github.com/Pushikoo/Pushikoo/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Pushikoo/Pushikoo)](LICENSE)
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zhcn.md">简体中文</a> |
-  <a href="README.jp.md">日本語</a>
-</p>
+Pushikoo polls content sources, processes new messages and delivers them to push targets.
 
----
-
-## ✨ Features
-
-- **🔌 Plugin-Based Adapters** — Extend functionality with installable adapter packages (Getters, Processers, Pushers)
-- **🔄 Flexible Flow Pipelines** — Build custom data processing pipelines by chaining adapter instances
-- **⏰ Scheduled Automation** — Set up cron jobs to automate flow execution
-- **🌐 Modern Web Dashboard** — Intuitive Vue 3 + Vuetify UI for complete management
-- **🔐 Secure by Default** — Token-based authentication with optional SSO support
-- **🌍 Multi-language Support** — Built-in i18n for English, Chinese, and Japanese
-
-## 📦 Installation
-
-### Create Virtual Environment
-
-```bash
-# Using uv (recommended)
-uv venv
-
-# Or using Python
-python -m venv .venv
+```text
+getter ──> processer (optional) ──> pusher
 ```
 
-### Activate Virtual Environment
+The host schedules runs, tracks which messages have been seen, stores files, retries failures and serves the web UI. Sources, processing steps and targets are plugins. Each plugin runs in its own container and talks to the host over HTTP.
 
-**PowerShell:**
+## Concepts
 
-```powershell
-.\.venv\Scripts\Activate.ps1
+| Term | Meaning |
+|---|---|
+| Plugin | One container with one role: getter, processer or pusher |
+| Instance | A named configuration of a plugin |
+| Flow | An ordered list of instances, starting with a getter and containing at least one pusher |
+| Cron | A schedule for a flow, with 5, 6 (leading seconds) or 7 (trailing year) fields |
+| Baseline | The first run of a getter in a flow. It marks everything currently listed as read and pushes nothing |
+| Dry run | A system setting that records every push without sending it |
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| [backend/](backend/README.md) | Host: FastAPI, PostgreSQL, scheduler |
+| [frontend/](frontend/README.md) | Web UI: React, TypeScript |
+| [protocol/](protocol/README.md) | HTTP protocol between host and plugins, with a conformance checker |
+| [deploy/compose.yaml](deploy/compose.yaml) | Compose deployment of the host, database, backups and plugins |
+
+Plugins are written with the [Python SDK](https://github.com/Pushikoo/pushikoo-sdk-python).
+
+## Deployment
+
+Requires Docker with Compose v2. Copy `deploy/compose.yaml` and `deploy/.env.example` to the server, rename the latter to `.env` and fill it in. Remove the plugins you do not need from the Compose file.
+
+| Variable | Value |
+|---|---|
+| `DATA_ROOT` | Absolute path for all persistent data |
+| `BASE_HOST` | Origin the browser uses, without a trailing slash |
+| `BIND_ADDRESS`, `HOST_PORT` | Published address and port, default `127.0.0.1:8000` |
+| `PG_PASSWORD` | PostgreSQL password, URL-safe characters only |
+| `PUSHIKOO_JOIN_SECRET` | Shared secret plugins register with |
+| `SESSION_SECRET` | At least 32 characters. Changing it ends all sessions and invalidates signed file links |
+| `SECRET_TOKENS` | JSON array of administrator tokens |
+| `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_ISSUER_URL`, `ADMIN_USERS` | Optional OIDC login. The callback is `<BASE_HOST>/api/v1/auth/oidc/callback`; `ADMIN_USERS` is a JSON array of allowed subjects or email addresses |
+
+The bind mounts must exist before the first start. The host runs as UID 10001 and needs write access to `files/`:
+
+```sh
+mkdir -p "$DATA_ROOT"/{postgres,files,db-backups,plugins/pushikoo-weibo-getter,plugins/pushikoo-getter-bilibili}
+chown 10001:10001 "$DATA_ROOT/files"
+docker compose up -d --wait
 ```
 
-**Bash / Zsh:**
+Open `BASE_HOST` and log in with one of the administrator tokens. Plugins register themselves within a few seconds. Then create instances, a flow and a cron.
 
-```bash
-source .venv/bin/activate
+Containers do not share the server's loopback interface. A proxy or bot API on the server must be configured with an address reachable from the containers, not `127.0.0.1`.
+
+### Upgrades
+
+Change the image tags in `compose.yaml` and run:
+
+```sh
+docker compose pull
+docker compose up -d --wait
 ```
 
-### Install Pushikoo
+`backup-once` dumps the database before the new host starts. The host then applies schema migrations and does not start if the dump or a migration fails. Plugins migrate their own configuration when they register.
 
-```bash
-# Using uv (recommended)
-uv pip install pushikoo
+### Backup and restore
 
-# Or using pip
-pip install pushikoo
+The `backup` service writes `daily-<UTC time>.dump` to `$DATA_ROOT/db-backups` every 24 hours and keeps 14. `docker compose up` also writes a `prestart-<UTC time>.dump` before it starts the host and keeps 5. The dumps contain plugin credentials in plain text. Files and plugin volumes are not included.
+
+To restore, replace the database while the host is stopped:
+
+```sh
+docker compose stop
+docker compose up -d --wait postgres
+docker compose exec -T postgres dropdb -U pushikoo --force pushikoo
+docker compose exec -T postgres createdb -U pushikoo pushikoo
+docker compose exec -T postgres pg_restore -U pushikoo -d pushikoo --no-owner --exit-on-error \
+  < "$DATA_ROOT/db-backups/<file>.dump"
+docker compose up -d --wait
 ```
 
-### Configure Environment Variables
+### Migrating from 0.x
 
-**PowerShell:**
+Version 1.0 replaces the pip package, the SQLite database and in-process adapters. It does not upgrade a 0.x installation in place. [migrate_v0](backend/scripts/migrate_v0/README.md) imports the configuration once.
 
-```powershell
-$env:ENVIRONMENT = "production"
-...
-```
+## Releases
 
-**Bash / Zsh:**
+Pushing a `vX.Y.Z` tag runs all checks, publishes `ghcr.io/pushikoo/pushikoo:X.Y.Z` and creates a GitHub release.
 
-```bash
-export ENVIRONMENT='production'
-...
-```
+## License
 
-Or create a `.env` file in the working directory — Pushikoo will load it automatically. See [`.env.example`](./backend/.env.example) for the full template.
-
-### Run Pushikoo
-
-```bash
-pushikoo
-```
-
-## :wrench: Development
-
-### Prerequisites
-
-- Node.js 18+ with pnpm
-- [uv](https://github.com/astral-sh/uv)
-
-### Backend Setup
-
-```bash
-cd backend
-uv sync
-python src/pushikoo/main.py
-```
-
-### Frontend Setup
-
-```bash
-cd frontend
-pnpm install
-pnpm dev
-```
-
-### Sync API Changes
-
-After modifying backend API endpoints, regenerate the frontend client:
-
-```bash
-# From root directory
-./backend/.venv/scripts/activate
-python script/generate_api_client.py
-```
-
-### Build for Production
-
-```bash
-# From root directory
-./backend/.venv/scripts/activate
-python script/build.py
-```
-
-## 📖 Core Concepts
-
-### Adapters
-
-Adapters are pluggable Python packages that implement one of three interfaces:
-
-| Type      | Purpose                         |
-| --------- | ------------------------------- |
-| Getter    | Fetch new messages from sources |
-| Processer | Transform or filter messages    |
-| Pusher    | Send messages to destinations   |
-
-Install adapters via the web dashboard or using pip:
-
-```bash
-pip install pushikoo-getter-rss
-pip install pushikoo-pusher-telegram
-```
-
-### Instances
-
-Instances are configured deployments of adapters. Each instance has:
-
-- A unique identifier
-- Adapter-specific configuration (credentials, options, etc.)
-
-### Flows
-
-Flows define processing pipelines by chaining adapter instances:
-
-```
-Getter (RSS Feed) → Processer (Translate) → Pusher (Telegram Bot)
-```
-
-### Crons
-
-Crons schedule automatic flow execution using standard cron expressions:
-
-| Fields | Format                                        |
-| ------ | --------------------------------------------- |
-| 5      | `minute hour day month dayOfWeek`             |
-| 6      | `second minute hour day month dayOfWeek`      |
-| 7      | `second minute hour day month dayOfWeek year` |
-
-## 🌐 Web Dashboard
-
-The dashboard provides a complete management interface:
-
-- **Dashboard** — Overview and quick navigation
-- **Adapters** — Install, upgrade, and configure adapter packages
-- **Instances** — Create and manage adapter instances
-- **Flows** — Build and test data processing pipelines
-- **Crons** — Schedule automated flow execution
-- **Messages** — Browse and search processed messages
-- **Warnings** — Configure alert recipients
-- **System** — Global configuration and policies
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit issues and pull requests.
-
-## 📄 License
-
-This project is licensed under the **GNU Affero General Public License v3.0**
+[AGPL-3.0](LICENSE)

@@ -1,0 +1,50 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  image:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          image="ghcr.io/pushikoo/pushikoo:$version"
+          docker build -f backend/Dockerfile --build-arg "VERSION=$version" -t "$image" .
+          test "$(docker run --rm "$image" python -c 'from pushikoo.version import HOST_VERSION; print(HOST_VERSION)')" = "$version"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        run: |
+          # GHCR can deny the first index push of a new package; the retry succeeds.
+          for delay in 5 15 30; do
+            if docker push "$IMAGE"; then exit 0; fi
+            sleep "$delay"
+          done
+          docker push "$IMAGE"
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes

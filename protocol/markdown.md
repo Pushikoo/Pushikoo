@@ -1,78 +1,78 @@
 # pushikoo-md-1
 
-本文件规定消息 `body` 的可移植语义。**必须**表示互操作要求，**应**表示推荐行为。这里的 Markdown 版本与注册协议版本相互独立。主程序通过注册响应 `host.markdown` 告知插件接受的版本。
+Format of the message `body`. "Must" marks interoperability requirements, "should" marks recommendations. The format is versioned separately from the protocol; the host announces the version it accepts as `host.markdown` in the registration response.
 
-## 1. 语法
+## 1. Syntax
 
-正文是一个 Markdown 字符串，不是 HTML 片段，也不是一组内容块。采用 [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/)，仅增加 [GFM 0.29-gfm](https://github.github.com/gfm/) 的以下三项：
+The body is one Markdown string. It is neither an HTML fragment nor a list of content blocks. The syntax is [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) with three extensions from [GFM 0.29-gfm](https://github.github.com/gfm/):
 
-1. [表格](https://github.github.com/gfm/#tables-extension-)：表头、分隔行、可选数据行，保留对齐方式、单元格行内语法和经转义的竖线。
-2. [删除线](https://github.github.com/gfm/#strikethrough-extension-)：成对、等宽的 `~` 或 `~~`；三个及以上连续波浪号不能作为删除线分隔符，不能跨段。
-3. [任务列表](https://github.github.com/gfm/#task-list-items-extension-)：列表项首段的 `[ ]`、`[x]` 或 `[X]` 任务标记，保留勾选状态和嵌套层次。任务标记不是作者写入的原始 HTML。
+1. [Tables](https://github.github.com/gfm/#tables-extension-): header row, delimiter row and optional data rows, with alignment, inline syntax in cells and escaped pipes.
+2. [Strikethrough](https://github.github.com/gfm/#strikethrough-extension-): matching pairs of `~` or `~~`. Three or more consecutive tildes are not a delimiter. Strikethrough cannot span paragraphs.
+3. [Task lists](https://github.github.com/gfm/#task-list-items-extension-): `[ ]`, `[x]` or `[X]` at the start of a list item's first paragraph. State and nesting are preserved. The markers do not count as raw HTML from the author.
 
-不启用 GFM 扩展自动链接。裸 `https://example.org` 是文字；`<https://example.org>` 和 `[示例](https://example.org)` 是链接。代码跨度和代码块中的 Markdown、HTML 和地址均为示例文字，不触发下载。
+GFM extended autolinks are disabled. A bare `https://example.org` is text; `<https://example.org>` and `[example](https://example.org)` are links. Markdown, HTML and addresses in code spans and code blocks are literal and never trigger a download.
 
-不解释脚注、数学、front matter 等扩展，不提取对应的元数据或执行指令。其标记只是普通输入；其中独立成立的 CommonMark 语法仍按基础语法解析，例如 `---` 仍可能是一条分隔线。要保证原样显示，生产者必须转义 Markdown 元字符；不得将未经转义的上游文字直接拼成 Markdown。示例：原文 `*新活动*` 应写成 `\*新活动\*`。JSON 传输时还需按 JSON 规则转义反斜杠。
+Other extensions such as footnotes, math and front matter are not interpreted, and no metadata is extracted from them. Their markup is ordinary input, in which valid CommonMark still applies: `---` can still be a thematic break. Producers must escape Markdown metacharacters in text that should appear literally and must not insert unescaped upstream text into the body. The source text `*new event*` becomes `\*new event\*`. In JSON, the backslashes must be escaped as well.
 
-## 2. HTML 文字化
+## 2. Raw HTML
 
-主程序必须先按语法识别原始 HTML 节点，再把每个节点**整个**转换成普通文字，不能执行、丢弃或作为 HTML 透传。块节点内部不能再解释成 Markdown。行内开闭标签各自转成文字，标签之间原有的 Markdown 节点保持原语义。序列化时必须转义可能重新产生标签或其他语法的字符。
+The host must identify raw HTML nodes by parsing and convert each **entire** node to plain text. It must not execute, drop or pass through HTML. The content of an HTML block is not interpreted as Markdown. Inline opening and closing tags are converted separately, and the Markdown between them keeps its meaning. Serialization must escape characters that could form tags or other syntax again.
 
 ```markdown
-A <b>别错过</b>
+A <b>notice</b>
 
 <div>
-**这不是粗体**
+**not bold**
 </div>
 ```
 
-一种合规输出：
+One valid result:
 
 ```markdown
-A \<b>别错过\</b>
+A \<b>notice\</b>
 
 \<div>
-\*\*这不是粗体\*\*
+\*\*not bold\*\*
 \</div>
 ```
 
-渲染到 HTML 的消费者仍必须安全地编码文本和属性、检查链接目标，不能把正文直接作为 HTML 注入。HTML 中的 `<img>` 是文字，不是 Markdown 图片。
+Consumers that render HTML must still encode text and attributes, check link targets and never inject the body as HTML. An `<img>` tag is text, not a Markdown image.
 
-## 3. 文件和地址
+## 3. Files and addresses
 
-文件使用逻辑文件 UUID（带连字符），不是 blob 哈希、磁盘路径或部署域名。引用不得附加查询参数、片段或额外路径。示例：
+Files are referenced by their logical file UUID with hyphens, not by blob hash, disk path or deployment domain. A reference must not have query parameters, a fragment or additional path segments.
 
 ```markdown
-![配图](pushikoo://files/b17f233a-fc5e-4eb8-b27b-8478a42f825a)
-[报告.pdf](pushikoo://files/951a7bb0-b343-4aad-b782-c470487d22d1)
+![photo](pushikoo://files/b17f233a-fc5e-4eb8-b27b-8478a42f825a)
+[report.pdf](pushikoo://files/951a7bb0-b343-4aad-b782-c470487d22d1)
 ```
 
-- 图片使用图片语法；非图片附件使用普通链接语法。两种 `pushikoo://` 引用都必须属于**本次调用上传的文件**或**这条输入消息已引用的文件**，不能以其他消息、其他调用或仅已知 UUID 作为授权依据。非法引用使节点失败。
-- getter 或 processer 可以输出可公开下载的绝对 HTTP(S) 图片地址，推荐 HTTPS。需要 Referer、cookie 等额外条件的图片及所有附件必须由插件先经 `POST /host/files` 上传，再使用返回的 `uri`。普通外部链接保持为链接，不自动下载。
-- 图片地址不允许 `file:`、`data:`、其他协议、相对路径、协议相对地址或空地址。禁止的地址使节点失败，不适用下载失败降级。检查对象是解析和引用展开后的图片目标，包含链接中的图片、引用式图片、大小写变体和字符实体解码出的协议。不能依赖解析器默认的链接过滤让违规图片悄悄退化成文字。
-- 规范化后所有图片和库内附件均为 `pushikoo://files/<uuid>`。`context.files` 用 UUID 作为键，覆盖输入正文引用的文件。插件通过 `internal_url` 携带会话凭据读取字节；`public_url` 是可选的限时签名地址，不带会话凭据访问。两者均不能代替正文中的稳定文件引用。
+- Images use image syntax, other attachments use link syntax. Each `pushikoo://` reference must point to a **file uploaded during the current call** or a **file already referenced by the input message**. Files of other messages or calls, or knowledge of a UUID, give no permission. An invalid reference fails the node.
+- Getters and processers may output absolute HTTP(S) addresses of publicly downloadable images; HTTPS is recommended. Images that need a referrer, cookie or similar, and all attachments, must be uploaded with `POST /host/files` first and referenced by the returned `uri`. Ordinary external links stay links and are not downloaded.
+- `file:`, `data:` and other schemes, relative, protocol-relative and empty addresses are not allowed for images. They fail the node; the fallback for failed downloads does not apply. The check covers the image target after parsing and reference expansion, including images in links, reference-style images, letter case variants and schemes decoded from character entities. Do not rely on a parser's default link filter, which can silently turn a forbidden image into text.
+- After normalization, all images and stored attachments have the form `pushikoo://files/<uuid>`. `context.files` contains the files referenced by the input body, keyed by UUID. `internal_url` requires the session token. `public_url` is an optional signed address with limited validity, used without the token. Neither may replace the file reference in the body.
 
-## 4. 规范化顺序
+## 4. Normalization
 
-主程序在**每个**产出消息的 getter 和 processer 之后、入库或交给下一节点之前执行以下步骤；drop 不产生正文。
+The host performs these steps after **every** getter and processer that produces a message, before storing the message or passing it on. A drop has no body.
 
-1. 按 §1 解析并执行 §2 的文字化。检查解析得到的图片目标和所有文件引用，包含引用式链接的实际目标。
-2. 下载外部图片。仅允许 HTTP(S)；解析后的目标 IP 不能是内网、回环或链路本地地址。每次重定向重新检查协议和目标地址；禁止目标必须失败，不能通过降级变成可点击链接。配置系统代理时经代理下载，代理负责出口。必须限时、限大小并验证内容确实是图片。
-3. 下载成功则存入主程序文件库，只替换图片目标，保留说明及外层链接。不得因图片与普通链接共用引用定义而同时改写普通链接。上传记录先为当前 `call_id` 的 pending；被消息或 FlowItem 引用时关联为 attached。实体按 SHA-256 复用不等于逻辑 ID 复用。
-4. 对允许的地址，若下载失败，按 §5 处理。严格模式的失败不产生成功消息。
-5. 序列化为统一 Markdown，转义文字、保留链接与代码边界。检查输出引用和最终图片地址。规范化结果必须幂等：以上一次结果及其合法引用为输入，再规范化一次，正文逐字符相同，已有文件不再次下载或分配 ID。原始输入的换行排版、引用式/行内式写法等不要求字节保持。
+1. Parse according to §1 and convert HTML according to §2. Check the resulting image targets and all file references, including the targets of reference-style links.
+2. Download external images. Only HTTP(S) is allowed, and the resolved address must not be private, loopback or link-local. Every redirect is checked again. A forbidden target must fail and must not fall back to a clickable link. If a system proxy is configured, download through it; the proxy is then responsible for egress. Limit time and size, and verify that the content is an image.
+3. Store a downloaded image in the host's file library and replace only the image target. Keep the description and any surrounding link. If an image and a link share a reference definition, the link must not change. The new file is pending for the current `call_id` and becomes attached when a message or flow item refers to it. Sharing a blob by SHA-256 does not mean sharing a logical ID.
+4. If the download from an allowed address fails, apply §5. A failure in strict mode does not produce a message.
+5. Serialize to canonical Markdown: escape text, preserve links and code boundaries, then check the references and final image addresses. Normalization must be idempotent. Applying it to its own output and valid references yields the identical string, downloads nothing again and assigns no new IDs. Line breaks and the choice between reference and inline style in the original input need not be preserved.
 
-## 5. 下载失败
+## 5. Failed downloads
 
-默认每次下载失败均产生告警并降级，不能把失败的外部图片继续作为图片交给下游。严格模式下使节点失败并允许重试。
+By default, each failed download raises an alert and is replaced by a link, so that no external image reaches the next node. In strict mode the node fails and can be retried.
 
-| 原输入 | 默认结果（示意） |
+| Input | Default result (illustrative) |
 |---|---|
-| `![图](https://img.example/a)` | `[图片：图](https://img.example/a)` |
-| `[![图](https://img.example/a)](https://example.org/post)` | `[\[图片：图\]](https://example.org/post)` |
+| `![photo](https://img.example/a)` | `[图片：photo](https://img.example/a)` |
+| `[![photo](https://img.example/a)](https://example.org/post)` | `[\[图片：photo\]](https://example.org/post)` |
 
-第二种结果只保留原来的外层链接，内部为字面文字 `[图片：图]`，不能产生嵌套链接。说明须按文字转义；其他能产生相同文字节点的等价转义也可以。
+The second result keeps only the outer link, with the literal text `[图片：photo]`, because links cannot be nested. The description must be escaped as text. Other escapes that produce the same text node are allowed.
 
-## 6. 验收边界
+## 6. Test data
 
-`markdown-tests/commonmark.json` 与 `gfm.json` 是**解析层**用例，包含原始 HTML 和相对地址，并不代表这些地址能作为协议图片输入通过。`profile.json` 是**协议层**用例，指定已有文件、模拟下载结果、预期渲染或拒绝。示例 HTML 只用于观察节点语义，不是线上协议格式。下载出口、真实文件检查、持久化、告警投递由主程序实现和测试；一致性工具不访问正文中的外站。
+`markdown-tests/commonmark.json` and `gfm.json` are **parser** cases. They contain raw HTML and relative addresses that are not valid as protocol image input. `profile.json` contains **protocol** cases with existing files, simulated downloads and the expected rendering or rejection. The HTML in them shows node semantics and is not a wire format. Download egress, content verification, persistence and alerts are implemented and tested by the host. The conformance checker does not access external addresses in a body.

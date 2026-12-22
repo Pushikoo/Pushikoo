@@ -17,10 +17,8 @@ from uuid import uuid4
 import httpx
 import uvicorn
 from contract import Violation, check, check_manifest, validate
-from host import Host
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dialect import parser, references
+from host import Host
 
 
 @contextmanager
