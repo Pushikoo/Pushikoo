@@ -557,7 +557,7 @@ async def run_nodes(state, run, policy):
     async with state.sessions.begin() as db:
         current = await db.get(FlowRun, run.id)
         await finish(db, current)
-        if current.status == "completed" and current.flow_id:
+        if current.flow_id:
             await alerts.resolve_flow(db, current.flow_id)
 
 

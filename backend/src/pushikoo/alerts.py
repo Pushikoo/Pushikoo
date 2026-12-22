@@ -36,6 +36,7 @@ KIND_SEVERITY = {
     "image_degraded": "info",
     "plugin_offline": "normal",
 }
+PLUGIN_KINDS = {"plugin_offline", "config_invalid", "duplicate_instance"}
 ONE_SHOT = {"push_uncertain", "duplicate_instance", "image_degraded"}
 SUGGESTIONS = {
     "plugin_offline": "请检查插件容器是否在运行。",
@@ -64,7 +65,7 @@ def _severity(kind):
 
 
 def _merge_key(kind, plugin, iid, flow=None):
-    if kind in ("plugin_offline", "config_invalid", "duplicate_instance"):
+    if kind in PLUGIN_KINDS:
         target = plugin or "global"
     elif iid:
         target = f"instance:{iid}"
@@ -124,7 +125,7 @@ def _reason(message):
     }.get(message, message)
 
 
-def _line(alert, target, timezone="Asia/Shanghai", resolved=False):
+def _line(alert, target, timezone="Asia/Shanghai", resolved=False, show_link=True):
     timestamp = alert.created_at.astimezone(ZoneInfo(timezone)).strftime("%m-%d %H:%M")
     target = escape(target)
     count = f"，累计 {alert.occurrence_count} 次" if alert.occurrence_count > 1 else ""
@@ -134,7 +135,7 @@ def _line(alert, target, timezone="Asia/Shanghai", resolved=False):
         seconds = max(0, int((alert.resolved_at - alert.created_at).total_seconds()))
         duration = f"{seconds // 3600} 小时" if seconds >= 3600 else f"{seconds // 60} 分钟"
         suffix = f"，已恢复，持续 {duration}"
-    link = f" <{escape(alert.action_url)}>" if alert.action_url else ""
+    link = f" <{escape(alert.action_url)}>" if show_link and alert.action_url else ""
     return f"{target}：{timestamp}{count}，原因：{reason}{suffix}{link}"
 
 
@@ -142,6 +143,7 @@ async def _notification_text(db, events, stage, timezone):
     if not events:
         return ""
     kind = events[0].kind
+    all_resolved = all(event.status == "resolved" for event in events)
     lines = []
     for event in events[:20]:
         lines.append(
@@ -150,11 +152,15 @@ async def _notification_text(db, events, stage, timezone):
                 await _event_target(db, event),
                 timezone,
                 resolved=stage == "resolved" or event.status == "resolved",
+                show_link=not all_resolved,
             )
         )
     if len(events) > 20:
         lines.append(f"另有 {len(events) - 20} 个")
-    lines.append(SUGGESTIONS[kind])
+    if not all_resolved:
+        lines.append(SUGGESTIONS[kind])
+    elif kind in ("action_required", "fetch_failed", "node_failed"):
+        lines.append("已判定失败的内容不会自动补发。")
     return "\n".join(lines)
 
 
@@ -209,6 +215,8 @@ async def issue(db, kind, message, *, plugin=None, iid=None, flow=None, action_u
     if iid and not plugin:
         instance = await db.get(Instance, iid)
         plugin = instance.plugin_name if instance else None
+    if kind in PLUGIN_KINDS:
+        iid = None
     message = _reason(message)
     severity = _severity(kind)
     key = _merge_key(kind, plugin, iid, flow)
@@ -317,6 +325,12 @@ async def reconcile(state):
             if row.kind in ONE_SHOT and current - row.last_occurred_at >= ONE_SHOT_RETENTION:
                 await resolve(db, row, notify=False)
                 continue
+            if row.flow_id is None and row.merge_key.startswith("node_failed:flow:"):
+                await resolve(db, row, notify=False)
+                continue
+            if row.instance_id and row.kind in PLUGIN_KINDS:
+                # Older open events can still refer to the reporting instance.
+                row.instance_id = None
             if row.instance_id:
                 instance = await db.get(Instance, row.instance_id)
                 used = await db.scalar(
@@ -377,29 +391,15 @@ async def _prepare_notifications_unlocked(state):
             ):
                 event.pending_stage = "reminder"
                 event.pending_since = current
-            elif not event.pending_stage:
-                continue
         groups = {}
         for event in await db.scalars(
             select(Alert).where(Alert.pending_stage.is_not(None), Alert.severity != "info")
         ):
-            if event.pending_since and current - event.pending_since >= MERGE_WINDOW:
-                groups.setdefault((event.pending_stage, event.kind, event.severity), []).append(
-                    event
-                )
+            key = (event.pending_stage, event.kind, event.severity)
+            groups.setdefault(key, []).append(event)
         for (stage, _, _), events in groups.items():
-            await _make_notification(db, events, stage)
-        resolved = list(
-            await db.scalars(
-                select(Alert).where(
-                    Alert.status == "resolved",
-                    Alert.pending_stage == "resolved",
-                    Alert.pending_since <= current - MERGE_WINDOW,
-                )
-            )
-        )
-        if resolved:
-            await _make_notification(db, resolved, "resolved")
+            if any(e.pending_since and current - e.pending_since >= MERGE_WINDOW for e in events):
+                await _make_notification(db, events, stage)
 
 
 async def _prepare_notifications(state):
