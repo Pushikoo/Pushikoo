@@ -118,7 +118,6 @@ async def test_error_shapes_and_settings_merge(lab):
         "no_proxy": "localhost",
     }
     await lab.api("system/settings", {"public_base_url": "file:///tmp"}, "PATCH", 422)
-    assert (await lab.api("system/prune", {})) == {"pruned_count": 0}
     lab.c.headers.clear()
     assert (await lab.api("auth/session")) is None
     assert (await lab.c.get("/api/v1/plugins")).status_code == 401

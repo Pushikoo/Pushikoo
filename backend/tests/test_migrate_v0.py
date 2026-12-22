@@ -176,7 +176,7 @@ async def test_preview_and_import(export, target, migrated_database, tmp_path):
     for expression in await target.scalars(sa.select(m.Cron.expression)):
         schedule = trigger(expression, settings.timezone)
         assert schedule.get_next_fire_time(None, start) == expected[expression]
-    assert settings.article_max_days == 42 and settings.getter_failure_alert_after == [2, 4]
+    assert settings.article_max_days == 42
     assert settings.getter_fetch_retries == 6
     assert settings.flow_timeout_seconds == 360 and settings.warning_retry_max_hours == 48
     for model in (

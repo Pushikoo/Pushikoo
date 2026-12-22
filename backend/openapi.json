@@ -2358,19 +2358,6 @@
         "title": "ProtocolIncompatibleOut",
         "type": "object"
       },
-      "PruneOut": {
-        "properties": {
-          "pruned_count": {
-            "title": "Pruned Count",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "pruned_count"
-        ],
-        "title": "PruneOut",
-        "type": "object"
-      },
       "PushDeliveryOut": {
         "properties": {
           "attempts": {
@@ -2633,15 +2620,6 @@
             "title": "Flow Timeout Seconds",
             "type": "integer"
           },
-          "getter_failure_alert_after": {
-            "items": {
-              "minimum": 1.0,
-              "type": "integer"
-            },
-            "minItems": 1,
-            "title": "Getter Failure Alert After",
-            "type": "array"
-          },
           "getter_fetch_retries": {
             "minimum": 0.0,
             "title": "Getter Fetch Retries",
@@ -2659,7 +2637,6 @@
         },
         "required": [
           "article_max_days",
-          "getter_failure_alert_after",
           "getter_fetch_retries",
           "run_on_startup",
           "flow_timeout_seconds",
@@ -8075,102 +8052,6 @@
           }
         ],
         "summary": "Summary",
-        "tags": [
-          "management"
-        ]
-      }
-    },
-    "/api/v1/system/prune": {
-      "post": {
-        "operationId": "prune_executions_api_v1_system_prune_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PruneOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Prune Executions",
         "tags": [
           "management"
         ]

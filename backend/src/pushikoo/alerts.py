@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from pushikoo_sdk.markdown import escape
-from sqlalchemy import case, delete, exists, or_, select, text, update
+from sqlalchemy import case, delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .models import (
@@ -33,6 +33,7 @@ RETRY_ALERT_AFTER = timedelta(hours=1)
 ABANDONED = "已放弃："
 EVENT_RETENTION = timedelta(days=30)
 ONE_SHOT_RETENTION = timedelta(hours=24)
+FAILED_ROUNDS = 3
 DUPLICATE_QUIET = timedelta(minutes=2)
 
 KIND_SEVERITY = {
@@ -132,6 +133,9 @@ def _reason(message):
         "Plugin timed out": "插件请求超时",
         "Run or recovery timed out": "流程或恢复等待超时",
         "Two plugin processes keep replacing each other": "两个插件进程在交替登记",
+        "Configuration needs repair": "配置不符合插件要求",
+        "Configuration migration pending": "配置还没迁移到新版本，会自动重试",
+        "Run aborted: stuck again after recovery": "流程恢复后再次卡住，已中止",
     }.get(message, message)
 
 
@@ -238,7 +242,6 @@ async def issue(
     expired=False,
     preserve_action_url=False,
     count=1,
-    remind=False,
 ):
     if iid and not plugin:
         instance = await db.get(Instance, iid)
@@ -295,9 +298,10 @@ async def issue(
     alert_id = await db.scalar(stmt)
     row = await db.get(Alert, alert_id, populate_existing=True)
     if (
-        row.last_notified_at
+        expired
+        and row.last_notified_at
         and not row.pending_stage
-        and (remind or (expired and now() - row.last_notified_at >= RETRY_ALERT_AFTER))
+        and now() - row.last_notified_at >= RETRY_ALERT_AFTER
     ):
         row.pending_stage = "reminder"
         row.pending_since = now()
@@ -324,7 +328,6 @@ async def report(
     expired=False,
     preserve_action_url=False,
     count=1,
-    remind=False,
 ):
     kind = classify(exc, default)
     message = _reason(str(exc))
@@ -338,28 +341,42 @@ async def report(
         expired=expired,
         preserve_action_url=preserve_action_url,
         count=count,
-        remind=remind,
     )
 
 
-async def report_failed_round(db, exc, node, thresholds):
-    """A whole getter poll failed. Alert on the configured consecutive counts only."""
+async def report_failed_round(db, exc, node):
+    """A whole getter poll failed. Alert once polls have kept failing for an hour."""
     if classify(exc, "fetch_failed") != "fetch_failed":
         await report(db, exc, node, "fetch_failed")
         return
-    rounds = await db.scalar(
+    current = now()
+    row = (
+        await db.execute(
+            update(Instance)
+            .where(Instance.id == UUID(node["instance_id"]))
+            .values(
+                failed_rounds=Instance.failed_rounds + 1,
+                failing_since=func.coalesce(Instance.failing_since, current),
+                updated_at=Instance.updated_at,
+            )
+            .returning(Instance.failed_rounds, Instance.failing_since)
+        )
+    ).one_or_none()
+    # Scheduled polls drift by seconds, so an hourly one must not just miss the hour.
+    if (
+        row
+        and row.failed_rounds >= FAILED_ROUNDS
+        and current - row.failing_since >= RETRY_ALERT_AFTER - timedelta(minutes=1)
+    ):
+        await report(db, exc, node, "fetch_failed", count=row.failed_rounds)
+
+
+async def reset_failed_rounds(db, iid):
+    await db.execute(
         update(Instance)
-        .where(Instance.id == UUID(node["instance_id"]))
-        .values(failed_rounds=Instance.failed_rounds + 1, updated_at=Instance.updated_at)
-        .returning(Instance.failed_rounds)
+        .where(Instance.id == iid, Instance.failed_rounds > 0)
+        .values(failed_rounds=0, failing_since=None, updated_at=Instance.updated_at)
     )
-    # Between the counts only an open event is updated, so closing it by hand lasts.
-    known = exists().where(
-        Alert.status == "open",
-        Alert.merge_key == _merge_key("fetch_failed", None, node["instance_id"]),
-    )
-    if rounds in thresholds or await db.scalar(select(known)):
-        await report(db, exc, node, "fetch_failed", count=rounds, remind=rounds in thresholds)
 
 
 async def resolve(db, alert, *, notify=True):
@@ -477,11 +494,6 @@ async def _prepare_notifications_unlocked(state):
     async with state.sessions.begin() as db:
         current = now()
         open_events = list(await db.scalars(select(Alert).where(Alert.status == "open")))
-        thresholds = await db.scalar(select(SystemSettings.getter_failure_alert_after))
-        # Failing polls are reminded by their own counts, not by the clock.
-        polls = set(
-            await db.scalars(select(Instance.id).where(Instance.failed_rounds >= min(thresholds)))
-        )
         for event in open_events:
             if (
                 event.kind == "plugin_offline"
@@ -498,7 +510,6 @@ async def _prepare_notifications_unlocked(state):
                 and event.last_notified_at
                 and current - event.last_notified_at >= REMINDER_AFTER
                 and not event.pending_stage
-                and not (event.kind == "fetch_failed" and event.instance_id in polls)
             ):
                 event.pending_stage = "reminder"
                 event.pending_since = current

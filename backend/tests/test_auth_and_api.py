@@ -235,7 +235,6 @@ def test_openapi_paths_include_frontend_and_host_contract(migrated_database):
                 "/api/v1/alerts",
                 "/api/v1/alerts/recipients",
                 "/api/v1/system/settings",
-                "/api/v1/system/prune",
                 "/host/register",
                 "/host/heartbeat",
                 "/host/files",

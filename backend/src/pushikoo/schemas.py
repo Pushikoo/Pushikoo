@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, StrictInt
@@ -375,7 +375,6 @@ class SummaryOut(APIModel):
 
 class SystemPolicy(APIModel):
     article_max_days: int = Field(ge=0)
-    getter_failure_alert_after: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
     getter_fetch_retries: int = Field(ge=0)
     run_on_startup: bool
     flow_timeout_seconds: int = Field(gt=0)
@@ -397,10 +396,6 @@ class SystemSettingsInput(BaseModel):
     timezone: str | None = None
     public_base_url: str | None = None
     push_dry_run: bool | None = None
-
-
-class PruneOut(APIModel):
-    pruned_count: int
 
 
 class SessionUser(APIModel):

@@ -53,11 +53,11 @@ def test_baseline_upgrade_defaults_and_downgrade(database_url, monkeypatch):
                 } <= tables
                 result = await conn.execute(
                     text(
-                        "SELECT timezone, article_max_days, getter_failure_alert_after, push_dry_run "
+                        "SELECT timezone, article_max_days, push_dry_run "
                         "FROM system_settings WHERE id=1"
                     )
                 )
-                assert result.one() == ("Asia/Shanghai", 180, [5, 10, 50], False)
+                assert result.one() == ("Asia/Shanghai", 180, False)
         finally:
             await engine.dispose()
 
@@ -257,11 +257,14 @@ def test_list_delays_become_alert_counts(database_url, monkeypatch, delays, expe
             await engine.dispose()
 
     asyncio.run(run(f"UPDATE system_settings SET getter_list_retry_delays = '{{{delays}}}'"))
-    command.upgrade(config, "head")
+    command.upgrade(config, "246fb2935b1c")
     query = "SELECT getter_failure_alert_after FROM system_settings"
     assert asyncio.run(run(query)) == expected
+    command.upgrade(config, "head")
     command.check(config)
+    command.downgrade(config, "246fb2935b1c")
+    assert asyncio.run(run(query)) == [5, 10, 50]
     command.downgrade(config, "c3d9c38d815c")
     query = "SELECT getter_list_retry_delays FROM system_settings"
-    assert asyncio.run(run(query)) == expected
+    assert asyncio.run(run(query)) == [5, 10, 50]
     command.downgrade(config, "base")

@@ -64,7 +64,7 @@ def settings(plan: Plan, system: dict):
     network = system.get("network", {})
     proxies = network.get("proxies", {})
     policy = system.get("policy", {}).copy()
-    attempt = policy.pop("attempt", {})
+    attempt = policy.pop("attempt", {}).copy()
     skipped = Counter()
     skipped["unsupported"] = len(system.keys() - {"network", "policy"}) + len(
         network.keys() - {"proxies"}
@@ -73,6 +73,8 @@ def settings(plan: Plan, system: dict):
         if key in policy:
             policy.pop(key)
             skipped[key] += 1
+    if attempt.pop("getter_timeline", None) is not None:
+        skipped["getter_timeline"] += 1
 
     def map_group(group, prefix, mapping):
         skipped["unsupported"] += len(group.keys() - mapping.keys())
@@ -114,7 +116,6 @@ def settings(plan: Plan, system: dict):
         attempt,
         "policy.attempt",
         {
-            "getter_timeline": "getter_failure_alert_after",
             "getter_detail": "getter_fetch_retries",
             "getter_details": "getter_fetch_retries",
         },
@@ -123,7 +124,6 @@ def settings(plan: Plan, system: dict):
     # Missing v0 keys use the same defaults as the PostgreSQL baseline.
     defaults = {
         "article_max_days": 180,
-        "getter_failure_alert_after": [5, 10, 50],
         "getter_fetch_retries": 3,
         "run_on_startup": False,
         "flow_timeout_seconds": 600,

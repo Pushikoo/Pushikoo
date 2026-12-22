@@ -10,8 +10,8 @@ from pushikoo_sdk.markdown import to_text
 from sqlalchemy import event as sa_event
 from sqlalchemy import func, select
 
-from pushikoo import alerts, engine, host_api, runtime
-from pushikoo.models import Alert, AlertDelivery, AlertNotification, Plugin
+from pushikoo import alerts, engine, host_api, rpc, runtime
+from pushikoo.models import Alert, AlertDelivery, AlertNotification, Instance, Plugin
 
 
 async def add_recipient(lab, *, severity="normal", resolved=True):
@@ -25,12 +25,6 @@ async def add_recipient(lab, *, severity="normal", resolved=True):
         },
     )
     return pusher
-
-
-async def alert_after(lab, *counts):
-    policy = (await lab.api("system/settings"))["policy"]
-    policy["getter_failure_alert_after"] = counts
-    await lab.api("system/settings", {"policy": policy}, "PATCH")
 
 
 async def notifications(lab):
@@ -534,7 +528,9 @@ async def test_flow_abort_repeats_then_resolves_despite_failed_node(lab):
         return httpx.Response(400, json={"code": "invalid", "message": "bad", "retryable": False})
 
     lab.responses["/getter/list"] = failed
-    await alert_after(lab, 1)
+    async with lab.state.sessions.begin() as db:
+        getter = await db.get(Instance, UUID(lab.nodes[0]))
+        getter.failed_rounds, getter.failing_since = 2, rpc.now() - timedelta(hours=1)
     assert (await lab.run())["status"] == "failed"
     rows = {a["kind"]: a for a in await lab.api("alerts")}
     assert rows["node_failed"]["status"] == "resolved"
@@ -640,11 +636,3 @@ async def test_severity_by_failure(lab):
             assert (await alerts.issue(db, kind, "x", iid=UUID(iid))).severity == "critical"
         aborted = await alerts.issue(db, "node_failed", "x", flow=UUID(lab.flow))
         assert aborted.severity == "normal"
-
-
-@pytest.mark.parametrize("counts", [[], [0], [5, -1]])
-async def test_alert_counts_are_validated(lab, counts):
-    policy = (await lab.api("system/settings"))["policy"]
-    assert policy["getter_failure_alert_after"] == [5, 10, 50]
-    policy["getter_failure_alert_after"] = counts
-    await lab.api("system/settings", {"policy": policy}, "PATCH", expect=422)

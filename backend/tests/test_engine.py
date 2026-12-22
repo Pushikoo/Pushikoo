@@ -1,14 +1,21 @@
 import asyncio
 from datetime import timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
 from lab import fetched, message
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from pushikoo import engine, flows
-from pushikoo.models import FlowRun, PushDelivery, SourceRecord
+from pushikoo.models import (
+    FlowItem,
+    FlowRun,
+    Message,
+    NodeSnapshot,
+    PushDelivery,
+    SourceRecord,
+)
 from pushikoo.rpc import now
 
 
@@ -275,3 +282,25 @@ async def test_getter_shared_lock(lab):
         "/getter/fetch",
     ] * 2
     assert a["status"] == b["status"] == "completed"
+
+
+async def test_finished_runs_are_dropped_after_a_month(lab):
+    await lab.setup(("getter", "pusher"))
+    await lab.run()
+    await lab.run("a")
+    old = now() - timedelta(days=30, minutes=1)
+    async with lab.state.sessions.begin() as db:
+        (first, second) = await db.scalars(select(FlowRun).order_by(FlowRun.created_at))
+        await db.execute(update(FlowItem).values(status="uncertain"))
+        second.created_at = old
+        stuck = FlowRun(id=uuid4(), flow_name="x", kind="manual", status="waiting", nodes=[])
+        stuck.created_at = old
+        db.add(stuck)
+    await engine.cleanup(lab.state)
+    async with lab.state.sessions() as db:
+        assert set(await db.scalars(select(FlowRun.id))) == {first.id, stuck.id}
+        for model in (FlowItem, NodeSnapshot, PushDelivery):
+            assert not await db.scalar(select(func.count()).select_from(model))
+        assert await db.scalar(select(func.count()).select_from(Message)) == 1
+    await lab.run("a")
+    assert len(lab.sent()) == 1

@@ -629,23 +629,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/prune": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Prune Executions */
-        post: operations["prune_executions_api_v1_system_prune_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/system/settings": {
         parameters: {
             query?: never;
@@ -1628,11 +1611,6 @@ export interface components {
              */
             retryable: false;
         };
-        /** PruneOut */
-        PruneOut: {
-            /** Pruned Count */
-            pruned_count: number;
-        };
         /** PushDeliveryOut */
         PushDeliveryOut: {
             /** Attempts */
@@ -1732,8 +1710,6 @@ export interface components {
             article_max_days: number;
             /** Flow Timeout Seconds */
             flow_timeout_seconds: number;
-            /** Getter Failure Alert After */
-            getter_failure_alert_after: number[];
             /** Getter Fetch Retries */
             getter_fetch_retries: number;
             /** Run On Startup */
@@ -5667,89 +5643,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SummaryOut"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    prune_executions_api_v1_system_prune_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PruneOut"];
                 };
             };
             /** @description Bad Request */

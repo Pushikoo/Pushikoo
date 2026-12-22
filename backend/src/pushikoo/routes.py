@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from urllib.parse import urlparse
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
-from sqlalchemy import case, delete, exists, func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import alerts, engine, files, flows, runtime
@@ -32,7 +32,6 @@ from .models import (
     SystemSettings,
 )
 from .pagination import paginate
-from .rpc import now
 from .schemas import (
     AlertOut,
     AlertRecipientCreate,
@@ -52,7 +51,6 @@ from .schemas import (
     ManualSendInput,
     MessageOut,
     Page,
-    PruneOut,
     RunIdOut,
     SummaryOut,
     SystemPolicy,
@@ -72,7 +70,6 @@ def system_output(request: Request, row: SystemSettings) -> SystemSettingsOut:
         },
         policy=SystemPolicy(
             article_max_days=row.article_max_days,
-            getter_failure_alert_after=row.getter_failure_alert_after,
             getter_fetch_retries=row.getter_fetch_retries,
             run_on_startup=row.run_on_startup,
             flow_timeout_seconds=row.flow_timeout_seconds,
@@ -517,6 +514,9 @@ async def retry_alert(
 async def resolve_alert(alert_id: UUID, db: AsyncSession = Depends(session)):
     row = await need(db, Alert, alert_id, lock=True)
     await alerts.resolve(db, row, notify=False)
+    if row.kind == "fetch_failed" and row.instance_id:
+        # Wait another hour before raising the same outage again.
+        await alerts.reset_failed_rounds(db, row.instance_id)
     await db.commit()
     return await alert_out(db, row)
 
@@ -639,24 +639,6 @@ async def update_system_settings(
         await runtime.reload_crons(request.app.state)
     await db.refresh(row)
     return system_output(request, row)
-
-
-@v1.post("/system/prune", response_model=PruneOut)
-async def prune_executions(db: AsyncSession = Depends(session)):
-    result = await db.execute(
-        delete(FlowRun).where(
-            FlowRun.created_at < now() - timedelta(days=14),
-            FlowRun.status.in_(["completed", "failed", "cancelled"]),
-            ~exists(
-                select(FlowItem.id).where(
-                    FlowItem.run_id == FlowRun.id,
-                    FlowItem.status.in_(["failed", "uncertain", "pending"]),
-                )
-            ),
-        )
-    )
-    await db.commit()
-    return PruneOut(pruned_count=result.rowcount)
 
 
 api.include_router(v1)

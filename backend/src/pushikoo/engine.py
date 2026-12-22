@@ -6,7 +6,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from . import alerts, flows, rpc, wire
 from .downloads import DownloadFailure
@@ -37,6 +37,7 @@ DETAIL_TOLERANCE = timedelta(seconds=30)
 AUTO_RETRY_WINDOW = timedelta(hours=24)
 AUTO_RETRY_BATCH = 20
 LIST_RETRY_DELAYS = (5, 10, 50)
+RUN_RETENTION = timedelta(days=30)
 
 
 def did_real_work(node, status, produced, dry_run):
@@ -662,17 +663,13 @@ async def run_nodes(state, run, policy):
             if node["role"] == "getter":
                 outcome = await getter(state, run, index, policy)
                 async with state.sessions.begin() as db:
-                    await db.execute(
-                        update(Instance)
-                        .where(Instance.id == UUID(node["instance_id"]), Instance.failed_rounds > 0)
-                        .values(failed_rounds=0, updated_at=Instance.updated_at)
-                    )
+                    await alerts.reset_failed_rounds(db, UUID(node["instance_id"]))
             else:
                 outcome = await downstream(state, run, index, policy)
         except Fault as exc:
             outcome = ("failed", 0, 0, exc)
             async with state.sessions.begin() as db:
-                await alerts.report_failed_round(db, exc, node, policy.getter_failure_alert_after)
+                await alerts.report_failed_round(db, exc, node)
         status, received, produced, error = outcome
         async with state.sessions.begin() as db:
             record = await db.get(NodeExecution, eid)
@@ -762,6 +759,17 @@ async def execute(state, key, *, recover=False):
         await _execute(state, key, recover)
     finally:
         state.active_runs.discard(key)
+
+
+async def cleanup(state):
+    """Drop finished runs with their items and logs. Messages and read marks stay."""
+    async with state.sessions.begin() as db:
+        await db.execute(
+            delete(FlowRun).where(
+                FlowRun.created_at < now() - RUN_RETENTION,
+                FlowRun.status.not_in(["waiting", "running"]),
+            )
+        )
 
 
 async def recover_stuck(state):

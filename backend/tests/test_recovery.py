@@ -212,7 +212,7 @@ async def test_run_stuck_again_is_failed_with_an_alert(lab, clock):
         (a["kind"], a["flow_id"], a["message"])
         for a in await lab.api("alerts")
         if a["kind"] == "node_failed"
-    ] == [("node_failed", lab.flow, "Run aborted: stuck again after recovery")]
+    ] == [("node_failed", lab.flow, "流程恢复后再次卡住，已中止")]
     await engine.recover_stuck(lab.state)
     await lab.settle()
     assert len(calls(lab, "/processer/process")) == 2 and not lab.sent()
