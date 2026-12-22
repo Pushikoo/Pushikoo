@@ -117,7 +117,12 @@ async def fetch_image(source, policy, settings):
     except aiohttp.ClientResponseError as exc:
         transient = exc.status in (408, 425, 429) or 500 <= exc.status < 600
         raise DownloadFailure(transient=transient) from exc
-    except (aiohttp.ClientConnectionError, TimeoutError, OSError) as exc:
+    except (
+        aiohttp.ClientConnectionError,
+        aiohttp.ClientPayloadError,
+        TimeoutError,
+        OSError,
+    ) as exc:
         raise DownloadFailure(transient=True) from exc
     except ForbiddenTarget:
         raise

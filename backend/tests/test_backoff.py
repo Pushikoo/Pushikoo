@@ -483,7 +483,17 @@ async def test_unreachable_push_alerts_after_hour_and_on_expiry(lab, timer):
 @pytest.mark.parametrize("strict", [False, True])
 @pytest.mark.parametrize(
     "status, attempts",
-    [(503, 2), (404, 1), (408, 2), (425, 2), (429, 2), ("timeout", 3), ("invalid", 1)],
+    [
+        (503, 2),
+        (404, 1),
+        (408, 2),
+        (425, 2),
+        (429, 2),
+        ("timeout", 3),
+        ("invalid", 1),
+        ("truncated", 3),
+        ("truncated_once", 2),
+    ],
 )
 async def test_image_transient_retries_only(lab, timer, monkeypatch, strict, status, attempts):
     await pipeline(lab, GETTER, PUSHER)
@@ -513,6 +523,9 @@ async def test_image_transient_retries_only(lab, timer, monkeypatch, strict, sta
                 raise downloads.aiohttp.ClientResponseError(None, (), status=self.status)
 
         async def iter_chunked(self, size):
+            if status == "truncated" or (status == "truncated_once" and len(calls) == 1):
+                yield b"abc"
+                raise downloads.aiohttp.ClientPayloadError("Incomplete response body")
             yield b"invalid" if status == "invalid" else swatch()
 
     monkeypatch.setattr(downloads.aiohttp.resolver.ThreadedResolver, "resolve", lookup)
