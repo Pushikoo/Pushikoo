@@ -212,6 +212,13 @@ async def test_proxy_credential_filter_and_redirect(lab):
         assert upstream.content == b"hello"
     lab.c.headers.clear()
     assert (await lab.c.get(path + "/")).status_code == 401
+    page = await lab.c.get(path + "/login?a=1", headers={"accept": "text/html,*/*"})
+    assert page.status_code == 303
+    assert page.headers["location"] == "/login?next=%2Fplugins%2Fgetter%2Fui%2Flogin%3Fa%3D1"
+    post = await lab.c.post(
+        path + "/login", headers={"accept": "text/html", "origin": lab.state.settings.origin}
+    )
+    assert post.status_code == 401
 
 
 async def test_spa_fallback(migrated_database, tmp_path):

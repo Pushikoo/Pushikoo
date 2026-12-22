@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +10,7 @@ import { useOidcLoginMutation, useTokenLoginMutation } from "@/api/hooks";
 import { isMockMode } from "@/api/client";
 import { useTheme } from "@/lib/theme";
 import { setAppLocale } from "@/i18n";
+import { isServerPage, loginTarget } from "@/lib/loginRedirect";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,15 @@ import { Spinner } from "@/components/ui/spinner";
 export function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const target = loginTarget(location.search);
+  const finish = () => {
+    if (target && isServerPage(target)) {
+      window.location.assign(target);
+    } else {
+      navigate(target ?? "/", { replace: true });
+    }
+  };
   const { resolvedTheme, setTheme } = useTheme();
   const tokenLogin = useTokenLoginMutation();
   const oidcLogin = useOidcLoginMutation();
@@ -61,8 +71,8 @@ export function LoginPage() {
 
   const handleOidc = async () => {
     try {
-      await oidcLogin.mutateAsync();
-      navigate("/", { replace: true });
+      await oidcLogin.mutateAsync(target ?? "/");
+      finish();
     } catch {
       toast.add({ title: t("login.oidcFailed"), type: "error" });
     }
@@ -71,7 +81,7 @@ export function LoginPage() {
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       await tokenLogin.mutateAsync(values.token);
-      navigate("/", { replace: true });
+      finish();
     } catch {
       form.setError("token", { message: t("login.invalidToken") });
     }

@@ -95,10 +95,8 @@ export function createHttpApiClient(rawBaseUrl?: string): PushikooApiClient {
       return unwrap(res, { skipAuthRedirect: true });
     },
 
-    async loginWithOidc() {
-      const redirect = `${window.location.pathname}${window.location.search}`;
-      const safeRedirect = redirect.startsWith("/login") ? "/" : redirect;
-      const query = new URLSearchParams({ redirect: safeRedirect }).toString();
+    async loginWithOidc(redirect = "/") {
+      const query = new URLSearchParams({ redirect }).toString();
       window.location.href = `${baseUrl}/api/v1/auth/oidc/login?${query}`;
       return new Promise<AuthSession>(() => {});
     },

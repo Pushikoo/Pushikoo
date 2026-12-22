@@ -1,20 +1,45 @@
 """Same-origin HTTP UI proxy. Only forward explicitly allowed end-to-end headers."""
 
 from http.cookies import SimpleCookie
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, urlencode, urljoin, urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .auth import protected
+from .auth import _bearer, current
 from .database import session
 from .models import Plugin
 from .rpc import invalidate
 
-router = APIRouter(prefix="/plugins", dependencies=[Depends(protected)], include_in_schema=False)
 METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+
+
+async def page_auth(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: AsyncSession = Depends(session),
+):
+    """Send a signed-out browser to the login page and back, instead of a JSON 401."""
+    try:
+        return await current(request, credentials=credentials, db=db)
+    except HTTPException as exc:
+        accept = request.headers.get("accept", "")
+        if (
+            exc.status_code != 401
+            or request.method not in ("GET", "HEAD")
+            or "text/html" not in accept
+        ):
+            raise
+        target = request.url.path + ("?" + request.url.query if request.url.query else "")
+        raise HTTPException(
+            303, "Login required", headers={"Location": "/login?" + urlencode({"next": target})}
+        ) from None
+
+
+router = APIRouter(prefix="/plugins", dependencies=[Depends(page_auth)], include_in_schema=False)
 
 
 def check_origin(request):

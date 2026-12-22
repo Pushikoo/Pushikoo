@@ -90,7 +90,7 @@ export function useTokenLoginMutation() {
 export function useOidcLoginMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => getApiClient().loginWithOidc(),
+    mutationFn: (redirect?: string) => getApiClient().loginWithOidc(redirect),
     onSuccess: (session) => {
       qc.setQueryData(queryKeys.session, session);
     },

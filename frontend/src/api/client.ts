@@ -40,7 +40,7 @@ export interface PushikooApiClient {
   // Auth
   getSession(): Promise<AuthSession | null>;
   loginWithToken(token: string): Promise<AuthSession>;
-  loginWithOidc(): Promise<AuthSession>;
+  loginWithOidc(redirect?: string): Promise<AuthSession>;
   logout(): Promise<void>;
 
   // Plugins

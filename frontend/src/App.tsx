@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { ThemeProvider } from "@/lib/theme";
 import { Toaster } from "@/components/ui/toast";
@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { queryKeys, useSessionQuery } from "@/api/hooks";
 import { ApiError, setUnauthorizedHandler } from "@/api/errors";
+import { loginPath } from "@/lib/loginRedirect";
 
 const LoginPage = lazy(() =>
   import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
@@ -76,6 +77,7 @@ function UnauthorizedRedirectBridge() {
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const sessionQuery = useSessionQuery();
+  const location = useLocation();
   if (sessionQuery.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
@@ -84,7 +86,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
   if (!sessionQuery.data) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={loginPath(location.pathname + location.search)} replace />;
   }
   return <>{children}</>;
 }
