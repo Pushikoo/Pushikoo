@@ -589,6 +589,7 @@
   },
   "files": {
     "title": "文件库",
+    "retentionNote": "图片保存 1 年，到期自动删除；消息文字和其他附件不受影响。",
     "filterStatus": "状态筛选",
     "status": {
       "pending": "待引用",

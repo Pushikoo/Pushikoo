@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .database import session
 from .models import File, FileBlob, FileRef, SystemSettings
 from .pagination import paginate
+from .retention import expire_images
 from .schemas import FileOut
 
 public = APIRouter()
@@ -230,6 +231,7 @@ async def external(
 
 async def cleanup(state, now=None):
     now = now or datetime.now(UTC)
+    await expire_images(state, now)
     grace = timedelta(seconds=state.settings.file_grace_seconds)
     async with state.sessions.begin() as db:
         unused = ~exists(select(FileRef.id).where(FileRef.file_id == File.id))

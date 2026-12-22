@@ -589,6 +589,7 @@
   },
   "files": {
     "title": "Files",
+    "retentionNote": "Images are kept for one year, then deleted. Message text and other attachments are not affected.",
     "filterStatus": "Status",
     "status": {
       "pending": "Pending",

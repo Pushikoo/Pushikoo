@@ -12,7 +12,8 @@ from sqlalchemy import func, select
 from yarl import URL
 
 from pushikoo import downloads, files, markdown
-from pushikoo.models import File, FileBlob, SystemSettings
+from pushikoo.models import File, FileBlob, FileRef, Message, SystemSettings
+from pushikoo.retention import drop_images
 from pushikoo.rpc import now
 from pushikoo.settings import Settings
 
@@ -271,3 +272,70 @@ async def test_locked_blob_and_grace(lab):
         assert await db.get(File, UUID(reused))
     assert await files.cleanup(state, now() + timedelta(days=3)) == 1
     assert not path.exists()
+
+
+async def test_images_expire_after_a_year_and_messages_stay(lab):
+    state = lab.state
+    image, attached, kept = [
+        await files.store(state, k, k, mime, data)
+        for k, mime, data in (
+            ("a", "image/png", swatch()),
+            ("b", "text/plain", b"notes"),
+            ("c", "image/png", swatch()),
+        )
+    ]
+    old = (
+        f"**text** \\*raw\\* [![alt](pushikoo://files/{image})](https://example.com/post)\n\n"
+        f"[notes](pushikoo://files/{attached})"
+    )
+    recent = f"![alt](pushikoo://files/{kept}) ![again](pushikoo://files/{image})"
+    ids = [uuid4(), uuid4()]
+    async with state.sessions.begin() as db:
+        for key, body, days in ((ids[0], old, 366), (ids[1], recent, 364)):
+            db.add(
+                Message(
+                    id=key,
+                    source_id=str(key),
+                    covers=[str(key)],
+                    getter_plugin="p",
+                    getter_instance_id=uuid4(),
+                    getter_instance_label="p",
+                    ts=now(),
+                    urls=[],
+                    body=body,
+                    details=[],
+                    extra={},
+                    created_at=now() - timedelta(days=days),
+                )
+            )
+            await db.flush()
+            await files.attach(db, markdown.file_ids(body), message=key)
+
+    assert await files.cleanup(state) == 0
+    async with state.sessions.begin() as db:
+        body = (await db.get(Message, ids[0])).body
+        assert body.strip() == (
+            "**text** \\*raw\\* [（图片已过期）](https://example.com/post)\n\n"
+            f"[notes](pushikoo://files/{attached})"
+        )
+        assert markdown.file_ids(body) == {attached}
+        # Sending the old message again needs only files that still exist.
+        await files.attach(db, markdown.file_ids(body), message=ids[0])
+        assert (await db.get(Message, ids[1])).body == recent
+        # The recent message still uses the same image.
+        assert await db.scalar(select(FileRef).where(FileRef.file_id == UUID(image)))
+        assert not (await db.get(File, UUID(image))).unreferenced_at
+
+    later = now() + timedelta(days=2)
+    await files.cleanup(state, later)
+    assert await files.cleanup(state, later + timedelta(days=2)) == 1
+    async with state.sessions() as db:
+        assert list(await db.scalars(select(File.id))) == [UUID(attached)]
+        assert "（图片已过期） （图片已过期）" in (await db.get(Message, ids[1])).body
+
+
+def test_drop_images_keeps_the_rest_of_the_body():
+    key, other = uuid4(), uuid4()
+    rest = f"# T\n\n- a\n- ![x](pushikoo://files/{other})\n\n`pushikoo://files/{key}`\n"
+    assert drop_images(rest, {key}) == rest
+    assert drop_images(f"see [photo](pushikoo://files/{key})\n", {key}) == "see photo\n"

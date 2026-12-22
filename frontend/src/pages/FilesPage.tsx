@@ -129,7 +129,7 @@ export function FilesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("files.title")} />
+      <PageHeader title={t("files.title")} description={t("files.retentionNote")} />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
