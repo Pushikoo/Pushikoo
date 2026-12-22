@@ -12,6 +12,89 @@ x-plugin: &plugin
     driver: local
     options: {max-size: 10m, max-file: '3'}
 
+x-backup: &backup
+  image: postgres:17-alpine
+  logging: *logs
+  depends_on:
+    postgres: {condition: service_healthy}
+  environment:
+    PGHOST: postgres
+    PGUSER: pushikoo
+    PGDATABASE: pushikoo
+    PGPASSWORD: ${PG_PASSWORD:?use a URL-safe password}
+  volumes:
+    - type: bind
+      source: ${DATA_ROOT:?set an absolute path}/db-backups
+      target: /backups
+
+x-backup-script: &backup-script |
+  set -eu
+  umask 077
+  LC_ALL=C
+  dump() {
+    kind="$$1"
+    stamp="$$(date -u +%Y%m%dT%H%M%SZ)"
+    final="/backups/$$kind-$$stamp.dump"
+    tmp="$$(mktemp "/backups/.$$kind-XXXXXX")"
+    if ! pg_dump -Fc -f "$$tmp"; then
+      rm -f "$$tmp"
+      echo "$$kind backup failed: pg_dump" >&2
+      return 1
+    fi
+    if ! pg_restore --list "$$tmp" >/dev/null; then
+      rm -f "$$tmp"
+      echo "$$kind backup failed: verification" >&2
+      return 1
+    fi
+    chmod 600 "$$tmp"
+    mv "$$tmp" "$$final"
+  }
+  prune() {
+    prefix="$$1"
+    keep="$$2"
+    set --
+    for f in /backups/"$$prefix"-*.dump; do
+      if [ -f "$$f" ]; then
+        set -- "$$@" "$$f"
+      fi
+    done
+    while [ "$$#" -gt "$$keep" ]; do
+      rm -f -- "$$1"
+      shift
+    done
+  }
+  case "$$1" in
+    prestart)
+      dump prestart
+      prune prestart 5
+      ;;
+    daily)
+      while :; do
+        latest=""
+        for f in /backups/daily-*.dump; do
+          if [ -f "$$f" ]; then latest="$$f"; fi
+        done
+        if [ -n "$$latest" ]; then
+          age=$$(( $$(date -u +%s) - $$(stat -c %Y "$$latest") ))
+          if [ "$$age" -lt 86400 ]; then
+            wait=$$(( 86400 - age ))
+            if [ "$$wait" -gt 0 ]; then sleep "$$wait"; fi
+          fi
+        fi
+        if dump daily; then
+          prune daily 14
+          sleep 86400
+        else
+          sleep 3600
+        fi
+      done
+      ;;
+    *)
+      echo "unknown backup kind" >&2
+      exit 2
+      ;;
+  esac
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -42,6 +125,7 @@ services:
     logging: *logs
     depends_on:
       postgres: {condition: service_healthy}
+      backup-once: {condition: service_completed_successfully}
     ports:
       - '${BIND_ADDRESS:-127.0.0.1}:${HOST_PORT:-8000}:8000'
     environment:
@@ -64,6 +148,36 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  backup-once:
+    <<: *backup
+    restart: "no"
+    command:
+      - sh
+      - -ec
+      - *backup-script
+      - backup
+      - prestart
+
+  backup:
+    <<: *backup
+    restart: unless-stopped
+    command:
+      - sh
+      - -ec
+      - *backup-script
+      - backup
+      - daily
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          f=$$(for x in /backups/daily-*.dump; do [ -f "$$x" ] && printf '%s\n' "$$x"; done | tail -n 1);
+          [ -n "$$f" ] && [ $$(( $$(date -u +%s) - $$(stat -c %Y "$$f") )) -lt 93600 ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   weibo:
     <<: *plugin

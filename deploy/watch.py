@@ -104,7 +104,7 @@ def main():
                     initial = current
                 sample.update(containers=len(current), unchanged=current == initial)
                 sample.update(json.loads(query_db(args, STATS.format(start=start.isoformat()))))
-                gap |= len(current) != 16 or current != initial or sample["online"] != 14
+                gap |= len(current) != 17 or current != initial or sample["online"] != 14
             except (OSError, RuntimeError, subprocess.SubprocessError, ValueError):
                 sample["unavailable"] = True
                 gap = True

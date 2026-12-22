@@ -1,6 +1,6 @@
 # Pushikoo Compose 部署与本地验收
 
-当前范围是本机 Docker 验收，不切换 Caddy，不触碰线上，不发正式版本。Compose 共 16 个服务：PostgreSQL 17、一个单 worker 的主程序、14 个 `:rewrite` 插件（含三个示例；暂停的 skland 未部署）。主程序从同一检出目录本地构建为 `pushikoo-local:rewrite`，强制构建 React 前端；不依赖未发布的主程序 GHCR 镜像。只有主程序映射端口，默认只监听宿主机回环地址。
+当前范围是本机 Docker 验收，不切换 Caddy，不触碰线上，不发正式版本。Compose 共 18 个服务：17 个常驻服务（PostgreSQL 17、一个单 worker 的主程序、一个每日备份服务、14 个 `:rewrite` 插件，含三个示例，暂停的 skland 未部署）和一个按需执行一次的启动前备份服务 `backup-once`。主程序从同一检出目录本地构建为 `pushikoo-local:rewrite`，强制构建 React 前端；不依赖未发布的主程序 GHCR 镜像。只有主程序映射端口，默认只监听宿主机回环地址。
 
 ## 1. 独立运行目录
 
@@ -14,7 +14,7 @@ dc config --quiet
 dc config --services
 ```
 
-- `DATA_ROOT` 是绝对路径（Windows 使用正斜杠），可设为 `$run` 指向的目录。`postgres/` 是数据库，`files/` 是主程序实体卷，`plugins/pushikoo-weibo-getter/` 与 `plugins/pushikoo-getter-bilibili/` 分别挂到两插件的 `/data`。微博登录态插件级共享；B 站按实例保留浏览器状态。其余插件无需持久目录。Linux 上让主程序 UID 10001 能写 `files/`，并按容器实际 UID 设置其余目录权限。
+- `DATA_ROOT` 是绝对路径（Windows 使用正斜杠），可设为 `$run` 指向的目录。`postgres/` 是数据库，`files/` 是主程序实体卷，`db-backups/` 是数据库备份，`plugins/pushikoo-weibo-getter/` 与 `plugins/pushikoo-getter-bilibili/` 分别挂到两插件的 `/data`。微博登录态插件级共享；B 站按实例保留浏览器状态。其余插件无需持久目录。Linux 上让主程序 UID 10001 能写 `files/`，并按容器实际 UID 设置其余目录权限。备份包含明文的插件配置和密钥，只能留在受限目录，禁止提交或外传；备份服务不使用也不读取旧的 `backup/` 目录。
 - `PG_PASSWORD` 用随机 URL 安全字符串（建议 32 个随机字节转十六进制）。`PUSHIKOO_JOIN_SECRET`、`SESSION_SECRET`、管理员静态 token 各自独立随机生成，至少 32 字节。`SECRET_TOKENS` 为 JSON 字符串数组。`BASE_HOST` 填浏览器使用的完整 origin，应与 `BIND_ADDRESS`、`HOST_PORT` 或受信任的反向代理相符。OIDC 可选。相同名称的宿主环境变量优先于 env 文件，开始前排除冲突。
 - 正式部署到其他机器时使用独立项目名、私有运行目录和全新的凭据，不要把本机验收卷当生产库。端口若需对代理所在主机开放，只绑定受限网卡并用防火墙限制来源。本轮不执行该步骤。
 
@@ -80,7 +80,40 @@ dc logs --since 10m --tail 100 pushikoo
 
 日志仅限本机私下查看，禁止贴出配置、消息、密钥、登录二维码和 URL 参数。不要用完整 `docker inspect` 调试。容器输出使用有大小限制的 local 日志驱动。
 
-验收窗口之外，升级单个插件示意：`dc pull weibo` 后 `dc up -d --no-deps weibo`，再检查重新注册、版本与配置校验。主程序更新需重新 `dc build pushikoo`，确认备份和迁移后再 `dc up -d --no-deps pushikoo`。容器启动自动执行 Alembic。停止使用 `dc stop`，不要删除数据目录。
+验收窗口之外，升级单个插件示意：`dc pull weibo` 后 `dc up -d --no-deps weibo`，再检查重新注册、版本与配置校验。
+
+### 数据库备份与恢复
+
+`backup` 常驻服务每 24 小时向 `${DATA_ROOT}/db-backups/` 写一份 `daily-<UTC时间>.dump`；启动时若最新每日备份不足 24 小时则等到满 24 小时再做，单次失败写日志并在 1 小时后重试，不退出。健康检查要求最新每日备份在 26 小时以内。`backup-once` 执行一次后退出，写 `prestart-<UTC时间>.dump`；主程序 `depends_on` 它以 `service_completed_successfully`，完整 `dc up` 时先备份成功再升级表结构，备份失败则主程序不启动。备份先写临时文件，经 `pg_restore --list` 验证可读后改名；保留最近 14 份每日备份和 5 份启动前备份，只清理这两种命名的文件，且只在新备份成功之后清理。备份文件权限 0600，但内容包含明文的插件配置、密钥和消息，必须留在受限目录，禁止提交、上传或贴出。备份服务不使用也不读取 `${DATA_ROOT}/backup/`。
+
+主程序更新先备份，成功后再更新（`backup-once` 失败时不要继续）：
+
+```powershell
+dc build pushikoo
+dc run --rm --no-deps backup-once
+dc up -d --no-deps pushikoo
+```
+
+容器启动自动执行 Alembic。
+
+从备份恢复（会清空当前库，确认已停止写入；`$backupFile` 填 `${DATA_ROOT}/db-backups/` 中某个 `.dump` 文件名）：
+
+```powershell
+$backupFile = 'daily-20260101T000000Z.dump'
+$dump = (Resolve-Path (Join-Path $run 'db-backups' $backupFile)).Path
+dc stop
+dc up -d --wait postgres
+dc exec -T postgres dropdb -U pushikoo --force pushikoo
+dc exec -T postgres createdb -U pushikoo -O pushikoo pushikoo
+$pg = (docker compose -p pushikoo-p8 --env-file $envFile -f deploy/compose.yaml ps -q postgres).Trim()
+docker cp $dump "${pg}:/tmp/pushikoo-restore.dump"
+dc exec -T postgres pg_restore -U pushikoo -d pushikoo --no-owner --no-privileges --exit-on-error /tmp/pushikoo-restore.dump
+dc exec -T postgres rm -f /tmp/pushikoo-restore.dump
+dc exec -T postgres psql -X -U pushikoo -d pushikoo -c 'SELECT version_num FROM alembic_version;'
+dc up -d --no-build --pull never --wait
+```
+
+恢复后确认 `alembic_version` 与备份时一致，再观察主程序和插件重新注册。停止使用 `dc stop`，不要删除数据目录。
 
 ## 5. 一一对照
 
