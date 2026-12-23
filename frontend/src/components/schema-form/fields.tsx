@@ -71,7 +71,7 @@ export function SecretField({
   };
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+    <div className="flex flex-col gap-2.5 border-l-2 border-border pl-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex size-6 items-center justify-center rounded-md bg-background text-muted-foreground ring-1 ring-border">
@@ -79,7 +79,7 @@ export function SecretField({
           </span>
           <Label
             htmlFor={fieldPathId.$id}
-            className="inline-flex items-center gap-1 text-[13px] font-medium"
+            className="inline-flex items-center gap-1 text-sm font-medium"
           >
             <span>{label}</span>
             {required && (
@@ -157,7 +157,7 @@ export function SecretField({
             <InputGroupButton
               type="button"
               size="icon-xs"
-              aria-label={visible ? "Hide" : "Show"}
+              aria-label={visible ? t("app.passwordHide") : t("app.passwordShow")}
               onClick={() => setVisible((v) => !v)}
             >
               {visible ? <EyeOff /> : <Eye />}
@@ -220,12 +220,12 @@ export function NullableField(
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-3 rounded-xl border border-border/80 bg-card px-3.5 py-2.5">
+      <div className="flex items-start justify-between gap-3 rounded-lg border border-border/80 bg-card px-3.5 py-2.5">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-2">
             <Label
               htmlFor={`${fieldPathId.$id}-nullable-toggle`}
-              className="cursor-pointer text-[13px] font-medium text-foreground"
+              className="cursor-pointer text-sm font-medium text-foreground"
             >
               <span>{label}</span>
               {required && (
@@ -235,7 +235,7 @@ export function NullableField(
               )}
             </Label>
             {isNull && (
-              <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
                 null
               </span>
             )}
@@ -247,7 +247,7 @@ export function NullableField(
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2 pt-0.5">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             {isNull ? t("schemaForm.nullableUnset") : t("schemaForm.nullableEnabled")}
           </span>
           <Switch

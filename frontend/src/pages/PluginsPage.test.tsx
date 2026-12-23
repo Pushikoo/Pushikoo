@@ -57,16 +57,42 @@ describe("PluginsPage unregistered plugin", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText("pushikoo-legacy-getter")).toBeInTheDocument();
+    expect(await screen.findByText("legacy")).toBeInTheDocument();
     expect(screen.getAllByText("等待插件注册").length).toBeGreaterThanOrEqual(1);
 
     const configButton = screen.getByRole("button", { name: "插件级配置" });
     expect(configButton).toBeDisabled();
-    expect(configButton).toHaveAttribute(
-      "title",
-      "插件尚未注册，暂时无法读取或修改配置",
-    );
+    expect(configButton).not.toHaveAttribute("title");
     expect(getPluginConfig).not.toHaveBeenCalled();
+  });
+
+  it("disables config button when registered plugin has no config schema fields", async () => {
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listPlugins: vi.fn().mockResolvedValue([
+        {
+          ...unregisteredPlugin,
+          name: "pushikoo-getter-empty",
+          registered: true,
+          status: "online",
+          config_schema: { type: "object", properties: {} },
+        },
+      ]),
+      getPluginConfig: vi.fn(),
+    } as unknown as clientModule.PushikooApiClient);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TooltipProvider>
+          <MemoryRouter>
+            <PluginsPage />
+          </MemoryRouter>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("empty")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "插件级配置" })).toBeDisabled();
   });
 });
 
@@ -162,7 +188,7 @@ describe("PluginsPage config dialog draft lifecycle", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderPluginsPage(qc);
 
-    await screen.findByText("pushikoo-pusher-onebot");
+    await screen.findByText("onebot");
     await user.click(screen.getByRole("button", { name: "插件级配置" }));
 
     // 1. Existing dictionary entry renders after load
@@ -221,7 +247,7 @@ describe("PluginsPage config dialog draft lifecycle", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderPluginsPage(qc);
 
-    await screen.findByText("pushikoo-pusher-onebot");
+    await screen.findByText("onebot");
     await user.click(screen.getByRole("button", { name: "插件级配置" }));
     await screen.findByDisplayValue("http://napcat:3000");
 
@@ -266,7 +292,7 @@ describe("PluginsPage config dialog draft lifecycle", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderPluginsPage(qc);
 
-    await screen.findByText("pushikoo-pusher-onebot");
+    await screen.findByText("onebot");
     const buttons = screen.getAllByRole("button", { name: "插件级配置" });
 
     // Edit onebot, then cancel
@@ -320,7 +346,7 @@ describe("PluginsPage config dialog draft lifecycle", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderPluginsPage(qc);
 
-    await screen.findByText("pushikoo-pusher-onebot");
+    await screen.findByText("onebot");
     await user.click(screen.getByRole("button", { name: "插件级配置" }));
 
     const urlInput = await screen.findByDisplayValue("http://napcat:3000");

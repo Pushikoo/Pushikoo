@@ -92,7 +92,7 @@ export function BaseInputTemplate({
       readOnly={readonly}
       autoFocus={autofocus}
       aria-invalid={Boolean(rawErrors?.length) || undefined}
-      className={cn("h-9 bg-background", isNumber && "font-mono tabular-nums")}
+      className={cn("h-9 bg-background", isNumber && "tabular-nums")}
       onChange={
         onChangeOverride ??
         ((e) => {
@@ -183,7 +183,7 @@ export function FieldTemplate(props: FieldTemplateProps) {
         <div className="flex flex-col gap-0.5">
           <Label
             htmlFor={id}
-            className="inline-flex items-center gap-1 text-[13px] font-medium text-foreground"
+            className="inline-flex items-center gap-1 text-sm font-medium text-foreground"
           >
             <span>{formatFieldLabel(label)}</span>
             {required && (
@@ -311,21 +311,21 @@ export function ObjectFieldTemplate({
     );
   }
 
-  // Dictionary object (additionalProperties)
+  // Dictionary object (additionalProperties) — divider header + left indent line (no box-in-box)
   if (hasAdditional) {
     return (
-      <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/15">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-3.5 py-2.5">
+      <div className="border-t border-border/70 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex items-center gap-2">
               {title && (
-                <span className="text-[13px] font-semibold text-foreground">
+                <span className="text-sm font-semibold text-foreground">
                   {formatFieldLabel(title)}
                 </span>
               )}
-              <Badge variant="muted" className="h-4.5 px-1.5 font-mono text-[10px] tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {visibleProps.length}
-              </Badge>
+              </span>
             </div>
             {description && (
               <span className="text-xs text-muted-foreground">
@@ -338,7 +338,6 @@ export function ObjectFieldTemplate({
               type="button"
               size="xs"
               variant="outline"
-              className="bg-card"
               onClick={onAddProperty}
             >
               <Plus data-icon="inline-start" />
@@ -346,9 +345,9 @@ export function ObjectFieldTemplate({
             </Button>
           )}
         </div>
-        <div className="flex flex-col gap-3 p-3.5">
+        <div className="flex flex-col gap-3 border-l-2 border-border/70 pl-3.5">
           {visibleProps.length === 0 ? (
-            <p className="py-2 text-center text-xs text-muted-foreground">
+            <p className="py-1.5 text-xs text-muted-foreground">
               {t("schemaForm.noEntries")}
             </p>
           ) : (
@@ -361,24 +360,20 @@ export function ObjectFieldTemplate({
     );
   }
 
-  // Nested structured object section (e.g. GetListOption)
+  // Nested structured object section (e.g. GetListOption) — left indent line instead of nested boxes
   const uiOpts = (uiSchema?.["ui:options"] ?? {}) as { hideHeader?: boolean };
   const displayTitle = uiOpts.hideHeader ? "" : title ? formatFieldLabel(title) : "";
   return (
-    <div
-      className={cn(
-        !uiOpts.hideHeader && "overflow-hidden rounded-xl border border-border/80 bg-muted/15",
-      )}
-    >
+    <div className={cn(!uiOpts.hideHeader && "border-t border-border/70 pt-2.5")}>
       {displayTitle && (
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          className="flex w-full cursor-pointer items-center justify-between gap-2 bg-muted/30 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
+          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-1.5 text-left transition-colors hover:bg-muted/50"
           aria-expanded={!collapsed}
         >
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <span>{displayTitle}</span>
               {required && (
                 <span className="text-destructive" aria-hidden="true">
@@ -403,8 +398,7 @@ export function ObjectFieldTemplate({
         <div
           className={cn(
             "flex flex-col gap-4",
-            !uiOpts.hideHeader && "p-4",
-            displayTitle && "border-t border-border/70",
+            !uiOpts.hideHeader && "mt-2 border-l-2 border-border/70 pl-3.5",
           )}
         >
           {visibleProps.length === 0 ? (
@@ -440,8 +434,8 @@ export function WrapIfAdditionalTemplate({
   }
 
   return (
-    <div className="shadow-card overflow-hidden rounded-lg border border-border/80 bg-card">
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/25 px-3 py-2">
+    <div className="rounded-lg border border-border/80 bg-card">
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
         <Input
           key={label}
           id={`${id}-key`}
@@ -483,12 +477,12 @@ export function ArrayFieldTemplate({
   const displayTitle = title ? formatFieldLabel(title) : "";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/15">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/30 px-3.5 py-2.5">
+    <div className="border-t border-border/70 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-2">
             {displayTitle && (
-              <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-foreground">
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
                 <span>{displayTitle}</span>
                 {required && (
                   <span className="text-destructive" aria-hidden="true">
@@ -497,7 +491,7 @@ export function ArrayFieldTemplate({
                 )}
               </span>
             )}
-            <Badge variant="muted" className="h-4.5 px-1.5 font-mono text-[10px] tabular-nums">
+            <Badge variant="muted" className="tabular-nums">
               {t("schemaForm.itemsCount", { count: items.length })}
             </Badge>
           </div>
@@ -512,7 +506,6 @@ export function ArrayFieldTemplate({
             type="button"
             size="xs"
             variant="outline"
-            className="bg-card"
             onClick={onAddClick}
           >
             <Plus data-icon="inline-start" />
@@ -521,9 +514,9 @@ export function ArrayFieldTemplate({
         )}
       </div>
 
-      <div className="p-3">
+      <div className="border-l-2 border-border/70 pl-3.5">
         {items.length === 0 ? (
-          <p className="py-1.5 text-center text-xs text-muted-foreground">
+          <p className="py-1.5 text-xs text-muted-foreground">
             {t("schemaForm.noItems")}
           </p>
         ) : (
@@ -580,7 +573,7 @@ export function ArrayFieldItemButtonsTemplate({
           variant="ghost"
           size="icon-xs"
           disabled={disabled || readonly}
-          aria-label="Move up"
+          aria-label={t("schemaForm.moveUp")}
           onClick={onMoveUpItem}
           className="text-muted-foreground hover:text-foreground"
         >
@@ -593,7 +586,7 @@ export function ArrayFieldItemButtonsTemplate({
           variant="ghost"
           size="icon-xs"
           disabled={disabled || readonly}
-          aria-label="Move down"
+          aria-label={t("schemaForm.moveDown")}
           onClick={onMoveDownItem}
           className="text-muted-foreground hover:text-foreground"
         >
@@ -606,7 +599,7 @@ export function ArrayFieldItemButtonsTemplate({
           variant="ghost"
           size="icon-xs"
           disabled={disabled || readonly}
-          aria-label="Copy"
+          aria-label={t("schemaForm.copyItem")}
           onClick={onCopyItem}
           className="text-muted-foreground hover:text-foreground"
         >
@@ -635,11 +628,9 @@ export function MultiSchemaFieldTemplate({
   optionSchemaField,
 }: MultiSchemaFieldTemplateProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/15">
-      <div className="border-b border-border/70 bg-muted/30 px-3.5 py-3">
-        {selector}
-      </div>
-      <div className="p-3.5">{optionSchemaField}</div>
+    <div className="flex flex-col gap-3 border-l-2 border-border/70 pl-3.5">
+      <div>{selector}</div>
+      <div>{optionSchemaField}</div>
     </div>
   );
 }
@@ -679,13 +670,14 @@ function RemoveButton({ onClick, disabled }: IconButtonProps) {
 }
 
 function MoveUpButton({ onClick, disabled }: IconButtonProps) {
+  const { t } = useTranslation();
   return (
     <Button
       type="button"
       size="icon-xs"
       variant="ghost"
       disabled={disabled}
-      aria-label="Move up"
+      aria-label={t("schemaForm.moveUp")}
       onClick={onClick}
     >
       <ChevronUp />
@@ -694,13 +686,14 @@ function MoveUpButton({ onClick, disabled }: IconButtonProps) {
 }
 
 function MoveDownButton({ onClick, disabled }: IconButtonProps) {
+  const { t } = useTranslation();
   return (
     <Button
       type="button"
       size="icon-xs"
       variant="ghost"
       disabled={disabled}
-      aria-label="Move down"
+      aria-label={t("schemaForm.moveDown")}
       onClick={onClick}
     >
       <ChevronDown />
@@ -709,13 +702,14 @@ function MoveDownButton({ onClick, disabled }: IconButtonProps) {
 }
 
 function CopyButton({ onClick, disabled }: IconButtonProps) {
+  const { t } = useTranslation();
   return (
     <Button
       type="button"
       size="icon-xs"
       variant="ghost"
       disabled={disabled}
-      aria-label="Copy"
+      aria-label={t("schemaForm.copyItem")}
       onClick={onClick}
     >
       <Copy />

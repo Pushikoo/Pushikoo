@@ -149,7 +149,7 @@ describe("OverviewPage partial query failures", () => {
     expect(screen.getAllByText("加载失败")).toHaveLength(2);
     // Healthy cards still render
     expect(screen.getByText("全部在线")).toBeInTheDocument();
-    expect(screen.getByText("pushikoo-getter-arkann")).toBeInTheDocument();
+    expect(screen.getByText("1 个插件全部在线")).toBeInTheDocument();
     expect(screen.getByText("0 个定时任务启用中")).toBeInTheDocument();
 
     const pluginCallsBefore = mocks.listPlugins.mock.calls.length;
@@ -185,6 +185,27 @@ describe("OverviewPage partial query failures", () => {
     expect(screen.queryByText("暂无插件")).not.toBeInTheDocument();
     // Summary cards remain healthy
     expect(screen.getByText("1 不确定 · 2 失败")).toBeInTheDocument();
+  });
+
+  it("shows single all-clear line when there are no pending attention items", async () => {
+    const mocks = makeBaseMocks();
+    mocks.getSummary.mockResolvedValue({
+      items_failed: 0,
+      items_uncertain: 0,
+      alerts_open: 0,
+      alerts_open_critical: 0,
+      alert_deliveries_failed: 0,
+    });
+
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue(
+      mocks as unknown as clientModule.PushikooApiClient,
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderOverview(qc);
+
+    expect(await screen.findByText("一切正常")).toBeInTheDocument();
+    expect(screen.getByText("1 个插件全部在线")).toBeInTheDocument();
   });
 
   it("keeps displaying stale data when a background refresh fails", async () => {

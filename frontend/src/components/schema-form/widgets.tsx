@@ -81,6 +81,7 @@ export function PasswordWidget({
   onFocus,
   options,
 }: WidgetProps) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
 
   return (
@@ -107,7 +108,7 @@ export function PasswordWidget({
         <InputGroupButton
           type="button"
           size="icon-xs"
-          aria-label={visible ? "Hide" : "Show"}
+          aria-label={visible ? t("app.passwordHide") : t("app.passwordShow")}
           onClick={() => setVisible((v) => !v)}
         >
           {visible ? <EyeOff /> : <Eye />}
@@ -189,7 +190,7 @@ export function UpDownWidget({
       autoFocus={autofocus}
       placeholder={placeholder}
       aria-invalid={Boolean(rawErrors?.length) || undefined}
-      className="h-9 bg-background font-mono tabular-nums"
+      className="h-9 bg-background tabular-nums"
       onChange={(e) => {
         const raw = e.target.value;
         if (raw === "") {
@@ -219,13 +220,13 @@ export function CheckboxWidget({
     <label
       htmlFor={id}
       className={cn(
-        "flex items-center justify-between gap-4 rounded-xl border border-border/80 bg-card px-3.5 py-2.5 transition-colors hover:bg-muted/35",
+        "flex items-center justify-between gap-4 rounded-lg border border-border/80 bg-card px-3.5 py-2.5 transition-colors hover:bg-muted/35",
         (disabled || readonly) && "cursor-not-allowed opacity-60",
         !(disabled || readonly) && "cursor-pointer",
       )}
     >
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[13px] font-medium text-foreground">
+        <span className="text-sm font-medium text-foreground">
           {label}
         </span>
         {schema.description && (

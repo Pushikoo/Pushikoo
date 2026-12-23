@@ -197,4 +197,46 @@ describe("InstancesPage config dialog draft lifecycle", () => {
     expect(await screen.findByDisplayValue("http://updated:8000")).toBeInTheDocument();
     expect(screen.getByDisplayValue("http://secondary:8000")).toBeInTheDocument();
   });
+
+  it("blocks saving when schema validation fails and shows error summary", async () => {
+    const user = userEvent.setup();
+    const saveInstanceConfig = vi.fn();
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listPlugins: vi.fn().mockResolvedValue([mockPlugin]),
+      listInstances: vi.fn().mockResolvedValue([mockInstance]),
+      getInstanceConfig: vi.fn(async (): Promise<SecretAwareConfig> => ({
+        config_version: 1,
+        migration_pending: false,
+        data: { targets: { primary: { endpoint: "http://old:8000" } } },
+        set_secret_paths: [],
+        schema_errors: [],
+      })),
+      saveInstanceConfig,
+    } as unknown as clientModule.PushikooApiClient);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TooltipProvider>
+          <Toaster>
+            <MemoryRouter>
+              <InstancesPage />
+            </MemoryRouter>
+          </Toaster>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("main");
+    await user.click(screen.getByRole("button", { name: "编辑配置" }));
+    const endpointInput = await screen.findByDisplayValue("http://old:8000");
+    await user.clear(endpointInput);
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(saveInstanceConfig).not.toHaveBeenCalled();
+    expect(await screen.findByText("此项为必填")).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/请修正后再保存/).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
 });

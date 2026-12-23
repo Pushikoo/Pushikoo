@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
   AlertTriangle,
-  Download,
   ExternalLink,
   Puzzle,
   RefreshCw,
   Search,
-  Send,
   Settings2,
-  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { toast } from "@/components/ui/toast";
@@ -32,8 +28,12 @@ import {
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { PluginStatusBadge, RoleBadge } from "@/components/common/StatusBadges";
-import { JsonSchemaForm } from "@/components/schema-form/JsonSchemaForm";
+import {
+  JsonSchemaForm,
+  type JsonSchemaFormHandle,
+} from "@/components/schema-form/JsonSchemaForm";
 import { useConfigDraft } from "@/hooks/useConfigDraft";
+import { useUrlState } from "@/hooks/useUrlState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,24 +73,25 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { shortPluginName } from "@/lib/pluginName";
+import { toastError } from "@/lib/toastError";
 import { cn, formatRelativeTime, getIntlLocale } from "@/lib/utils";
+
+function hasPluginConfigFields(plugin: PluginInfo): boolean {
+  const props = plugin.config_schema?.properties;
+  return Boolean(props && Object.keys(props).length > 0);
+}
 
 export function PluginsPage() {
   const { t, i18n } = useTranslation();
-  const [searchParams] = useSearchParams();
   const pluginsQuery = usePluginsQuery();
   const deletePlugin = useDeletePluginMutation();
 
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
-  const [roleFilter, setRoleFilter] = useState<"all" | PluginRole>("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | PluginStatus>("all");
+  const [search, setSearch] = useUrlState("q", "");
+  const [roleFilter, setRoleFilter] = useUrlState("role", "all");
+  const [statusFilter, setStatusFilter] = useUrlState("status", "all");
   const [configPlugin, setConfigPlugin] = useState<PluginInfo | null>(null);
   const [pluginToDelete, setPluginToDelete] = useState<PluginInfo | null>(null);
-
-  useEffect(() => {
-    const q = searchParams.get("q");
-    if (q !== null) setSearch(q);
-  }, [searchParams]);
 
   const roleItems = [
     { value: "all", label: t("plugins.allRoles") },
@@ -110,11 +111,16 @@ export function PluginsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (pluginsQuery.data ?? []).filter((p) => {
-      if (roleFilter !== "all" && p.role !== roleFilter) return false;
-      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (roleFilter !== "all" && p.role !== (roleFilter as PluginRole)) {
+        return false;
+      }
+      if (statusFilter !== "all" && p.status !== (statusFilter as PluginStatus)) {
+        return false;
+      }
       if (
         q &&
         !p.name.toLowerCase().includes(q) &&
+        !shortPluginName(p.name).toLowerCase().includes(q) &&
         !(p.url ?? "").toLowerCase().includes(q)
       ) {
         return false;
@@ -129,8 +135,8 @@ export function PluginsPage() {
       await deletePlugin.mutateAsync(pluginToDelete.name);
       toast.add({ title: t("plugins.pluginDeleted"), type: "success" });
       setPluginToDelete(null);
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+    } catch (err) {
+      toastError(err, "common.deleteFailed", t);
     }
   };
 
@@ -158,7 +164,7 @@ export function PluginsPage() {
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-          <InputGroup className="h-9 rounded-lg bg-card sm:max-w-xs">
+          <InputGroup className="h-9 rounded-md bg-card sm:max-w-xs">
             <InputGroupAddon align="inline-start">
               <Search />
             </InputGroupAddon>
@@ -172,9 +178,9 @@ export function PluginsPage() {
             <Select
               items={roleItems}
               value={roleFilter}
-              onValueChange={(v) => v && setRoleFilter(v as "all" | PluginRole)}
+              onValueChange={(v) => v && setRoleFilter(v)}
             >
-              <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
+              <SelectTrigger className="h-9 w-36 rounded-md bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -191,11 +197,9 @@ export function PluginsPage() {
             <Select
               items={statusItems}
               value={statusFilter}
-              onValueChange={(v) =>
-                v && setStatusFilter(v as "all" | PluginStatus)
-              }
+              onValueChange={(v) => v && setStatusFilter(v)}
             >
-              <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
+              <SelectTrigger className="h-9 w-36 rounded-md bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -211,7 +215,7 @@ export function PluginsPage() {
           </div>
         </div>
         {(pluginsQuery.data ?? []).length > 0 && (
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {filtered.length} / {pluginsQuery.data?.length ?? 0}
           </span>
         )}
@@ -246,49 +250,41 @@ export function PluginsPage() {
                 <TableHead>{t("plugins.colStatus")}</TableHead>
                 <TableHead>{t("plugins.colVersion")}</TableHead>
                 <TableHead>{t("plugins.colHeartbeat")}</TableHead>
-                <TableHead className="pr-4 text-right">
+                <TableHead className="sticky right-0 bg-muted/95 pr-4 text-right">
                   {t("plugins.colActions")}
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((plugin) => (
-                <TableRow
-                  key={plugin.name}
-                  className={cn(
-                    plugin.needs_config_fix &&
-                      "shadow-[inset_3px_0_0_var(--warning)] bg-warning-subtle/30 hover:bg-warning-subtle/45",
-                    !plugin.needs_config_fix &&
-                      plugin.duplicate_instance &&
-                      "shadow-[inset_3px_0_0_var(--warning)]",
-                  )}
-                >
-                  <TableCell className="pl-4 whitespace-normal">
-                    <div className="flex max-w-96 min-w-44 items-start gap-3">
-                      <span
-                        className={cn(
-                          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
-                          plugin.role === "getter"
-                            ? "bg-info/10 text-info ring-info/20"
-                            : plugin.role === "processer"
-                              ? "bg-secondary text-secondary-foreground ring-border"
-                              : "bg-primary/10 text-primary ring-primary/20",
-                        )}
-                        aria-hidden="true"
-                      >
-                        {plugin.role === "getter" ? (
-                          <Download className="size-4" />
-                        ) : plugin.role === "processer" ? (
-                          <SlidersHorizontal className="size-4" />
-                        ) : (
-                          <Send className="size-4" />
-                        )}
-                      </span>
-                      <div className="flex min-w-0 flex-col gap-1">
+              {filtered.map((plugin) => {
+                const canConfig = plugin.registered && hasPluginConfigFields(plugin);
+                const configTooltip = !plugin.registered
+                  ? t("plugins.unregisteredConfigDisabled")
+                  : !hasPluginConfigFields(plugin)
+                    ? t("plugins.noConfigFields")
+                    : t("plugins.pluginConfig");
+
+                return (
+                  <TableRow
+                    key={plugin.name}
+                    className={cn(
+                      (plugin.needs_config_fix || plugin.duplicate_instance) &&
+                        "border-l-2 border-l-warning",
+                    )}
+                  >
+                    <TableCell className="pl-4 whitespace-normal">
+                      <div className="flex max-w-96 min-w-44 flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[12.5px] font-semibold">
-                            {plugin.name}
-                          </span>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <span className="text-sm font-semibold" />
+                              }
+                            >
+                              {shortPluginName(plugin.name)}
+                            </TooltipTrigger>
+                            <TooltipContent>{plugin.name}</TooltipContent>
+                          </Tooltip>
                           {!plugin.registered && (
                             <Badge variant="warning">
                               {t("plugins.unregisteredBadge")}
@@ -301,7 +297,7 @@ export function PluginsPage() {
                             </Badge>
                           )}
                         </div>
-                        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {plugin.url ?? "—"}
                           <span className="mx-1.5 opacity-40">·</span>
                           {t("plugins.instanceCount", {
@@ -310,18 +306,18 @@ export function PluginsPage() {
                         </span>
                         {plugin.needs_config_fix &&
                           plugin.config_errors.length > 0 && (
-                            <span className="font-mono text-[11px] text-destructive">
+                            <span className="text-2xs text-destructive">
                               {plugin.config_errors.join("; ")}
                             </span>
                           )}
                         {plugin.duplicate_instance && (
-                          <div className="flex items-start gap-1.5 rounded-md border border-warning/25 border-l-2 border-l-warning bg-warning-subtle/75 px-2.5 py-1 text-[11px] leading-snug text-warning-subtle-foreground">
+                          <div className="flex items-start gap-1.5 rounded-md border border-warning/25 bg-warning-subtle/75 px-2.5 py-1 text-2xs leading-snug text-warning-subtle-foreground">
                             <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                             <span>{t("plugins.duplicateAlert")}</span>
                           </div>
                         )}
                         {plugin.status === "incompatible" && (
-                          <div className="flex items-start gap-1.5 rounded-md border border-warning/25 border-l-2 border-l-warning bg-warning-subtle/75 px-2.5 py-1 text-[11px] leading-snug text-warning-subtle-foreground">
+                          <div className="flex items-start gap-1.5 rounded-md border border-warning/25 bg-warning-subtle/75 px-2.5 py-1 text-2xs leading-snug text-warning-subtle-foreground">
                             <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                             <span>
                               {t("plugins.incompatibleAlert", {
@@ -334,7 +330,7 @@ export function PluginsPage() {
                         {(plugin.in_flight_calls ?? []).length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                             <Badge variant="info">
-                              <Activity className="animate-pulse" />
+                              <Activity />
                               {t("plugins.inFlightCalls", {
                                 count: (plugin.in_flight_calls ?? []).length,
                               })}
@@ -342,7 +338,7 @@ export function PluginsPage() {
                             {(plugin.in_flight_calls ?? []).map((c) => (
                               <span
                                 key={c.call_id}
-                                className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+                                className="rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground"
                               >
                                 {c.call_id} · {c.instance_identifier}
                               </span>
@@ -350,120 +346,111 @@ export function PluginsPage() {
                           </div>
                         )}
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <RoleBadge role={plugin.role} />
-                  </TableCell>
-                  <TableCell>
-                    <PluginStatusBadge status={plugin.status} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5 text-xs tabular-nums">
-                      <span className="font-mono">
-                        {plugin.version ? `v${plugin.version}` : "—"}
-                      </span>
-                      {plugin.status === "incompatible" &&
-                        plugin.protocol_version != null && (
-                          <span className="text-[11px] text-warning-subtle-foreground">
-                            {t("plugins.protocolVersion", {
-                              version: plugin.protocol_version,
-                            })}
-                          </span>
-                        )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground tabular-nums">
-                    {formatRelativeTime(
-                      plugin.last_heartbeat_at,
-                      getIntlLocale(i18n.language),
-                    )}
-                  </TableCell>
-                  <TableCell className="pr-4 whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1">
-                      {plugin.has_ui && plugin.ui_url && (
-                        isMockMode() ? (
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            onClick={() =>
-                              toast.add({
-                                title: t("plugins.uiMockHint", {
-                                  url: plugin.ui_url,
-                                }),
-                                type: "info",
-                              })
-                            }
-                          >
-                            <ExternalLink data-icon="inline-start" />
-                            {t("plugins.pluginUi")}
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            nativeButton={false}
+                    </TableCell>
+                    <TableCell>
+                      <RoleBadge role={plugin.role} />
+                    </TableCell>
+                    <TableCell>
+                      <PluginStatusBadge status={plugin.status} />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-0.5 text-xs tabular-nums">
+                        <span>{plugin.version ? `v${plugin.version}` : "—"}</span>
+                        {plugin.status === "incompatible" &&
+                          plugin.protocol_version != null && (
+                            <span className="text-2xs text-warning-subtle-foreground">
+                              {t("plugins.protocolVersion", {
+                                version: plugin.protocol_version,
+                              })}
+                            </span>
+                          )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground tabular-nums">
+                      {formatRelativeTime(
+                        plugin.last_heartbeat_at,
+                        getIntlLocale(i18n.language),
+                      )}
+                    </TableCell>
+                    <TableCell className="sticky right-0 bg-card pr-4 whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1">
+                        {plugin.has_ui &&
+                          plugin.ui_url &&
+                          (isMockMode() ? (
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() =>
+                                toast.add({
+                                  title: t("plugins.uiMockHint", {
+                                    url: plugin.ui_url,
+                                  }),
+                                  type: "info",
+                                })
+                              }
+                            >
+                              <ExternalLink data-icon="inline-start" />
+                              {t("plugins.pluginUi")}
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              nativeButton={false}
+                              render={
+                                <a
+                                  href={plugin.ui_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                />
+                              }
+                            >
+                              <ExternalLink data-icon="inline-start" />
+                              {t("plugins.pluginUi")}
+                            </Button>
+                          ))}
+                        <Tooltip>
+                          <TooltipTrigger
                             render={
-                              <a
-                                href={plugin.ui_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <span className="inline-flex">
+                                <Button
+                                  variant={
+                                    plugin.needs_config_fix ? "warning" : "ghost"
+                                  }
+                                  size="icon-sm"
+                                  disabled={!canConfig}
+                                  aria-label={t("plugins.pluginConfig")}
+                                  onClick={() => canConfig && setConfigPlugin(plugin)}
+                                >
+                                  <Settings2 />
+                                </Button>
+                              </span>
+                            }
+                          />
+                          <TooltipContent>{configTooltip}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("plugins.deletePlugin")}
+                                onClick={() => setPluginToDelete(plugin)}
                               />
                             }
                           >
-                            <ExternalLink data-icon="inline-start" />
-                            {t("plugins.pluginUi")}
-                          </Button>
-                        )
-                      )}
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant={
-                                plugin.needs_config_fix ? "warning" : "ghost"
-                              }
-                              size="icon-sm"
-                              disabled={!plugin.registered}
-                              title={
-                                plugin.registered
-                                  ? t("plugins.pluginConfig")
-                                  : t("plugins.unregisteredConfigDisabled")
-                              }
-                              aria-label={t("plugins.pluginConfig")}
-                              onClick={() =>
-                                plugin.registered && setConfigPlugin(plugin)
-                              }
-                            />
-                          }
-                        >
-                          <Settings2 />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {plugin.registered
-                            ? t("plugins.pluginConfig")
-                            : t("plugins.unregisteredConfigDisabled")}
-                        </TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("plugins.deletePlugin")}
-                              onClick={() => setPluginToDelete(plugin)}
-                            />
-                          }
-                        >
-                          <Trash2 className="text-muted-foreground hover:text-destructive" />
-                        </TooltipTrigger>
-                        <TooltipContent>{t("plugins.deletePlugin")}</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                            <Trash2 className="text-muted-foreground hover:text-destructive" />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {t("plugins.deletePlugin")}
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
@@ -477,6 +464,7 @@ export function PluginsPage() {
       <ConfirmDialog
         open={Boolean(pluginToDelete)}
         onOpenChange={(open) => !open && setPluginToDelete(null)}
+        variant="destructive"
         title={t("plugins.deleteConfirmTitle", {
           name: pluginToDelete?.name ?? "",
         })}
@@ -497,11 +485,14 @@ function PluginConfigDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const formRef = useRef<JsonSchemaFormHandle>(null);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const cfgQuery = usePluginConfigQuery(
     plugin && plugin.registered ? plugin.name : null,
   );
   const saveCfg = useSavePluginConfigMutation();
-  const { draft, setDraft, formKey, isReady } = useConfigDraft(
+  const { draft, setDraft, formKey, isReady, isDirty } = useConfigDraft(
     plugin ? plugin.name : null,
     cfgQuery.data?.data,
   );
@@ -511,74 +502,121 @@ function PluginConfigDialog({
     Boolean(schema?.properties) &&
     Object.keys(schema?.properties ?? {}).length > 0;
 
+  const closeClean = () => {
+    setHasSubmitted(false);
+    setConfirmDiscard(false);
+    onClose();
+  };
+
+  const requestClose = () => {
+    if (isDirty) {
+      setConfirmDiscard(true);
+    } else {
+      closeClean();
+    }
+  };
+
   const handleSave = async () => {
     if (!plugin) return;
+    setHasSubmitted(true);
+    if (formRef.current) {
+      const errorCount = formRef.current.validate();
+      if (errorCount > 0) {
+        toast.add({
+          title: t("instances.validationErrorsCount", { count: errorCount }),
+          type: "error",
+        });
+        return;
+      }
+    }
     try {
       await saveCfg.mutateAsync({
         pluginName: plugin.name,
         payload: (draft as Record<string, unknown>) ?? {},
       });
       toast.add({ title: t("plugins.configSaved"), type: "success" });
-      onClose();
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+      closeClean();
+    } catch (err) {
+      toastError(err, "common.saveFailed", t);
     }
   };
 
   return (
-    <Dialog open={Boolean(plugin)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="font-mono text-sm">
-            {t("plugins.configTitle", { name: plugin?.name ?? "" })}
-          </DialogTitle>
-          <DialogDescription>{t("plugins.configDesc")}</DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog
+        open={Boolean(plugin)}
+        onOpenChange={(open) => !open && requestClose()}
+      >
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              {t("plugins.configTitle", {
+                name: plugin ? shortPluginName(plugin.name) : "",
+              })}
+            </DialogTitle>
+            {hasProps && (
+              <DialogDescription>{t("plugins.configDesc")}</DialogDescription>
+            )}
+          </DialogHeader>
 
-        {cfgQuery.isLoading || (hasProps && !cfgQuery.isError && !isReady) ? (
-          <LoadingState className="py-8" />
-        ) : cfgQuery.isError ? (
-          <ErrorState
-            error={cfgQuery.error}
-            onRetry={() => void cfgQuery.refetch()}
-          />
-        ) : !hasProps ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            {t("plugins.noConfigFields")}
-          </p>
-        ) : (
-          plugin &&
-          schema &&
-          formKey && (
-            <ScrollArea className="-mx-4 -mb-4 max-h-[64vh] border-t border-border/60 bg-background/40">
-              <div className="px-5 py-4">
-                <JsonSchemaForm
-                  key={formKey}
-                  schema={schema}
-                  value={draft}
-                  onChange={setDraft}
-                  setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
-                />
-              </div>
-            </ScrollArea>
-          )
-        )}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          {hasProps && (
-            <Button
-              onClick={() => void handleSave()}
-              disabled={saveCfg.isPending}
-            >
-              {saveCfg.isPending && <Spinner data-icon="inline-start" />}
-              {t("common.save")}
-            </Button>
+          {cfgQuery.isLoading || (hasProps && !cfgQuery.isError && !isReady) ? (
+            <LoadingState className="py-8" />
+          ) : cfgQuery.isError ? (
+            <ErrorState
+              error={cfgQuery.error}
+              onRetry={() => void cfgQuery.refetch()}
+            />
+          ) : !hasProps ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              {t("plugins.noConfigFields")}
+            </p>
+          ) : (
+            plugin &&
+            schema &&
+            formKey && (
+              <ScrollArea className="-mx-4 -mb-4 max-h-[64vh] border-t border-border/60 bg-background/40">
+                <div className="px-5 py-4">
+                  <JsonSchemaForm
+                    ref={formRef}
+                    key={formKey}
+                    schema={schema}
+                    value={draft}
+                    onChange={setDraft}
+                    setSecretPaths={cfgQuery.data?.set_secret_paths ?? []}
+                    liveValidate={hasSubmitted}
+                  />
+                </div>
+              </ScrollArea>
+            )
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={closeClean}>
+              {t("common.cancel")}
+            </Button>
+            {hasProps && (
+              <Button
+                onClick={() => void handleSave()}
+                disabled={saveCfg.isPending}
+              >
+                {saveCfg.isPending && <Spinner data-icon="inline-start" />}
+                {t("common.save")}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        onOpenChange={(open) => !open && setConfirmDiscard(false)}
+        title={t("common.discardChangesTitle")}
+        description={t("common.discardChangesDesc")}
+        confirmLabel={t("common.discard")}
+        cancelLabel={t("common.keepEditing")}
+        variant="destructive"
+        onConfirm={closeClean}
+      />
+    </>
   );
 }

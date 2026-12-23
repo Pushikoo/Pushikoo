@@ -112,5 +112,6 @@ export function useConfigDraft(
     setDraft,
     formKey,
     isReady,
+    isDirty: isReady && current.dirty,
   };
 }
