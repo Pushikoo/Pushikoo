@@ -179,40 +179,40 @@ services:
 
   github:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-getter-gh:1.0.1
+    image: ghcr.io/pushikoo/pushikoo-getter-gh:1.0.2
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://github:8000"}
 
   re:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-processer-re:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-processer-re:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://re:8000"}
 
   onebot:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-pusher-onebot:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-pusher-onebot:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://onebot:8000"}
 
   dingtalk:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-pusher-dingtalk:1.0.1
+    image: ghcr.io/pushikoo/pushikoo-pusher-dingtalk:1.0.2
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://dingtalk:8000"}
 
   email:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-pusher-email:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-pusher-email:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://email:8000"}
 
   testgetter:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-adapter-testgetter:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testgetter:8000"}
 
   testprocesser:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-adapter-testprocesser:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testprocesser:8000"}
 
   testpusher:
     <<: *plugin
-    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:1.0.0
+    image: ghcr.io/pushikoo/pushikoo-adapter-testpusher:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://testpusher:8000"}
