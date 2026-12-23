@@ -32,7 +32,7 @@ export function AutoRetryHint({
           render={
             <span
               className={cn(
-                "cursor-help text-[11px] leading-snug text-muted-foreground underline decoration-dotted underline-offset-2",
+                "cursor-help text-2xs leading-snug text-muted-foreground underline decoration-dotted underline-offset-2",
                 className,
               )}
             />
@@ -48,7 +48,7 @@ export function AutoRetryHint({
   return (
     <span
       className={cn(
-        "text-[11px] leading-snug text-muted-foreground tabular-nums",
+        "text-2xs leading-snug text-muted-foreground tabular-nums",
         className,
       )}
     >

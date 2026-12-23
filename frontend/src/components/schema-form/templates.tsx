@@ -225,7 +225,7 @@ export function TitleFieldTemplate({
   return (
     <span
       id={id}
-      className="inline-flex items-center gap-1 text-[13px] font-semibold text-foreground"
+      className="inline-flex items-center gap-1 text-sm font-semibold text-foreground"
     >
       <span>{formatFieldLabel(title)}</span>
       {required && (
@@ -539,7 +539,7 @@ export function ArrayFieldItemTemplate({
       key={itemKey}
       className="flex items-start gap-2 rounded-lg border border-border/75 bg-card px-2.5 py-2"
     >
-      <span className="mt-2 w-5 shrink-0 text-center font-mono text-[11px] text-muted-foreground tabular-nums">
+      <span className="mt-2 w-5 shrink-0 text-center text-2xs text-muted-foreground tabular-nums">
         {index + 1}
       </span>
       <div className="min-w-0 flex-1">{children}</div>
