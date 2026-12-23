@@ -2,8 +2,8 @@
   "app": {
     "name": "Pushikoo",
     "mockBadge": "Mock データ",
-    "versionFrontendOnly": "フロントエンド v{{frontend}}",
-    "versionSummary": "フロントエンド v{{frontend}} · バックエンド {{backend}}",
+    "versionFrontendOnly": "フロントエンド {{frontend}}",
+    "versionSummary": "フロントエンド {{frontend}} · バックエンド {{backend}}",
     "toggleTheme": "テーマ切り替え",
     "themeLight": "ライト",
     "themeDark": "ダーク",
