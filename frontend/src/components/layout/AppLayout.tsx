@@ -1,45 +1,25 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
   Bell,
   Boxes,
-  Check,
   Clock,
   FlaskConical,
   FolderOpen,
   GitBranch,
-  Languages,
   LayoutDashboard,
   LogOut,
   MessageSquareText,
-  Monitor,
-  Moon,
   Puzzle,
   Search,
   Settings,
-  Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -58,9 +38,16 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  LanguageSwitcher,
+  ThemeSwitcher,
+} from "@/components/common/ThemeLanguageControls";
 import { BrandMark } from "./BrandMark";
-import { useTheme } from "@/lib/theme";
-import { setAppLocale } from "@/i18n";
 import {
   useInstancesQuery,
   useLogoutMutation,
@@ -68,6 +55,7 @@ import {
   useSystemSettingsQuery,
 } from "@/api/hooks";
 import { isMockMode } from "@/api/client";
+import { cn } from "@/lib/utils";
 
 const CommandPalette = lazy(() =>
   import("./CommandPalette").then((m) => ({ default: m.CommandPalette })),
@@ -78,10 +66,21 @@ interface NavItem {
   labelKey: string;
   icon: React.ComponentType;
   badgeCount?: number;
+  badgeTone?: "warning" | "destructive";
+  badgeTooltip?: string;
   end?: boolean;
 }
 
+const NARROW_DESKTOP_BREAKPOINT = 1024;
+
 function readSidebarDefaultOpen(): boolean {
+  if (
+    typeof window !== "undefined" &&
+    window.innerWidth > 0 &&
+    window.innerWidth < NARROW_DESKTOP_BREAKPOINT
+  ) {
+    return false;
+  }
   try {
     const match = document.cookie
       .split("; ")
@@ -93,18 +92,29 @@ function readSidebarDefaultOpen(): boolean {
   return true;
 }
 
+function getShortcutLabel(): string {
+  if (typeof navigator === "undefined") return "Ctrl K";
+  const platform =
+    (navigator as Navigator & { userAgentData?: { platform?: string } })
+      .userAgentData?.platform ||
+    navigator.platform ||
+    navigator.userAgent ||
+    "";
+  return /mac|iphone|ipad|ipod/i.test(platform) ? "⌘K" : "Ctrl K";
+}
+
 function AppSidebar({
   groups,
   onLogout,
-  appVersion,
+  versionText,
 }: {
   groups: { titleKey: string; items: NavItem[] }[];
   onLogout: () => void;
-  appVersion: string;
+  versionText: string;
 }) {
   const { t } = useTranslation();
   const location = useLocation();
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, state } = useSidebar();
 
   const isRouteActive = (item: NavItem) =>
     item.end
@@ -118,32 +128,20 @@ function AppSidebar({
         <NavLink
           to="/"
           onClick={() => setOpenMobile(false)}
-          className="group/brand flex min-h-9 items-center gap-2.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0"
+          className="flex min-h-9 items-center gap-2.5 rounded-md px-1.5 py-1 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0"
           aria-label={t("app.name")}
         >
-          <BrandMark className="size-7 shrink-0 rounded-[26%] transition-transform duration-200 group-hover/brand:scale-[1.03]" />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden transition-[width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[collapsible=icon]:w-0 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:opacity-0">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 text-[15px] leading-tight font-semibold tracking-[-0.025em] text-foreground">
-                {t("app.name")}
-              </span>
-              <span className="shrink-0 rounded-md border border-sidebar-border bg-background/75 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
-                v{appVersion}
-              </span>
-            </div>
-            {isMockMode() && (
-              <Badge variant="warning" className="h-4 w-fit px-1.5 text-[9.5px] leading-none">
-                {t("app.mockBadge")}
-              </Badge>
-            )}
-          </div>
+          <BrandMark className="size-7 shrink-0" />
+          <span className="truncate text-base leading-tight font-semibold tracking-[-0.02em] text-foreground transition-[width,opacity] duration-200 group-data-[collapsible=icon]:w-0 group-data-[collapsible=icon]:opacity-0">
+            {t("app.name")}
+          </span>
         </NavLink>
       </SidebarHeader>
 
       <SidebarContent className="gap-0 pt-1">
         {groups.map((group) => (
           <SidebarGroup key={group.titleKey} className="px-2 py-1.5">
-            <SidebarGroupLabel className="px-2 text-[10.5px] font-semibold tracking-[0.06em] uppercase text-muted-foreground/80">
+            <SidebarGroupLabel className="px-2 text-2xs font-medium text-muted-foreground">
               {t(group.titleKey)}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -151,11 +149,32 @@ function AppSidebar({
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = isRouteActive(item);
+                  const showBadge = Boolean(item.badgeCount && item.badgeCount > 0);
+                  const badgeToneClass =
+                    item.badgeTone === "destructive"
+                      ? "bg-destructive/12 text-destructive ring-destructive/25"
+                      : "bg-warning-subtle text-warning-subtle-foreground ring-warning/25";
+                  const badgeEl = showBadge ? (
+                    <SidebarMenuBadge
+                      aria-label={item.badgeTooltip}
+                      className={cn(
+                        "rounded-full px-1.5 text-2xs font-semibold ring-1 ring-inset tabular-nums group-data-[collapsible=icon]:hidden",
+                        badgeToneClass,
+                      )}
+                    >
+                      {item.badgeCount}
+                    </SidebarMenuBadge>
+                  ) : null;
+
                   return (
                     <SidebarMenuItem key={item.to}>
                       <SidebarMenuButton
                         isActive={active}
-                        tooltip={t(item.labelKey)}
+                        tooltip={
+                          showBadge && item.badgeTooltip
+                            ? `${t(item.labelKey)} — ${item.badgeTooltip}`
+                            : t(item.labelKey)
+                        }
                         className={
                           active
                             ? "border-border bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-primary"
@@ -172,11 +191,28 @@ function AppSidebar({
                         <Icon />
                         <span>{t(item.labelKey)}</span>
                       </SidebarMenuButton>
-                      {item.badgeCount && item.badgeCount > 0 ? (
-                        <SidebarMenuBadge className="rounded-full bg-warning-subtle px-1.5 text-[10.5px] font-semibold text-warning-subtle-foreground ring-1 ring-inset ring-warning/25 tabular-nums group-data-[collapsible=icon]:hidden">
-                          {item.badgeCount}
-                        </SidebarMenuBadge>
-                      ) : null}
+                      {showBadge && item.badgeTooltip ? (
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <SidebarMenuBadge
+                                aria-label={item.badgeTooltip}
+                                className={cn(
+                                  "pointer-events-auto cursor-default rounded-full px-1.5 text-2xs font-semibold ring-1 ring-inset tabular-nums group-data-[collapsible=icon]:hidden",
+                                  badgeToneClass,
+                                )}
+                              />
+                            }
+                          >
+                            {item.badgeCount}
+                          </TooltipTrigger>
+                          <TooltipContent side="right">
+                            {item.badgeTooltip}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        badgeEl
+                      )}
                     </SidebarMenuItem>
                   );
                 })}
@@ -186,11 +222,15 @@ function AppSidebar({
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border/80 p-2">
+      <SidebarFooter className="gap-1.5 border-t border-sidebar-border/80 p-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip={t("app.logout")}
+              tooltip={
+                state === "collapsed"
+                  ? `${t("app.logout")} (${versionText})`
+                  : t("app.logout")
+              }
               className="text-sidebar-foreground hover:bg-foreground/[0.045] hover:text-foreground"
               onClick={onLogout}
             >
@@ -199,6 +239,9 @@ function AppSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        <div className="px-2 pb-0.5 text-2xs text-muted-foreground tabular-nums group-data-[collapsible=icon]:hidden">
+          {versionText}
+        </div>
       </SidebarFooter>
 
       <SidebarRail />
@@ -207,10 +250,8 @@ function AppSidebar({
 }
 
 export function AppLayout() {
-  const { t, i18n } = useTranslation();
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const location = useLocation();
   const logout = useLogoutMutation();
   const [commandOpen, setCommandOpen] = useState(false);
 
@@ -232,26 +273,36 @@ export function AppLayout() {
 
   const needsFixCount =
     instancesQuery.data?.filter((i) => i.needs_config_fix).length ?? 0;
-  const attentionCount =
-    (summaryQuery.data?.items_uncertain ?? 0) +
-    (summaryQuery.data?.items_failed ?? 0);
+  const failedItemsCount = summaryQuery.data?.items_failed ?? 0;
+  const uncertainItemsCount = summaryQuery.data?.items_uncertain ?? 0;
+  const attentionCount = failedItemsCount + uncertainItemsCount;
 
   const groups: { titleKey: string; items: NavItem[] }[] = [
     {
-      titleKey: "nav.groupMonitor",
+      titleKey: "nav.groupOverview",
       items: [
         { to: "/", labelKey: "nav.overview", icon: LayoutDashboard, end: true },
+      ],
+    },
+    {
+      titleKey: "nav.groupPlugins",
+      items: [
         { to: "/plugins", labelKey: "nav.plugins", icon: Puzzle },
         {
           to: "/instances",
           labelKey: "nav.instances",
           icon: Boxes,
           badgeCount: needsFixCount,
+          badgeTone: "warning",
+          badgeTooltip:
+            needsFixCount > 0
+              ? t("nav.instancesNeedsFixTooltip", { count: needsFixCount })
+              : undefined,
         },
       ],
     },
     {
-      titleKey: "nav.groupPipeline",
+      titleKey: "nav.groupSync",
       items: [
         { to: "/flows", labelKey: "nav.flows", icon: GitBranch },
         { to: "/crons", labelKey: "nav.crons", icon: Clock },
@@ -260,6 +311,14 @@ export function AppLayout() {
           labelKey: "nav.executions",
           icon: Activity,
           badgeCount: attentionCount,
+          badgeTone: failedItemsCount > 0 ? "destructive" : "warning",
+          badgeTooltip:
+            attentionCount > 0
+              ? t("nav.executionsAttentionTooltip", {
+                  failed: failedItemsCount,
+                  uncertain: uncertainItemsCount,
+                })
+              : undefined,
         },
       ],
     },
@@ -267,83 +326,68 @@ export function AppLayout() {
       titleKey: "nav.groupData",
       items: [
         { to: "/messages", labelKey: "nav.messages", icon: MessageSquareText },
-        { to: "/alerts", labelKey: "nav.alerts", icon: Bell },
         { to: "/files", labelKey: "nav.files", icon: FolderOpen },
+      ],
+    },
+    {
+      titleKey: "nav.groupOps",
+      items: [
+        { to: "/alerts", labelKey: "nav.alerts", icon: Bell },
         { to: "/system", labelKey: "nav.system", icon: Settings },
       ],
     },
   ];
-
-  // Resolve current breadcrumb
-  let currentGroupKey: string | null = null;
-  let currentLabelKey = "nav.overview";
-  for (const group of groups) {
-    for (const item of group.items) {
-      const matched = item.end
-        ? location.pathname === "/"
-        : location.pathname === item.to ||
-          location.pathname.startsWith(`${item.to}/`);
-      if (matched) {
-        currentGroupKey = group.titleKey;
-        currentLabelKey = item.labelKey;
-      }
-    }
-  }
 
   const handleLogout = async () => {
     await logout.mutateAsync();
     navigate("/login", { replace: true });
   };
 
-  const appVersion = import.meta.env.VITE_APP_VERSION || "dev";
+  const frontendVersion = import.meta.env.VITE_APP_VERSION || "dev";
+  const backendVersion = systemQuery.data?.capabilities.host_version;
+  const versionText = backendVersion
+    ? t("app.versionSummary", {
+        frontend: frontendVersion,
+        backend: backendVersion,
+      })
+    : t("app.versionFrontendOnly", { frontend: frontendVersion });
+  const shortcutLabel = getShortcutLabel();
 
   return (
     <SidebarProvider defaultOpen={readSidebarDefaultOpen()}>
       <AppSidebar
         groups={groups}
         onLogout={() => void handleLogout()}
-        appVersion={appVersion}
+        versionText={versionText}
       />
 
       <SidebarInset className="min-w-0 overflow-hidden md:shadow-none">
-        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-3 backdrop-blur-md lg:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <SidebarTrigger className="-ml-0.5 text-muted-foreground hover:text-foreground" aria-label={t("app.toggleSidebar")} />
-            <Separator orientation="vertical" className="h-4" />
-            <Breadcrumb>
-              <BreadcrumbList>
-                {currentGroupKey && location.pathname !== "/" && (
-                  <>
-                    <BreadcrumbItem className="hidden sm:inline-flex">
-                      <BreadcrumbLink render={<Link to="/" />} className="text-muted-foreground hover:text-foreground">
-                        {t("app.name")}
-                      </BreadcrumbLink>
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator className="hidden sm:inline-flex" />
-                  </>
-                )}
-                <BreadcrumbItem>
-                  <BreadcrumbPage className="font-medium tracking-tight">
-                    {t(currentLabelKey)}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/95 px-3 lg:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger
+              className="-ml-0.5 text-muted-foreground hover:text-foreground"
+              aria-label={t("app.toggleSidebar")}
+            />
           </div>
 
-        <div className="flex items-center gap-1.5">
-            {/* Command palette trigger */}
+          <div className="flex items-center gap-1.5">
+            {isMockMode() && (
+              <Badge variant="warning" className="mr-1 px-2.5">
+                {t("app.mockBadge")}
+              </Badge>
+            )}
+
             <Button
               variant="outline"
               size="sm"
-              className="hidden h-8 min-w-44 justify-between gap-3 rounded-lg bg-muted/40 px-2.5 text-xs font-normal text-muted-foreground shadow-none hover:bg-muted/75 sm:inline-flex"
+              className="hidden h-8 min-w-44 justify-between gap-3 rounded-md bg-muted/40 px-2.5 text-xs font-normal text-muted-foreground hover:bg-muted/75 sm:inline-flex"
               onClick={() => setCommandOpen(true)}
             >
               <span className="inline-flex items-center gap-1.5">
                 <Search className="size-3.5" />
                 <span>{t("command.trigger")}</span>
               </span>
-              <Kbd className="bg-background text-[10px]">⌘K</Kbd>
+              <Kbd className="bg-background text-2xs">{shortcutLabel}</Kbd>
             </Button>
             <Button
               variant="ghost"
@@ -357,126 +401,29 @@ export function AppLayout() {
 
             <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
 
-            {/* Language switcher */}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("app.switchLanguage")}
-                    className="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-                  />
-                }
-              >
-                <Languages data-icon="inline-start" />
-                <span className="hidden sm:inline">
-                  {i18n.language === "en"
-                    ? "EN"
-                    : i18n.language === "ja"
-                      ? "日本語"
-                      : "中文"}
-                </span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-36">
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() => setAppLocale("zh")}
-                    className="justify-between"
-                  >
-                    <span>简体中文</span>
-                    {i18n.language === "zh" && <Check className="size-3.5 text-primary" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setAppLocale("ja")}
-                    className="justify-between"
-                  >
-                    <span>日本語</span>
-                    {i18n.language === "ja" && <Check className="size-3.5 text-primary" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setAppLocale("en")}
-                    className="justify-between"
-                  >
-                    <span>English</span>
-                    {i18n.language === "en" && <Check className="size-3.5 text-primary" />}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Theme switcher */}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
-                    aria-label={t("app.toggleTheme")}
-                  />
-                }
-              >
-                {resolvedTheme === "dark" ? <Moon /> : <Sun />}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-36">
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() => setTheme("light")}
-                    className="justify-between"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Sun />
-                      {t("app.themeLight")}
-                    </span>
-                    {theme === "light" && <Check className="size-3.5 text-primary" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setTheme("dark")}
-                    className="justify-between"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Moon />
-                      {t("app.themeDark")}
-                    </span>
-                    {theme === "dark" && <Check className="size-3.5 text-primary" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setTheme("system")}
-                    className="justify-between"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Monitor />
-                      {t("app.themeSystem")}
-                    </span>
-                    {theme === "system" && <Check className="size-3.5 text-primary" />}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <LanguageSwitcher />
+            <ThemeSwitcher />
           </div>
         </header>
 
         {pushDryRun && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning-subtle/85 px-4 py-2 text-xs text-warning-subtle-foreground lg:px-6"
+            className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning-subtle/85 px-4 py-2 text-xs text-warning-subtle-foreground lg:px-6"
           >
-            <div className="flex items-center gap-2 font-medium">
-              <FlaskConical className="size-3.5 shrink-0" />
-              <span>{t("system.dryRunBanner")}</span>
-            </div>
+            <FlaskConical className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="font-medium">{t("system.dryRunBanner")}</span>
             <NavLink
               to="/system"
               className="font-medium underline underline-offset-2 hover:opacity-80"
             >
-              {t("system.dryRunBannerAction")}
+              {t("system.dryRunBannerAction")} →
             </NavLink>
           </div>
         )}
 
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-6 lg:px-8">
-          <div key={location.pathname} className="page-enter flex flex-1 flex-col">
+          <div className="flex flex-1 flex-col">
             <Outlet />
           </div>
         </div>

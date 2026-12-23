@@ -8,6 +8,7 @@ import {
   Clock,
   FolderOpen,
   GitBranch,
+  History,
   Languages,
   LayoutDashboard,
   MessageSquareText,
@@ -35,6 +36,7 @@ import {
 } from "@/api/hooks";
 import { useTheme } from "@/lib/theme";
 import { setAppLocale } from "@/i18n";
+import { shortPluginName } from "@/lib/pluginName";
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -49,10 +51,22 @@ const NAV_COMMANDS = [
   { to: "/crons", labelKey: "nav.crons", icon: Clock },
   { to: "/executions", labelKey: "nav.executions", icon: Activity },
   { to: "/messages", labelKey: "nav.messages", icon: MessageSquareText },
-  { to: "/alerts", labelKey: "nav.alerts", icon: Bell },
   { to: "/files", labelKey: "nav.files", icon: FolderOpen },
+  { to: "/alerts", labelKey: "nav.alerts", icon: Bell },
   { to: "/system", labelKey: "nav.system", icon: Settings },
 ] as const;
+
+function strictCommandFilter(
+  value: string,
+  search: string,
+  keywords?: string[],
+): number {
+  const q = search.trim().toLowerCase();
+  if (!q) return 1;
+  const hay = [value, ...(keywords ?? [])].join(" ").toLowerCase();
+  if (hay.includes(q)) return 1;
+  return 0;
+}
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { t } = useTranslation();
@@ -86,7 +100,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       description={t("command.placeholder")}
       className="sm:max-w-lg"
     >
-      <Command>
+      <Command filter={strictCommandFilter}>
         <CommandInput placeholder={t("command.placeholder")} />
         <CommandList>
           <CommandEmpty>{t("common.noResults")}</CommandEmpty>
@@ -114,15 +128,14 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 {plugins.map((plugin) => (
                   <CommandItem
                     key={plugin.name}
-                    value={`plugin ${plugin.name} ${plugin.role}`}
+                    value={`${shortPluginName(plugin.name)} ${plugin.name}`}
+                    keywords={[plugin.role]}
                     onSelect={() =>
                       go(`/plugins?q=${encodeURIComponent(plugin.name)}`)
                     }
                   >
                     <Puzzle />
-                    <span className="truncate font-mono text-xs">
-                      {plugin.name}
-                    </span>
+                    <span className="truncate">{shortPluginName(plugin.name)}</span>
                     <CommandShortcut>{t(`roles.${plugin.role}`)}</CommandShortcut>
                   </CommandItem>
                 ))}
@@ -137,15 +150,16 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 {instances.map((inst) => (
                   <CommandItem
                     key={inst.id}
-                    value={`instance ${inst.identifier} ${inst.plugin_name}`}
+                    value={`${inst.identifier} ${shortPluginName(inst.plugin_name)}`}
+                    keywords={[inst.plugin_name]}
                     onSelect={() =>
                       go(`/instances?q=${encodeURIComponent(inst.identifier)}`)
                     }
                   >
                     <Boxes />
                     <span className="truncate">{inst.identifier}</span>
-                    <CommandShortcut className="truncate max-w-44 font-mono">
-                      {inst.plugin_name}
+                    <CommandShortcut className="max-w-44 truncate">
+                      {shortPluginName(inst.plugin_name)}
                     </CommandShortcut>
                   </CommandItem>
                 ))}
@@ -157,16 +171,32 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             <>
               <CommandSeparator />
               <CommandGroup heading={t("command.groupFlows")}>
-                {flows.map((flow) => (
+                {flows.flatMap((flow) => [
                   <CommandItem
-                    key={flow.id}
-                    value={`flow ${flow.name}`}
-                    onSelect={() => go(`/executions?flow=${encodeURIComponent(flow.id)}`)}
+                    key={`edit-${flow.id}`}
+                    value={flow.name}
+                    onSelect={() =>
+                      go(`/flows?edit=${encodeURIComponent(flow.id)}`)
+                    }
                   >
                     <GitBranch />
                     <span className="truncate">{flow.name}</span>
-                  </CommandItem>
-                ))}
+                    <CommandShortcut>{t("common.edit")}</CommandShortcut>
+                  </CommandItem>,
+                  <CommandItem
+                    key={`runs-${flow.id}`}
+                    value={`${flow.name} ${t("command.viewExecutions")}`}
+                    onSelect={() =>
+                      go(`/executions?flow=${encodeURIComponent(flow.id)}`)
+                    }
+                  >
+                    <History />
+                    <span className="truncate">{flow.name}</span>
+                    <CommandShortcut>
+                      {t("command.viewExecutions")}
+                    </CommandShortcut>
+                  </CommandItem>,
+                ])}
               </CommandGroup>
             </>
           )}
@@ -174,7 +204,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           <CommandSeparator />
           <CommandGroup heading={t("command.groupPreferences")}>
             <CommandItem
-              value="theme light 浅色"
+              value={t("app.themeLight")}
+              keywords={t("command.themeLightKeywords").split(" ")}
               onSelect={() => {
                 setTheme("light");
                 onOpenChange(false);
@@ -184,7 +215,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>{t("app.themeLight")}</span>
             </CommandItem>
             <CommandItem
-              value="theme dark 深色"
+              value={t("app.themeDark")}
+              keywords={t("command.themeDarkKeywords").split(" ")}
               onSelect={() => {
                 setTheme("dark");
                 onOpenChange(false);
@@ -194,7 +226,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>{t("app.themeDark")}</span>
             </CommandItem>
             <CommandItem
-              value="theme system 跟随系统"
+              value={t("app.themeSystem")}
+              keywords={t("command.themeSystemKeywords").split(" ")}
               onSelect={() => {
                 setTheme("system");
                 onOpenChange(false);
@@ -204,7 +237,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>{t("app.themeSystem")}</span>
             </CommandItem>
             <CommandItem
-              value="language zh 简体中文 中文"
+              value="简体中文"
+              keywords={t("command.langZhKeywords").split(" ")}
               onSelect={() => {
                 setAppLocale("zh");
                 onOpenChange(false);
@@ -214,7 +248,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>简体中文</span>
             </CommandItem>
             <CommandItem
-              value="language ja 日本語 日语"
+              value="日本語"
+              keywords={t("command.langJaKeywords").split(" ")}
               onSelect={() => {
                 setAppLocale("ja");
                 onOpenChange(false);
@@ -224,7 +259,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>日本語</span>
             </CommandItem>
             <CommandItem
-              value="language en English 英文"
+              value="English"
+              keywords={t("command.langEnKeywords").split(" ")}
               onSelect={() => {
                 setAppLocale("en");
                 onOpenChange(false);
