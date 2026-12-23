@@ -1,6 +1,8 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import zh from "./locales/zh.json";
+import en from "./locales/en.json";
+import ja from "./locales/ja.json";
 
 export type AppLocale = "zh" | "en" | "ja";
 
@@ -34,22 +36,16 @@ function toHtmlLang(locale: AppLocale): string {
   return "zh-CN";
 }
 
-async function ensureLocaleLoaded(locale: AppLocale) {
-  if (locale === "zh" || i18n.hasResourceBundle(locale, "translation")) return;
-  const mod =
-    locale === "ja"
-      ? await import("./locales/ja.json")
-      : await import("./locales/en.json");
-  i18n.addResourceBundle(locale, "translation", mod.default, true, true);
-}
-
 const initialLocale = getInitialLocale();
 
+// All three bundles are compact and loaded eagerly to prevent a Chinese flash on en/ja first paint.
 void i18n.use(initReactI18next).init({
   resources: {
     zh: { translation: zh },
+    en: { translation: en },
+    ja: { translation: ja },
   },
-  lng: "zh",
+  lng: initialLocale,
   fallbackLng: "zh",
   interpolation: {
     escapeValue: false,
@@ -60,14 +56,8 @@ if (typeof document !== "undefined") {
   document.documentElement.lang = toHtmlLang(initialLocale);
 }
 
-if (initialLocale !== "zh") {
-  void ensureLocaleLoaded(initialLocale).then(() =>
-    i18n.changeLanguage(initialLocale),
-  );
-}
-
 export function setAppLocale(locale: AppLocale) {
-  void ensureLocaleLoaded(locale).then(() => i18n.changeLanguage(locale));
+  void i18n.changeLanguage(locale);
   try {
     localStorage.setItem(STORAGE_KEY, locale);
   } catch {
