@@ -118,7 +118,7 @@ services:
       retries: 30
 
   pushikoo:
-    image: ghcr.io/pushikoo/pushikoo:1.2.0
+    image: ghcr.io/pushikoo/pushikoo:1.2.1
     restart: unless-stopped
     logging: *logs
     depends_on:
