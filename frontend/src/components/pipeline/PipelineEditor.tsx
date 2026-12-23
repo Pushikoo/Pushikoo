@@ -21,15 +21,14 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
-  Download,
   GripVertical,
   Plus,
-  Send,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
-import type { PluginInstance, PluginRole } from "@/api/types";
+import type { PluginInstance } from "@/api/types";
 import { cn } from "@/lib/utils";
+import { formatInstanceLabel } from "@/lib/pluginName";
+import { RoleIcon } from "@/components/common/StatusBadges";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,26 +51,15 @@ export interface PipelineEditorProps {
   value: string[];
   onChange: (next: string[]) => void;
   instances: PluginInstance[];
-}
-
-function shortPluginName(pluginName: string): string {
-  return pluginName
-    .replace(/^pushikoo-(getter|processer|pusher)-/i, "")
-    .replace(/^pushikoo-/i, "")
-    .replace(/-(getter|processer|pusher)$/i, "");
-}
-
-function roleIcon(role?: PluginRole) {
-  if (role === "getter") return <Download />;
-  if (role === "processer") return <SlidersHorizontal />;
-  if (role === "pusher") return <Send />;
-  return null;
+  /** When true (e.g. parent flow name is empty), hides the green valid checkmark summary. */
+  hideValidSummary?: boolean;
 }
 
 export function PipelineEditor({
   value,
   onChange,
   instances,
+  hideValidSummary = false,
 }: PipelineEditorProps) {
   const { t } = useTranslation();
   const [selectedToAdd, setSelectedToAdd] = useState<string | null>(null);
@@ -103,7 +91,7 @@ export function PipelineEditor({
     () =>
       available.map((inst) => ({
         value: inst.id,
-        label: `[${t(`roles.${inst.plugin_role}`)}] ${shortPluginName(inst.plugin_name)} / ${inst.identifier}`,
+        label: `[${t(`roles.${inst.plugin_role}`)}] ${formatInstanceLabel(inst.plugin_name, inst.identifier)}`,
       })),
     [available, t],
   );
@@ -141,11 +129,24 @@ export function PipelineEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium">{t("flows.pipelineEditorTitle")}</span>
-        <p className="text-xs text-muted-foreground">
-          {t("flows.pipelineEditorHint")}
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium">
+            {t("flows.pipelineEditorTitle")}
+          </span>
+          <p className="text-xs text-muted-foreground">
+            {t("flows.pipelineEditorHint")}
+          </p>
+        </div>
+        {validation.valid && !validation.warning && !hideValidSummary && (
+          <span
+            role="status"
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+          >
+            <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" />
+            <span>{validationText}</span>
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
@@ -169,19 +170,12 @@ export function PipelineEditor({
               {available.map((inst) => (
                 <SelectItem key={inst.id} value={inst.id}>
                   <span className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        inst.plugin_role === "getter"
-                          ? "info"
-                          : inst.plugin_role === "processer"
-                            ? "secondary"
-                            : "default"
-                      }
-                    >
+                    <Badge variant="outline" className="text-muted-foreground">
+                      <RoleIcon role={inst.plugin_role} />
                       {t(`roles.${inst.plugin_role}`)}
                     </Badge>
-                    <span className="truncate font-mono text-xs">
-                      {shortPluginName(inst.plugin_name)} / {inst.identifier}
+                    <span className="truncate text-xs">
+                      {formatInstanceLabel(inst.plugin_name, inst.identifier)}
                     </span>
                   </span>
                 </SelectItem>
@@ -238,39 +232,16 @@ export function PipelineEditor({
         </div>
       )}
 
-      <Alert
-        variant={
-          !validation.valid
-            ? "destructive"
-            : validation.warning
-              ? "warning"
-              : "default"
-        }
-        className={cn(
-          "py-2",
-          validation.valid &&
-            !validation.warning &&
-            "border-success/35 bg-success/10",
-        )}
-        role="status"
-      >
-        {!validation.valid ? (
-          <AlertCircle />
-        ) : validation.warning ? (
-          <AlertTriangle />
-        ) : (
-          <CheckCircle2 className="text-success" />
-        )}
-        <AlertDescription
-          className={
-            validation.valid && !validation.warning
-              ? "text-foreground"
-              : undefined
-          }
+      {(!validation.valid || validation.warning) && (
+        <Alert
+          variant={!validation.valid ? "destructive" : "warning"}
+          className="py-2"
+          role="status"
         >
-          {validationText}
-        </AlertDescription>
-      </Alert>
+          {!validation.valid ? <AlertCircle /> : <AlertTriangle />}
+          <AlertDescription>{validationText}</AlertDescription>
+        </Alert>
+      )}
     </div>
   );
 }
@@ -305,7 +276,7 @@ function SortableNodeCard({
 
   const role = instance?.plugin_role;
   const label = instance
-    ? `${shortPluginName(instance.plugin_name)} / ${instance.identifier}`
+    ? formatInstanceLabel(instance.plugin_name, instance.identifier)
     : id;
 
   return (
@@ -314,7 +285,7 @@ function SortableNodeCard({
       style={style}
       className={cn(
         "flex items-center gap-2 rounded-md border bg-background px-2.5 py-2 transition-shadow",
-        isTrailing && "opacity-70 border-dashed",
+        isTrailing && "border-dashed opacity-70",
         isDragging && "z-10 opacity-90 shadow-md ring-2 ring-ring/40",
       )}
     >
@@ -327,20 +298,12 @@ function SortableNodeCard({
       >
         <GripVertical className="size-4" />
       </button>
-      <span className="w-5 font-mono text-[11px] text-muted-foreground tabular-nums">
+      <span className="w-5 text-2xs text-muted-foreground tabular-nums">
         {String(index + 1).padStart(2, "0")}
       </span>
       {role && (
-        <Badge
-          variant={
-            role === "getter"
-              ? "info"
-              : role === "processer"
-                ? "secondary"
-                : "default"
-          }
-        >
-          {roleIcon(role)}
+        <Badge variant="outline" className="text-muted-foreground">
+          <RoleIcon role={role} />
           {t(`roles.${role}`)}
         </Badge>
       )}
@@ -348,17 +311,15 @@ function SortableNodeCard({
         <Tooltip>
           <TooltipTrigger
             render={
-              <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium" />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium" />
             }
           >
             {label}
           </TooltipTrigger>
-          <TooltipContent>
-            <span className="font-mono text-xs">{instance.plugin_name}</span>
-          </TooltipContent>
+          <TooltipContent>{instance.plugin_name}</TooltipContent>
         </Tooltip>
       ) : (
-        <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium">
           {label}
         </span>
       )}

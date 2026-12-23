@@ -2,10 +2,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, CalendarClock, CheckCircle2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime, getIntlLocale } from "@/lib/utils";
 import {
   describeCron,
@@ -16,15 +16,14 @@ import {
 export interface CronEditorProps {
   value: string;
   onChange: (next: string) => void;
-  timezone: string;
+  timezone?: string;
 }
 
 const PRESETS = [
-  { key: "presetEvery5m", expr: "*/5 * * * *" },
+  { key: "presetEvery15m", expr: "*/15 * * * *" },
   { key: "presetHourly", expr: "0 * * * *" },
-  { key: "presetDaily9", expr: "0 9 * * *" },
-  { key: "preset6Field", expr: "59 */5 7-22 * * *" },
-  { key: "preset7Field", expr: "0 0 8 * * * 2027" },
+  { key: "presetDaily8", expr: "0 8 * * *" },
+  { key: "presetWorkdays9", expr: "0 9 * * 1-5" },
 ] as const;
 
 export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
@@ -36,7 +35,7 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
     [parsed.valid, value, i18n.language],
   );
   const nextRuns = useMemo(
-    () => (parsed.valid ? getNextCronRuns(value, 5, timezone) : []),
+    () => (parsed.valid && timezone ? getNextCronRuns(value, 5, timezone) : []),
     [parsed.valid, value, timezone],
   );
 
@@ -62,9 +61,11 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
           <FieldLabel htmlFor="cron-expr-input">
             {t("crons.expressionLabel")}
           </FieldLabel>
-          <span className="font-mono text-xs text-muted-foreground">
-            {timezone}
-          </span>
+          {timezone ? (
+            <span className="text-xs text-muted-foreground">{timezone}</span>
+          ) : (
+            <Skeleton className="h-3.5 w-24" />
+          )}
         </div>
         <Input
           id="cron-expr-input"
@@ -102,30 +103,33 @@ export function CronEditor({ value, onChange, timezone }: CronEditorProps) {
 
       {value.trim().length > 0 &&
         (parsed.valid ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-success/30 bg-success/8 p-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex min-w-0 items-start gap-2">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                <span className="text-sm font-medium">
-                  {readable || value}
-                </span>
-              </div>
-              <Badge variant="success">{parsed.fieldCount}</Badge>
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 p-3.5">
+            <div className="flex min-w-0 items-start gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+              <span className="text-sm font-medium">{readable || value}</span>
             </div>
 
-            <div className="flex flex-col gap-1.5 border-t border-success/20 pt-2.5">
+            <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2.5">
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <CalendarClock className="size-3.5" />
-                <span>{t("crons.nextRuns", { count: 5, tz: timezone })}</span>
+                {timezone ? (
+                  <span>{t("crons.nextRuns", { count: 5, tz: timezone })}</span>
+                ) : (
+                  <Skeleton className="h-3.5 w-36" />
+                )}
               </div>
-              {nextRuns.length > 0 ? (
-                <ul className="grid gap-1 font-mono text-xs tabular-nums sm:grid-cols-2">
+              {!timezone ? (
+                <Skeleton className="h-20 w-full" />
+              ) : nextRuns.length > 0 ? (
+                <ul className="flex flex-col gap-1 text-xs tabular-nums">
                   {nextRuns.map((dt, idx) => (
                     <li
                       key={dt.toISOString()}
-                      className="flex items-center gap-2 rounded-md border bg-background/80 px-2 py-1"
+                      className="flex items-center gap-2 rounded-md border border-border/70 bg-background px-2.5 py-1.5"
                     >
-                      <span className="text-muted-foreground">{idx + 1}.</span>
+                      <span className="w-4 text-muted-foreground">
+                        {idx + 1}.
+                      </span>
                       <span>
                         {formatDateTime(
                           dt.toISOString(),

@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/toast";
 import "@/i18n";
+import * as clientModule from "@/api/client";
 import type { Flow, PluginInstance } from "@/api/types";
-import { ExecuteFlowDialog } from "./FlowsPage";
+import { ExecuteFlowDialog, FlowsPage } from "./FlowsPage";
 
 const now = "2026-12-21T00:00:00Z";
 
@@ -86,21 +90,21 @@ describe("ExecuteFlowDialog subset validation", () => {
     expect(runButton).toBeEnabled();
 
     // Unchecking processer keeps the subset valid
-    await user.click(screen.getByText("pushikoo-processer-re / re-common"));
+    await user.click(screen.getByText("re · re-common"));
     expect(runButton).toBeEnabled();
     expect(screen.getByRole("status")).toHaveTextContent(
       "已选 1 Getter · 0 Processer · 1 Pusher",
     );
 
-    // Unchecking the only getter disables run and points users to Manual Resend
-    await user.click(screen.getByText("pushikoo-getter-arkann / arkann-1"));
+    // Unchecking the only getter disables run and points users to Resend
+    await user.click(screen.getByText("arkann · arkann-1"));
     expect(runButton).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("至少需要勾选 1 个 Getter 实例");
-    expect(screen.getByRole("status")).toHaveTextContent("手动重发");
+    expect(screen.getByRole("status")).toHaveTextContent("重发");
 
     // Re-check getter, uncheck pusher -> disabled with missing pusher message
-    await user.click(screen.getByText("pushikoo-getter-arkann / arkann-1"));
-    await user.click(screen.getByText("pushikoo-pusher-onebot / onebot-1"));
+    await user.click(screen.getByText("arkann · arkann-1"));
+    await user.click(screen.getByText("onebot · onebot-1"));
     expect(runButton).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("至少需要勾选 1 个 Pusher 实例");
 
@@ -135,8 +139,46 @@ describe("ExecuteFlowDialog subset validation", () => {
     expect(screen.getByRole("status")).toHaveTextContent("不会产生效果");
 
     // Unchecking the first node (getter) disables run because first node is now a pusher
-    await user.click(screen.getByText("pushikoo-getter-arkann / arkann-1"));
+    await user.click(screen.getByText("arkann · arkann-1"));
     expect(runButton).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("至少需要勾选 1 个 Getter 实例");
+  });
+});
+
+describe("FlowEditorDialog validation", () => {
+  it("keeps Save clickable when name is empty and shows inline required error on click", async () => {
+    const user = userEvent.setup();
+    const createFlow = vi.fn();
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listFlows: vi.fn().mockResolvedValue([]),
+      listInstances: vi.fn().mockResolvedValue(Object.values(instanceMap)),
+      listCrons: vi.fn().mockResolvedValue([]),
+      listFlowRuns: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      createFlow,
+    } as unknown as clientModule.PushikooApiClient);
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <TooltipProvider>
+          <Toaster>
+            <MemoryRouter>
+              <FlowsPage />
+            </MemoryRouter>
+          </Toaster>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    const createButtons = await screen.findAllByRole("button", { name: "新建流程" });
+    await user.click(createButtons[0]!);
+    const saveButton = await screen.findByRole("button", { name: "保存" });
+    expect(saveButton).toBeEnabled();
+
+    await user.click(saveButton);
+    expect(await screen.findByText("请输入流程名称")).toBeInTheDocument();
+    expect(createFlow).not.toHaveBeenCalled();
   });
 });
