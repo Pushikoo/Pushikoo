@@ -29,13 +29,14 @@ The host schedules runs, tracks which messages have been seen, stores files, ret
 | [backend/](backend/README.md) | Host: FastAPI, PostgreSQL, scheduler |
 | [frontend/](frontend/README.md) | Web UI: React, TypeScript |
 | [protocol/](protocol/README.md) | HTTP protocol between host and plugins, with a conformance checker |
-| [deploy/compose.yaml](deploy/compose.yaml) | Compose deployment of the host, database, backups and plugins |
+| [deploy/compose.yaml](deploy/compose.yaml) | Compose deployment of the host, database, backups and public plugins |
+| [assets/logo/](assets/logo/) | Logo: SVG for light and dark backgrounds, monochrome mark, maskable icon, PNG sizes |
 
 Plugins are written with the [Python SDK](https://github.com/Pushikoo/pushikoo-sdk-python).
 
 ## Deployment
 
-Requires Docker with Compose v2. Copy `deploy/compose.yaml` and `deploy/.env.example` to the server, rename the latter to `.env` and fill it in. Remove the plugins you do not need from the Compose file.
+Requires Docker with Compose v2. Copy `deploy/compose.yaml` and `deploy/.env.example` to the server, rename the latter to `.env` and fill it in. Remove the plugins you do not need from the Compose file. Plugins that are not public go into a second Compose file next to it and are added with `-f compose.yaml -f <file>` in every `docker compose` command; services there cannot use the anchors of `compose.yaml`.
 
 | Variable | Value |
 |---|---|
@@ -48,10 +49,10 @@ Requires Docker with Compose v2. Copy `deploy/compose.yaml` and `deploy/.env.exa
 | `SECRET_TOKENS` | JSON array of administrator tokens |
 | `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_ISSUER_URL`, `ADMIN_USERS` | Optional OIDC login. The callback is `<BASE_HOST>/api/v1/auth/oidc/callback`; `ADMIN_USERS` is a JSON array of allowed subjects or email addresses |
 
-The bind mounts must exist before the first start. The host runs as UID 10001 and needs write access to `files/`:
+The bind mounts must exist before the first start, including the directories under `plugins/` that plugin services mount. The host runs as UID 10001 and needs write access to `files/`:
 
 ```sh
-mkdir -p "$DATA_ROOT"/{postgres,files,db-backups,plugins/pushikoo-weibo-getter,plugins/pushikoo-getter-bilibili}
+mkdir -p "$DATA_ROOT"/{postgres,files,db-backups}
 chown 10001:10001 "$DATA_ROOT/files"
 docker compose up -d --wait
 ```

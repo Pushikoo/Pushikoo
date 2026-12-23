@@ -12,7 +12,7 @@ Pushikoo is a message synchronization framework: getter → processer → pusher
 
 All repositories develop on `main`, which only runs checks. They release by pushing a `vX.Y.Z` tag. The tag is the only source of the version. There are no changelog files. The `last-pip` tags mark the last pip-based (0.x) state.
 
-Release in dependency order: protocol (a commit on `main` here) → SDK → plugins → host. The SDK pins the protocol commit in `protocol/REVISION` and in two workflows. The host pins the exact SDK version, and `deploy/compose.yaml` pins the image versions.
+Release in dependency order: protocol (a commit on `main` here) → SDK → plugins → host. The SDK pins the protocol commit in `protocol/REVISION` and in two workflows. The host pins the exact SDK version, and `deploy/compose.yaml` pins the image versions of the host and public plugins. Private plugins are pinned in the private Compose file of each deployment, never in this repository.
 
 ## Documentation
 

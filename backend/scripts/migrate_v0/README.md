@@ -11,6 +11,22 @@
 
 Because read marks are not imported, the first run of every flow records a baseline without pushing. Messages published between stopping 0.x and that run are not delivered.
 
+## Settings and login
+
+The script does not read the 0.x environment. Fill in `.env` for the [Compose deployment](../../../deploy/compose.yaml) by hand:
+
+| 0.x | 1.x |
+|---|---|
+| `SECRET_TOKENS` | Same, JSON array |
+| `BASE_HOST` | Same; origin only, without path or trailing slash |
+| `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_ISSUER_URL` | Same |
+| `ADMIN_USERS` | JSON array only, e.g. `["admin@example.com"]`. The comma-separated form of 0.x stops the host at startup |
+| Session key derived from `SSO_CLIENT_SECRET` | `SESSION_SECRET`, a separate random value of at least 32 characters |
+| `API_PORT` | The container listens on 8000; publish it with `BIND_ADDRESS` and `HOST_PORT` |
+| `CORS_ORIGINS`, `ENVIRONMENT`, `LOCAL_AUTH_DISABLED` | Removed. Only `BASE_HOST` is allowed as origin, and authentication is always on |
+
+For OIDC login, change the redirect URI registered at the identity provider from `<BASE_HOST>/api/v1/oauth/callback` to `<BASE_HOST>/api/v1/auth/oidc/callback`. The requested scopes (`openid email profile`) and the matching of `ADMIN_USERS` against email or subject, ignoring case, are unchanged. Sessions and tokens issued by 0.x are not accepted; everyone signs in again.
+
 ## Procedure
 
 The commands use the [Compose deployment](../../../deploy/compose.yaml) with `.env` and the data directories already in place. Do not start the whole stack before the import.
@@ -57,7 +73,7 @@ The commands use the [Compose deployment](../../../deploy/compose.yaml) with `.e
 
    Replace loopback addresses at this point as well. A proxy at `127.0.0.1` is not reachable from the containers; correct it with `UPDATE system_settings SET http_proxy = '…', https_proxy = '…' WHERE id = 1`. Addresses in plugin configuration can be corrected in the web UI.
 
-6. Start everything with `docker compose up -d --wait`. In the web UI, check that all plugins are online, no configuration is marked invalid, the crons show the expected next run, and Weibo and Bilibili are logged in. After the baselines are recorded, turn dry run off. Messages that arrive while it is on are marked read and are not sent later.
+6. Start everything with `docker compose up -d --wait`. Sign in with an administrator token and, if configured, once through OIDC. In the web UI, check that all plugins are online, no configuration is marked invalid, the crons show the expected next run, and Weibo and Bilibili are logged in. After the baselines are recorded, turn dry run off. Messages that arrive while it is on are marked read and are not sent later.
 
 7. Delete the snapshot.
 

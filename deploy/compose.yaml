@@ -177,43 +177,10 @@ services:
       retries: 3
       start_period: 30s
 
-  weibo:
-    <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-weibo-getter:3.1.1
-    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://weibo:8000"}
-    volumes:
-      - type: bind
-        source: ${DATA_ROOT:?}/plugins/pushikoo-weibo-getter
-        target: /data
-
-  bilibili:
-    <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-bilibili:1.0.1
-    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://bilibili:8000"}
-    volumes:
-      - type: bind
-        source: ${DATA_ROOT:?}/plugins/pushikoo-getter-bilibili
-        target: /data
-
-  arkann:
-    <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-arkann:1.0.0
-    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://arkann:8000"}
-
-  endfieldann:
-    <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-endfieldann:1.0.0
-    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://endfieldann:8000"}
-
   github:
     <<: *plugin
     image: ghcr.io/pushikoo/pushikoo-getter-gh:1.0.1
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://github:8000"}
-
-  ncm:
-    <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-getter-ncm:1.0.0
-    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://ncm:8000"}
 
   re:
     <<: *plugin
@@ -234,11 +201,6 @@ services:
     <<: *plugin
     image: ghcr.io/pushikoo/pushikoo-pusher-email:1.0.0
     environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://email:8000"}
-
-  aliyunsms:
-    <<: *plugin
-    image: ghcr.io/evative7cloud/pushikoo-evative7cloud-aliyunsms-alert:1.0.0
-    environment: {<<: *plugin-env, PUSHIKOO_PLUGIN_URL: "http://aliyunsms:8000"}
 
   testgetter:
     <<: *plugin
