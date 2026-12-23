@@ -19,7 +19,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   cancelLabel,
-  variant = "destructive",
+  variant = "default",
   loading = false,
   onConfirm,
 }: {

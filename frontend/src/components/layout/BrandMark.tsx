@@ -4,12 +4,12 @@ export function BrandMark({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "relative flex size-7 shrink-0 items-center justify-center rounded-[26%] bg-gradient-to-br from-primary via-primary to-[color-mix(in_oklch,var(--primary),oklch(0.32_0.09_200)_28%)] text-primary-foreground shadow-[0_1px_2px_0_rgb(0_0_0/0.16),0_1px_0_0_rgb(255_255_255/0.22)_inset]",
+        "relative flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground",
         className,
       )}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 64 64" className="size-full drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
+      <svg viewBox="0 0 64 64" className="size-full">
         <path
           d="M20 51V15"
           stroke="currentColor"

@@ -37,13 +37,13 @@ export function PageHeader({
     >
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-semibold tracking-[-0.025em] sm:text-[22px]">
+          <h1 className="text-xl font-semibold tracking-[-0.02em]">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">
+          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}
@@ -114,7 +114,7 @@ export function PageSkeleton() {
         <Skeleton className="h-6 w-40" />
         <Skeleton className="h-4 w-72 max-w-full" />
       </div>
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <TableSkeleton rows={5} cols={5} />
       </div>
     </div>

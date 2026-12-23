@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Download, Send, SlidersHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type {
@@ -9,6 +10,7 @@ import type {
   FlowItemStatus,
   FlowRunStatus,
   NodeExecutionStatus,
+  NodeSnapshotStatus,
   PluginRole,
   PluginStatus,
   PushDeliveryStatus,
@@ -35,22 +37,26 @@ export function PluginStatusBadge({ status }: { status: PluginStatus }) {
 
   return (
     <Badge variant={variant}>
-      <span className="relative flex size-1.5 shrink-0" aria-hidden="true">
-        {status === "online" && (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-45 [animation-duration:2.8s] motion-reduce:hidden" />
-        )}
-        <span className={cn("relative inline-flex size-1.5 rounded-full", dotColor)} />
-      </span>
+      <span className={cn("inline-flex size-1.5 shrink-0 rounded-full", dotColor)} aria-hidden="true" />
       {t(`plugins.status.${status}`)}
     </Badge>
   );
 }
 
+export function RoleIcon({ role, className }: { role: PluginRole; className?: string }) {
+  if (role === "getter") return <Download className={className} aria-hidden="true" />;
+  if (role === "processer") return <SlidersHorizontal className={className} aria-hidden="true" />;
+  return <Send className={className} aria-hidden="true" />;
+}
+
 export function RoleBadge({ role }: { role: PluginRole }) {
   const { t } = useTranslation();
-  const variant =
-    role === "getter" ? "info" : role === "processer" ? "secondary" : "default";
-  return <Badge variant={variant}>{t(`roles.${role}`)}</Badge>;
+  return (
+    <Badge variant="outline" className="text-muted-foreground">
+      <RoleIcon role={role} />
+      {t(`roles.${role}`)}
+    </Badge>
+  );
 }
 
 export function RunStatusBadge({ status }: { status: FlowRunStatus }) {
@@ -79,9 +85,7 @@ export function ItemStatusBadge({ status }: { status: FlowItemStatus }) {
           ? "destructive"
           : status === "uncertain"
             ? "warning"
-            : status === "dropped" || status === "dismissed"
-              ? "muted"
-              : "default";
+            : "muted";
   return <Badge variant={variant}>{t(`executions.itemStatus.${status}`)}</Badge>;
 }
 
@@ -96,10 +100,33 @@ export function NodeStatusBadge({ status }: { status: NodeExecutionStatus }) {
           ? "destructive"
           : status === "uncertain"
             ? "warning"
-            : status === "baseline"
-              ? "default"
-              : "muted";
+            : "muted";
   return <Badge variant={variant}>{t(`executions.nodeStatus.${status}`)}</Badge>;
+}
+
+export function NodeSnapshotStatusBadge({ status }: { status: NodeSnapshotStatus }) {
+  const { t } = useTranslation();
+  const variant =
+    status === "ok"
+      ? "success"
+      : status === "dry_run"
+        ? "outline"
+        : status === "dropped"
+          ? "muted"
+          : status === "uncertain"
+            ? "warning"
+            : "destructive";
+  const labelKey =
+    status === "ok"
+      ? "executions.nodeStatus.success"
+      : status === "dry_run"
+        ? "executions.pushStatus.dry_run"
+        : status === "dropped"
+          ? "executions.itemStatus.dropped"
+          : status === "uncertain"
+            ? "executions.itemStatus.uncertain"
+            : "executions.itemStatus.failed";
+  return <Badge variant={variant}>{t(labelKey)}</Badge>;
 }
 
 export function DeliveryStatusBadge({ status }: { status: AlertDeliveryStatus }) {
@@ -108,9 +135,9 @@ export function DeliveryStatusBadge({ status }: { status: AlertDeliveryStatus })
     status === "sent"
       ? "success"
       : status === "dry_run"
-        ? "info"
+        ? "outline"
         : status === "pending"
-          ? "warning"
+          ? "info"
           : "destructive";
   return (
     <Badge variant={variant}>{t(`alerts.deliveryStatus.${status}`)}</Badge>
@@ -130,10 +157,33 @@ export function AlertSeverityBadge({ severity }: { severity: AlertSeverity }) {
   );
 }
 
+export function AlertSeverityDot({
+  severity,
+  className,
+}: {
+  severity: AlertSeverity;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const color =
+    severity === "critical"
+      ? "bg-destructive"
+      : severity === "normal"
+        ? "bg-warning"
+        : "bg-info";
+  return (
+    <span
+      className={cn("inline-block size-2 shrink-0 rounded-full", color, className)}
+      title={t(`alerts.severity.${severity}`)}
+      aria-label={t(`alerts.severity.${severity}`)}
+    />
+  );
+}
+
 export function AlertStatusBadge({ status }: { status: AlertStatus }) {
   const { t } = useTranslation();
   return (
-    <Badge variant={status === "open" ? "warning" : "success"}>
+    <Badge variant={status === "open" ? "outline" : "success"}>
       {t(`alerts.status.${status}`)}
     </Badge>
   );
@@ -148,7 +198,7 @@ export function AlertStageBadge({ stage }: { stage: AlertStage }) {
         ? "success"
         : stage === "reminder"
           ? "warning"
-          : "secondary";
+          : "muted";
   return <Badge variant={variant}>{t(`alerts.stage.${stage}`)}</Badge>;
 }
 
@@ -158,9 +208,9 @@ export function PushDeliveryStatusBadge({ status }: { status: PushDeliveryStatus
     status === "sent"
       ? "success"
       : status === "dry_run"
-        ? "info"
+        ? "outline"
         : status === "sending" || status === "pending"
-          ? "secondary"
+          ? "info"
           : status === "uncertain"
             ? "warning"
             : status === "dismissed"

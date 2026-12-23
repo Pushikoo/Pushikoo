@@ -32,9 +32,10 @@ export function PaginationBar({
   className,
 }: PaginationBarProps) {
   const { t } = useTranslation();
+  if (total === 0) return null;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
-  const start = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const start = (safePage - 1) * pageSize + 1;
   const end = Math.min(safePage * pageSize, total);
   const showPager = total > pageSize;
 
@@ -51,9 +52,7 @@ export function PaginationBar({
       )}
     >
       <span className="tabular-nums">
-        {total === 0
-          ? t("pagination.emptyTotal")
-          : t("pagination.rangeTotal", { start, end, total })}
+        {t("pagination.rangeTotal", { start, end, total })}
       </span>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -96,7 +95,7 @@ export function PaginationBar({
               <ChevronLeft data-icon="inline-start" />
               {t("common.prev")}
             </Button>
-            <span className="px-1.5 font-mono text-[11px] text-foreground tabular-nums">
+            <span className="px-1.5 text-2xs text-foreground tabular-nums">
               {safePage} / {totalPages}
             </span>
             <Button
