@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   Ban,
   Copy,
   Eye,
@@ -44,6 +45,7 @@ import {
 } from "@/hooks/usePaginationParams";
 import {
   ItemStatusBadge,
+  NodeSnapshotStatusBadge,
   NodeStatusBadge,
   PushDeliveryStatusBadge,
   RoleBadge,
@@ -51,7 +53,6 @@ import {
 } from "@/components/common/StatusBadges";
 import { MarkdownView } from "@/components/markdown/MarkdownView";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -77,6 +78,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
   TableBody,
@@ -92,6 +94,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { buildPreviewText } from "@/lib/markdownText";
+import { parseInstanceLabel } from "@/lib/pluginName";
+import { toastError } from "@/lib/toastError";
 import { cn, formatDateTime, formatDurationMs, getIntlLocale } from "@/lib/utils";
 
 const RUN_STATUSES: FlowRunStatus[] = [
@@ -115,24 +120,23 @@ const ITEM_STATUSES: FlowItemStatus[] = [
 
 export function ExecutionsPage() {
   const { t, i18n } = useTranslation();
+  const locale = getIntlLocale(i18n.language);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialTab = searchParams.get("tab") === "items" ? "items" : "runs";
-  const [activeTab, setActiveTab] = useState(initialTab);
-  const [flowFilter, setFlowFilter] = useState(
-    searchParams.get("flow") ?? "all",
-  );
-  const [runStatusFilter, setRunStatusFilter] = useState<"all" | FlowRunStatus>(
-    "all",
-  );
-  const [itemStatusFilter, setItemStatusFilter] = useState<
-    "all" | FlowItemStatus
-  >((searchParams.get("status") as FlowItemStatus) || "all");
+  const activeTab = searchParams.get("tab") === "items" ? "items" : "runs";
+  const flowFilter = searchParams.get("flow") ?? "all";
+  const runStatusFilter =
+    (searchParams.get("runStatus") as FlowRunStatus | null) ?? "all";
+  const itemStatusFilter =
+    (searchParams.get("status") as FlowItemStatus | null) ?? "all";
+  const runIdParam = searchParams.get("run");
 
   const [selectedRun, setSelectedRun] = useState<FlowRun | null>(null);
   const [snapshotItem, setSnapshotItem] = useState<FlowItem | null>(null);
+  const [returnToRun, setReturnToRun] = useState<FlowRun | null>(null);
   const [manualSendIds, setManualSendIds] = useState<string[] | null>(null);
-  const [confirmUncertain, setConfirmUncertain] = useState<{
+  const [retryingIds, setRetryingIds] = useState<Set<string>>(() => new Set());
+  const [confirmAction, setConfirmAction] = useState<{
     item: FlowItem;
     action: "resend" | "ignore";
   } | null>(null);
@@ -155,10 +159,18 @@ export function ExecutionsPage() {
     offset: itemsPagination.offset,
   });
 
-  const runs = runsQuery.data?.items ?? [];
+  const runs = useMemo(() => runsQuery.data?.items ?? [], [runsQuery.data]);
   const runsTotal = runsQuery.data?.total ?? 0;
   const items = itemsQuery.data?.items ?? [];
   const itemsTotal = itemsQuery.data?.total ?? 0;
+
+  // Deep link support: /executions?run=<id>
+  useEffect(() => {
+    if (!runIdParam || runs.length === 0) return;
+    if (selectedRun?.id === runIdParam) return;
+    const found = runs.find((r) => r.id === runIdParam);
+    if (found) setSelectedRun(found);
+  }, [runIdParam, runs, selectedRun?.id]);
 
   useClampPage(
     runsPagination.page,
@@ -205,12 +217,36 @@ export function ExecutionsPage() {
     })),
   ];
 
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
+  const openRunDetail = (run: FlowRun) => {
+    setSelectedRun(run);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.set("tab", tab);
+        next.set("run", run.id);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const closeRunDetail = () => {
+    setSelectedRun(null);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("run");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const handleTabChange = (tab: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === "runs") next.delete("tab");
+        else next.set("tab", tab);
         return next;
       },
       { replace: true },
@@ -218,7 +254,6 @@ export function ExecutionsPage() {
   };
 
   const handleFlowFilterChange = (value: string) => {
-    setFlowFilter(value);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -233,12 +268,19 @@ export function ExecutionsPage() {
   };
 
   const handleRunStatusChange = (value: "all" | FlowRunStatus) => {
-    setRunStatusFilter(value);
-    runsPagination.resetPage();
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "all") next.delete("runStatus");
+        else next.set("runStatus", value);
+        next.delete("runs_page");
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   const handleItemStatusChange = (value: "all" | FlowItemStatus) => {
-    setItemStatusFilter(value);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -251,39 +293,40 @@ export function ExecutionsPage() {
     );
   };
 
-  const handleUncertainConfirm = async () => {
-    if (!confirmUncertain) return;
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
     try {
-      if (confirmUncertain.action === "resend") {
-        await resendUncertain.mutateAsync(confirmUncertain.item.id);
+      if (confirmAction.action === "resend") {
+        await resendUncertain.mutateAsync(confirmAction.item.id);
         toast.add({ title: t("executions.itemResent"), type: "success" });
       } else {
-        await dismissItem.mutateAsync(confirmUncertain.item.id);
+        await dismissItem.mutateAsync(confirmAction.item.id);
         toast.add({ title: t("executions.itemDismissed"), type: "success" });
       }
-      setConfirmUncertain(null);
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+      setConfirmAction(null);
+    } catch (err) {
+      toastError(err, "common.actionFailed", t);
     }
   };
 
   const handleRetryItem = async (itemId: string) => {
+    setRetryingIds((prev) => new Set(prev).add(itemId));
     try {
       await retryItem.mutateAsync(itemId);
       toast.add({ title: t("executions.retryTriggered"), type: "success" });
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+    } catch (err) {
+      toastError(err, "common.actionFailed", t);
+    } finally {
+      setRetryingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(itemId);
+        return next;
+      });
     }
   };
 
-  const handleDismissItem = async (itemId: string) => {
-    try {
-      await dismissItem.mutateAsync(itemId);
-      toast.add({ title: t("executions.itemDismissed"), type: "success" });
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
-    }
-  };
+  const imagePlaceholder = t("messages.imagePlaceholder");
+  const untitled = t("messages.untitled");
 
   return (
     <div className="flex flex-col gap-4">
@@ -304,8 +347,16 @@ export function ExecutionsPage() {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  setItemStatusFilter("uncertain");
-                  handleTabChange("items");
+                  setSearchParams(
+                    (prev) => {
+                      const next = new URLSearchParams(prev);
+                      next.set("tab", "items");
+                      next.set("status", "uncertain");
+                      next.delete("items_page");
+                      return next;
+                    },
+                    { replace: true },
+                  );
                 }}
               >
                 {t("overview.goHandle")}
@@ -328,7 +379,7 @@ export function ExecutionsPage() {
               value={flowFilter}
               onValueChange={(v) => v && handleFlowFilterChange(v)}
             >
-              <SelectTrigger className="h-9 w-48 rounded-lg bg-card">
+              <SelectTrigger className="h-9 w-48 rounded-md bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -350,7 +401,7 @@ export function ExecutionsPage() {
                   v && handleRunStatusChange(v as "all" | FlowRunStatus)
                 }
               >
-                <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
+                <SelectTrigger className="h-9 w-36 rounded-md bg-card">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -371,7 +422,7 @@ export function ExecutionsPage() {
                   v && handleItemStatusChange(v as "all" | FlowItemStatus)
                 }
               >
-                <SelectTrigger className="h-9 w-36 rounded-lg bg-card">
+                <SelectTrigger className="h-9 w-36 rounded-md bg-card">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -407,13 +458,15 @@ export function ExecutionsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="pl-4">{t("executions.colFlow")}</TableHead>
+                    <TableHead className="pl-4">
+                      {t("executions.colFlow")}
+                    </TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
                     <TableHead className="text-right">
                       {t("executions.colDuration")}
                     </TableHead>
                     <TableHead>{t("executions.colStarted")}</TableHead>
-                    <TableHead className="pr-4 text-right">
+                    <TableHead className="sticky right-0 bg-muted/95 pr-4 text-right">
                       {t("common.actions")}
                     </TableHead>
                   </TableRow>
@@ -432,43 +485,47 @@ export function ExecutionsPage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setSelectedRun(run)}
+                              onClick={() => openRunDetail(run)}
                               className="cursor-pointer text-left hover:text-primary hover:underline"
                             >
                               {run.flow_name}
                             </button>
                             {run.kind !== "scheduled" && (
-                              <Badge variant="muted">
+                              <span className="text-xs font-normal text-muted-foreground">
                                 {t(`executions.runKind.${run.kind}`)}
-                              </Badge>
+                              </span>
                             )}
                             {run.is_baseline && (
-                              <Badge variant="outline">
+                              <span className="text-xs font-normal text-muted-foreground">
                                 {t("executions.nodeStatus.baseline")}
-                              </Badge>
+                              </span>
                             )}
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 tabular-nums">
                             <RunStatusBadge status={run.status} />
-                            {countEntries.map(([st, count]) => (
-                              <Badge key={st} variant="outline">
-                                {t(`executions.itemStatus.${st}`)} {count}
-                              </Badge>
-                            ))}
+                            {countEntries.length > 0 && (
+                              <span className="text-xs text-muted-foreground">
+                                {countEntries
+                                  .map(([st, count]) =>
+                                    t("executions.itemCountSummary", {
+                                      count,
+                                      status: t(`executions.itemStatus.${st}`),
+                                    }),
+                                  )
+                                  .join(" · ")}
+                              </span>
+                            )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
-                          {formatDurationMs(run.duration_ms)}
+                        <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
+                          {formatDurationMs(run.duration_ms, locale)}
                         </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(
-                            run.started_at,
-                            getIntlLocale(i18n.language),
-                          )}
+                        <TableCell className="text-xs text-muted-foreground tabular-nums">
+                          {formatDateTime(run.started_at, locale)}
                         </TableCell>
-                        <TableCell className="pr-4 text-right">
+                        <TableCell className="sticky right-0 bg-card pr-4 text-right">
                           <Tooltip>
                             <TooltipTrigger
                               render={
@@ -476,7 +533,7 @@ export function ExecutionsPage() {
                                   variant="ghost"
                                   size="icon-sm"
                                   aria-label={t("common.view")}
-                                  onClick={() => setSelectedRun(run)}
+                                  onClick={() => openRunDetail(run)}
                                 />
                               }
                             >
@@ -525,173 +582,216 @@ export function ExecutionsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="pl-4">{t("executions.colItem")}</TableHead>
+                    <TableHead className="pl-4">
+                      {t("executions.colItem")}
+                    </TableHead>
                     <TableHead>{t("executions.colStatus")}</TableHead>
                     <TableHead>{t("executions.colDeliveries")}</TableHead>
                     <TableHead>{t("common.time")}</TableHead>
-                    <TableHead className="pr-4 text-right">
+                    <TableHead className="sticky right-0 bg-muted/95 pr-4 text-right">
                       {t("common.actions")}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {items.map((item) => (
-                    <TableRow
-                      key={item.id}
-                      className={cn(
-                        item.status === "uncertain" &&
-                          "shadow-[inset_3px_0_0_var(--warning)] bg-warning-subtle/30 hover:bg-warning-subtle/45",
-                        item.status === "failed" &&
-                          "shadow-[inset_3px_0_0_var(--destructive)] bg-destructive/4 hover:bg-destructive/8",
-                      )}
-                    >
-                      <TableCell className="pl-4 whitespace-normal">
-                        <div className="flex max-w-64 min-w-44 flex-col gap-0.5">
-                          <span className="truncate text-sm font-medium">
-                            {item.preview_title}
-                          </span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {item.preview_excerpt}
-                          </span>
-                          {item.last_error && (
-                            <span className="line-clamp-2 font-mono text-[11px] text-destructive">
-                              {item.last_error}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-normal">
-                        <div className="flex max-w-32 flex-col items-start gap-1">
-                          <ItemStatusBadge status={item.status} />
-                          <AutoRetryHint item={item} />
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-normal">
-                        {item.deliveries.length === 0 ? (
-                          <span
-                            className="font-mono text-xs text-muted-foreground"
-                            title={item.current_node_label ?? undefined}
-                          >
-                            {item.current_node_label
-                              ? item.current_node_label.split(" / ").pop() ??
-                                item.current_node_label
-                              : "—"}
-                          </span>
-                        ) : (
-                          <div className="flex flex-col gap-1">
-                            {item.deliveries.map((d) => (
-                              <span
-                                key={d.id}
-                                className="inline-flex items-center gap-1.5"
-                              >
-                                <span className="max-w-32 truncate font-mono text-[11px] text-muted-foreground">
-                                  {d.instance_label.split(" / ").pop() ??
-                                    d.instance_label}
-                                </span>
-                                <PushDeliveryStatusBadge status={d.status} />
+                  {items.map((item) => {
+                    const preview = buildPreviewText(
+                      item.preview_title,
+                      item.preview_excerpt,
+                      {
+                        imagePlaceholder,
+                        emptyFallback: untitled,
+                      },
+                    );
+                    const currentParsed = item.current_node_label
+                      ? parseInstanceLabel(item.current_node_label)
+                      : null;
+                    const isRetryingThis = retryingIds.has(item.id);
+
+                    return (
+                      <TableRow
+                        key={item.id}
+                        className={cn(
+                          item.status === "uncertain" &&
+                            "border-l-2 border-l-warning",
+                          item.status === "failed" &&
+                            "border-l-2 border-l-destructive",
+                        )}
+                      >
+                        <TableCell className="pl-4 whitespace-normal">
+                          <div className="flex max-w-72 min-w-44 flex-col gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReturnToRun(null);
+                                setSnapshotItem(item);
+                              }}
+                              className="truncate text-left text-sm font-medium hover:text-primary hover:underline"
+                            >
+                              {preview.title}
+                            </button>
+                            {preview.excerpt && (
+                              <span className="truncate text-xs text-muted-foreground">
+                                {preview.excerpt}
                               </span>
-                            ))}
+                            )}
+                            {item.last_error && (
+                              <span className="line-clamp-2 text-2xs text-destructive">
+                                {item.last_error}
+                              </span>
+                            )}
                           </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground tabular-nums whitespace-nowrap">
-                        {formatDateTime(
-                          item.updated_at,
-                          getIntlLocale(i18n.language),
-                        )}
-                      </TableCell>
-                      <TableCell className="pr-4 whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          {item.status === "uncertain" && (
-                            <Button
-                              size="sm"
-                              variant="warning"
-                              onClick={() =>
-                                setConfirmUncertain({ item, action: "resend" })
-                              }
-                            >
-                              <Send data-icon="inline-start" />
-                              {t("executions.uncertainResend")}
-                            </Button>
-                          )}
-                          {item.status === "failed" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={retryItem.isPending}
-                              onClick={() => void handleRetryItem(item.id)}
-                            >
-                              <RotateCcw data-icon="inline-start" />
-                              {t("executions.retryItem")}
-                            </Button>
-                          )}
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={t("executions.viewSnapshots")}
-                                  onClick={() => setSnapshotItem(item)}
-                                />
-                              }
-                            >
-                              <Eye />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {t("executions.viewSnapshots")}
-                            </TooltipContent>
-                          </Tooltip>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={t("common.actions")}
-                                />
-                              }
-                            >
-                              <MoreHorizontal />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuGroup>
-                                <DropdownMenuItem
-                                  onClick={() => setManualSendIds([item.id])}
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          <div className="flex max-w-36 flex-col items-start gap-1">
+                            <ItemStatusBadge status={item.status} />
+                            <AutoRetryHint item={item} />
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          {item.deliveries.length === 0 ? (
+                            currentParsed ? (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <span className="text-xs text-muted-foreground" />
+                                  }
                                 >
-                                  <Send />
-                                  {t("executions.manualSend")}
-                                </DropdownMenuItem>
-                                {item.status === "uncertain" && (
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      setConfirmUncertain({
-                                        item,
-                                        action: "ignore",
-                                      })
-                                    }
+                                  {currentParsed.display}
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {currentParsed.fullLabel}
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )
+                          ) : (
+                            <div className="flex flex-col gap-1">
+                              {item.deliveries.map((d) => {
+                                const parsed = parseInstanceLabel(
+                                  d.instance_label,
+                                );
+                                return (
+                                  <span
+                                    key={d.id}
+                                    className="inline-flex items-center gap-1.5"
                                   >
-                                    <Ban />
-                                    {t("executions.uncertainIgnore")}
-                                  </DropdownMenuItem>
+                                    <Tooltip>
+                                      <TooltipTrigger
+                                        render={
+                                          <span className="max-w-40 truncate text-xs text-muted-foreground" />
+                                        }
+                                      >
+                                        {parsed.display}
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        {parsed.fullLabel}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                    <PushDeliveryStatusBadge status={d.status} />
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                          {formatDateTime(item.updated_at, locale)}
+                        </TableCell>
+                        <TableCell className="sticky right-0 bg-card pr-4 whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            {item.status === "uncertain" && (
+                              <Button
+                                size="sm"
+                                variant="warning"
+                                onClick={() =>
+                                  setConfirmAction({ item, action: "resend" })
+                                }
+                              >
+                                <Send data-icon="inline-start" />
+                                {t("executions.uncertainResend")}
+                              </Button>
+                            )}
+                            {item.status === "failed" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isRetryingThis}
+                                onClick={() => void handleRetryItem(item.id)}
+                              >
+                                {isRetryingThis ? (
+                                  <Spinner data-icon="inline-start" />
+                                ) : (
+                                  <RotateCcw data-icon="inline-start" />
                                 )}
-                                {item.status === "failed" && (
+                                {t("executions.retryItem")}
+                              </Button>
+                            )}
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={t("executions.viewSnapshots")}
+                                    onClick={() => {
+                                      setReturnToRun(null);
+                                      setSnapshotItem(item);
+                                    }}
+                                  />
+                                }
+                              >
+                                <Eye />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {t("executions.viewSnapshots")}
+                              </TooltipContent>
+                            </Tooltip>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={t("common.actions")}
+                                  />
+                                }
+                              >
+                                <MoreHorizontal />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuGroup>
                                   <DropdownMenuItem
-                                    onClick={() =>
-                                      void handleDismissItem(item.id)
-                                    }
+                                    onClick={() => setManualSendIds([item.id])}
                                   >
-                                    <Ban />
-                                    {t("executions.dismiss")}
+                                    <Send />
+                                    {t("executions.manualSend")}
                                   </DropdownMenuItem>
-                                )}
-                              </DropdownMenuGroup>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                                  {(item.status === "uncertain" ||
+                                    item.status === "failed") && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        setConfirmAction({
+                                          item,
+                                          action: "ignore",
+                                        })
+                                      }
+                                    >
+                                      <Ban />
+                                      {t("executions.dismiss")}
+                                    </DropdownMenuItem>
+                                  )}
+                                </DropdownMenuGroup>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -712,8 +812,9 @@ export function ExecutionsPage() {
       {/* Run Detail Dialog */}
       <RunDetailDialog
         run={selectedRun}
-        onClose={() => setSelectedRun(null)}
+        onClose={closeRunDetail}
         onInspectItem={(item) => {
+          setReturnToRun(selectedRun);
           setSelectedRun(null);
           setSnapshotItem(item);
         }}
@@ -722,7 +823,19 @@ export function ExecutionsPage() {
       {/* Snapshot Inspector Dialog */}
       <SnapshotDialog
         item={snapshotItem}
-        onClose={() => setSnapshotItem(null)}
+        onBack={
+          returnToRun
+            ? () => {
+                setSnapshotItem(null);
+                setSelectedRun(returnToRun);
+                setReturnToRun(null);
+              }
+            : undefined
+        }
+        onClose={() => {
+          setSnapshotItem(null);
+          setReturnToRun(null);
+        }}
       />
 
       {/* Manual Send Dialog */}
@@ -732,28 +845,28 @@ export function ExecutionsPage() {
         itemIds={manualSendIds ?? []}
       />
 
-      {/* Uncertain confirm */}
+      {/* Unified confirm dialog for resend / ignore (EXE-5 / D-8) */}
       <ConfirmDialog
-        open={Boolean(confirmUncertain)}
-        onOpenChange={(open) => !open && setConfirmUncertain(null)}
-        variant={confirmUncertain?.action === "resend" ? "warning" : "default"}
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => !open && setConfirmAction(null)}
+        variant={confirmAction?.action === "resend" ? "warning" : "default"}
         title={
-          confirmUncertain?.action === "resend"
+          confirmAction?.action === "resend"
             ? t("executions.uncertainResendConfirmTitle")
-            : t("executions.uncertainIgnoreConfirmTitle")
+            : t("executions.ignoreConfirmTitle")
         }
         description={
-          confirmUncertain?.action === "resend"
+          confirmAction?.action === "resend"
             ? t("executions.uncertainResendConfirmDesc")
-            : t("executions.uncertainIgnoreConfirmDesc")
+            : t("executions.ignoreConfirmDesc")
         }
         confirmLabel={
-          confirmUncertain?.action === "resend"
+          confirmAction?.action === "resend"
             ? t("executions.uncertainResend")
-            : t("executions.uncertainIgnore")
+            : t("executions.dismiss")
         }
         loading={resendUncertain.isPending || dismissItem.isPending}
-        onConfirm={handleUncertainConfirm}
+        onConfirm={handleConfirmAction}
       />
     </div>
   );
@@ -769,6 +882,7 @@ function RunDetailDialog({
   onInspectItem: (item: FlowItem) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const locale = getIntlLocale(i18n.language);
   const [pager, setPager] = useState<{
     runId: string | null;
     page: number;
@@ -810,6 +924,9 @@ function RunDetailDialog({
     }
   };
 
+  const imagePlaceholder = t("messages.imagePlaceholder");
+  const untitled = t("messages.untitled");
+
   return (
     <Dialog open={Boolean(run)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl">
@@ -823,16 +940,13 @@ function RunDetailDialog({
               <span>
                 {run.flow_name}
                 <span className="mx-1.5 opacity-40">·</span>
-                {formatDateTime(
-                  run.started_at,
-                  getIntlLocale(i18n.language),
-                )}
+                {formatDateTime(run.started_at, locale)}
                 <span className="mx-1.5 opacity-40">·</span>
                 {t("executions.durationLabel", {
-                  duration: formatDurationMs(run.duration_ms),
+                  duration: formatDurationMs(run.duration_ms, locale),
                 })}
               </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] break-all">
+              <span className="inline-flex items-center gap-1 font-mono text-2xs break-all">
                 <span>{run.id}</span>
                 <Button
                   type="button"
@@ -860,99 +974,112 @@ function RunDetailDialog({
               )}
 
               <div className="flex flex-col gap-2">
-                <h4 className="text-xs font-medium tracking-wide text-muted-foreground">
+                <h4 className="text-xs font-medium text-muted-foreground">
                   {t("executions.nodeTimeline")}
                 </h4>
                 <div className="relative flex flex-col gap-2.5 pl-5 before:absolute before:top-4 before:bottom-4 before:left-[7px] before:w-px before:bg-border">
-                  {(run.node_executions ?? []).map((ne) => (
-                    <div
-                      key={ne.id}
-                      className="shadow-card relative flex flex-col gap-1.5 rounded-lg border border-card-border bg-card p-3"
-                    >
-                      <span
-                        className={cn(
-                          "absolute top-4 -left-[17px] size-2.5 rounded-full ring-4 ring-background",
-                          ne.status === "success"
-                            ? "bg-success"
-                            : ne.status === "failed"
-                              ? "bg-destructive"
-                              : ne.status === "uncertain"
-                                ? "bg-warning"
-                                : ne.status === "running"
-                                  ? "bg-info"
-                                  : "bg-muted-foreground/40",
-                        )}
-                        aria-hidden="true"
-                      />
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                            #{ne.node_index + 1}
-                          </span>
-                          <RoleBadge role={ne.role} />
-                          <span className="font-mono text-xs font-medium">
-                            {ne.instance_label}
-                          </span>
+                  {(run.node_executions ?? []).map((ne) => {
+                    const parsed = parseInstanceLabel(ne.instance_label);
+                    return (
+                      <div
+                        key={ne.id}
+                        className="shadow-card relative flex flex-col gap-1.5 rounded-lg border border-card-border bg-card p-3"
+                      >
+                        <span
+                          className={cn(
+                            "absolute top-4 -left-[17px] size-2.5 rounded-full ring-4 ring-background",
+                            ne.status === "success"
+                              ? "bg-success"
+                              : ne.status === "failed"
+                                ? "bg-destructive"
+                                : ne.status === "uncertain"
+                                  ? "bg-warning"
+                                  : ne.status === "running"
+                                    ? "bg-info"
+                                    : "bg-muted-foreground/40",
+                          )}
+                          aria-hidden="true"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              #{ne.node_index + 1}
+                            </span>
+                            <RoleBadge role={ne.role} />
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <span className="text-xs font-medium" />
+                                }
+                              >
+                                {parsed.display}
+                              </TooltipTrigger>
+                              <TooltipContent>{parsed.fullLabel}</TooltipContent>
+                            </Tooltip>
+                          </div>
+                          <NodeStatusBadge status={ne.status} />
                         </div>
-                        <NodeStatusBadge status={ne.status} />
-                      </div>
-                      <div className="flex flex-wrap gap-3 font-mono text-[11px] text-muted-foreground tabular-nums">
-                        <span>{formatDurationMs(ne.duration_ms)}</span>
-                        <span>
-                          {t("executions.itemsIn", { count: ne.items_in })}
-                        </span>
-                        <span>
-                          {t("executions.itemsOut", { count: ne.items_out })}
-                        </span>
-                        {ne.items_expired > 0 && (
+                        <div className="flex flex-wrap gap-3 text-xs text-muted-foreground tabular-nums">
+                          <span>{formatDurationMs(ne.duration_ms, locale)}</span>
                           <span>
-                            {t("executions.itemsExpired", {
-                              count: ne.items_expired,
-                              days: ne.article_max_days,
-                            })}
+                            {t("executions.itemsIn", { count: ne.items_in })}
                           </span>
+                          <span>
+                            {t("executions.itemsOut", { count: ne.items_out })}
+                          </span>
+                          {ne.items_expired > 0 && (
+                            <span>
+                              {t("executions.itemsExpired", {
+                                count: ne.items_expired,
+                                days: ne.article_max_days,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        {ne.message && (
+                          <p className="text-xs text-muted-foreground">
+                            {ne.message}
+                          </p>
+                        )}
+                        {ne.error_message && (
+                          <p className="rounded-md bg-destructive/8 px-2 py-1 text-xs text-destructive">
+                            {ne.error_message}
+                          </p>
                         )}
                       </div>
-                      {ne.message && (
-                        <p className="text-xs text-muted-foreground">
-                          {ne.message}
-                        </p>
-                      )}
-                      {ne.error_message && (
-                        <p className="rounded-md bg-destructive/8 px-2 py-1 font-mono text-xs text-destructive">
-                          {ne.error_message}
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
               {runItemsTotal > 0 && (
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-medium tracking-wide text-muted-foreground">
+                    <h4 className="text-xs font-medium text-muted-foreground">
                       {t("executions.relatedItems")}
                     </h4>
-                    <Badge variant="muted" className="h-4.5 px-1.5 font-mono text-[10px] tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {runItemsTotal}
-                    </Badge>
+                    </span>
                   </div>
                   <div className="flex flex-col overflow-hidden rounded-lg border border-card-border bg-card">
                     <div className="flex flex-col divide-y divide-border/60">
                       {runItems.map((item) => {
-                        const title =
-                          item.preview_title?.trim() ||
-                          item.preview_excerpt?.trim() ||
-                          t("messages.untitled");
+                        const preview = buildPreviewText(
+                          item.preview_title,
+                          item.preview_excerpt,
+                          { imagePlaceholder, emptyFallback: untitled },
+                        );
+                        const nodeParsed = item.current_node_label
+                          ? parseInstanceLabel(item.current_node_label)
+                          : null;
                         const metaParts = [
-                          item.current_node_label?.trim() || null,
+                          nodeParsed?.display || null,
                           item.deliveries.length > 0
                             ? t("executions.deliveryCount", {
                                 count: item.deliveries.length,
                               })
                             : null,
-                          item.id.slice(0, 8),
                         ].filter(Boolean);
                         return (
                           <div
@@ -960,19 +1087,14 @@ function RunDetailDialog({
                             className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-muted/35"
                           >
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                              <span
-                                className={cn(
-                                  "truncate text-[13px] font-medium",
-                                  !item.preview_title?.trim() &&
-                                    !item.preview_excerpt?.trim() &&
-                                    "text-muted-foreground",
-                                )}
-                              >
-                                {title}
+                              <span className="truncate text-sm font-medium">
+                                {preview.title}
                               </span>
-                              <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
-                                {metaParts.join(" · ")}
-                              </span>
+                              {metaParts.length > 0 && (
+                                <span className="truncate text-xs text-muted-foreground tabular-nums">
+                                  {metaParts.join(" · ")}
+                                </span>
+                              )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
                               <div className="flex flex-col items-end gap-0.5">
@@ -1016,32 +1138,51 @@ function RunDetailDialog({
 
 export function SnapshotDialog({
   item,
+  onBack,
   onClose,
 }: {
   item: FlowItem | null;
+  onBack?: () => void;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = getIntlLocale(i18n.language);
   const [viewMode, setViewMode] = useState<"rendered" | "raw">("rendered");
+
+  const cleanedTitle = item?.preview_title?.trim();
 
   return (
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
+          {onBack && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="-ml-1.5 w-fit text-muted-foreground"
+              onClick={onBack}
+            >
+              <ArrowLeft data-icon="inline-start" />
+              {t("executions.backToRun")}
+            </Button>
+          )}
           <DialogTitle className="flex flex-wrap items-center gap-2">
             <span>{t("executions.snapshotTitle")}</span>
             {item && <ItemStatusBadge status={item.status} />}
             {item && <AutoRetryHint item={item} className="font-normal" />}
           </DialogTitle>
           <DialogDescription>
-            {item?.preview_title} — {t("executions.snapshotDesc")}
+            {cleanedTitle
+              ? `${cleanedTitle} — ${t("executions.snapshotDesc")}`
+              : t("executions.snapshotDesc")}
           </DialogDescription>
         </DialogHeader>
 
         {item && (
           <ScrollArea className="-mx-4 -mb-4 max-h-[70vh] border-t border-border/60 bg-background/40">
             <div className="flex min-w-0 flex-col gap-5 px-5 py-4">
-              {/* Per-pusher deliveries */}
+              {/* Per-Pusher deliveries */}
               <div className="flex flex-col gap-2">
                 <h4 className="text-xs font-medium text-muted-foreground">
                   {t("executions.deliveriesTitle")}
@@ -1052,61 +1193,67 @@ export function SnapshotDialog({
                   </p>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    {item.deliveries.map((del) => (
-                      <div
-                        key={del.id}
-                        className={cn(
-                          "flex flex-col gap-2 rounded-lg border bg-card p-3",
-                          del.status === "dry_run" && "border-info/35 bg-info/6",
-                          del.status === "uncertain" &&
-                            "border-warning/35 bg-warning-subtle/50",
-                        )}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <Badge
-                              variant="outline"
-                              className="font-mono tabular-nums"
-                            >
-                              #{del.node_index + 1}
-                            </Badge>
-                            <span className="truncate font-mono text-xs font-medium">
-                              {del.instance_label}
-                            </span>
-                            <PushDeliveryStatusBadge status={del.status} />
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                            <span>
-                              {t("executions.attemptsLabel", {
-                                count: del.attempts,
-                              })}
-                            </span>
-                            {del.call_id && (
-                              <span>
-                                {t("executions.callIdLabel")}: {del.call_id}
+                    {item.deliveries.map((del) => {
+                      const parsed = parseInstanceLabel(del.instance_label);
+                      return (
+                        <div
+                          key={del.id}
+                          className={cn(
+                            "flex flex-col gap-2 rounded-lg border bg-card p-3",
+                            del.status === "uncertain" &&
+                              "border-warning/35 bg-warning-subtle/50",
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="text-xs text-muted-foreground tabular-nums">
+                                #{del.node_index + 1}
                               </span>
-                            )}
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <span className="truncate text-xs font-medium" />
+                                  }
+                                >
+                                  {parsed.display}
+                                </TooltipTrigger>
+                                <TooltipContent>{parsed.fullLabel}</TooltipContent>
+                              </Tooltip>
+                              <PushDeliveryStatusBadge status={del.status} />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                              <span>
+                                {t("executions.attemptsLabel", {
+                                  count: del.attempts,
+                                })}
+                              </span>
+                              {del.call_id && (
+                                <span className="font-mono text-2xs">
+                                  {t("executions.callIdLabel")}: {del.call_id}
+                                </span>
+                              )}
+                            </div>
                           </div>
+                          {del.last_error && (
+                            <p className="rounded-md bg-destructive/8 px-2 py-1 text-xs text-destructive">
+                              {del.last_error}
+                            </p>
+                          )}
+                          {del.payload && (
+                            <div className="flex flex-col gap-1">
+                              <span className="text-2xs font-medium text-muted-foreground">
+                                {del.status === "dry_run"
+                                  ? t("executions.dryRunPayloadTitle")
+                                  : t("executions.deliveryPayloadTitle")}
+                              </span>
+                              <pre className="max-h-60 overflow-y-auto rounded-md border bg-background p-2.5 font-mono text-2xs break-words whitespace-pre-wrap">
+                                {JSON.stringify(del.payload, null, 2)}
+                              </pre>
+                            </div>
+                          )}
                         </div>
-                        {del.last_error && (
-                          <p className="rounded-md bg-destructive/8 px-2 py-1 font-mono text-xs text-destructive">
-                            {del.last_error}
-                          </p>
-                        )}
-                        {del.payload && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[11px] font-medium text-muted-foreground">
-                              {del.status === "dry_run"
-                                ? t("executions.dryRunPayloadTitle")
-                                : t("executions.deliveryPayloadTitle")}
-                            </span>
-                            <pre className="max-h-60 overflow-y-auto rounded-md border bg-background p-2.5 font-mono text-[11px] break-words whitespace-pre-wrap">
-                              {JSON.stringify(del.payload, null, 2)}
-                            </pre>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1140,71 +1287,64 @@ export function SnapshotDialog({
                 </p>
               ) : (
                 <div className="flex flex-col gap-3">
-                  {(item.snapshots ?? []).map((snap, idx) => (
-                    <div
-                      key={`${snap.instance_id}-${idx}`}
-                      className="flex flex-col gap-2.5 rounded-lg border bg-card p-3.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant="outline"
-                            className="font-mono tabular-nums"
-                          >
-                            #{snap.node_index + 1}
-                          </Badge>
-                          <RoleBadge role={snap.role} />
-                          <span className="font-mono text-xs font-medium">
-                            {snap.instance_label}
-                          </span>
+                  {(item.snapshots ?? []).map((snap, idx) => {
+                    const parsed = parseInstanceLabel(snap.instance_label);
+                    return (
+                      <div
+                        key={`${snap.instance_id}-${idx}`}
+                        className="flex flex-col gap-2.5 rounded-lg border bg-card p-3.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              #{snap.node_index + 1}
+                            </span>
+                            <RoleBadge role={snap.role} />
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <span className="text-xs font-medium" />
+                                }
+                              >
+                                {parsed.display}
+                              </TooltipTrigger>
+                              <TooltipContent>{parsed.fullLabel}</TooltipContent>
+                            </Tooltip>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                            <span>{formatDurationMs(snap.duration_ms, locale)}</span>
+                            <NodeSnapshotStatusBadge status={snap.status} />
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
-                          <span>{formatDurationMs(snap.duration_ms)}</span>
-                          <Badge
-                            variant={
-                              snap.status === "ok"
-                                ? "success"
-                                : snap.status === "dry_run"
-                                  ? "info"
-                                  : snap.status === "dropped"
-                                    ? "muted"
-                                    : snap.status === "uncertain"
-                                      ? "warning"
-                                      : "destructive"
-                            }
-                          >
-                            {snap.status}
-                          </Badge>
-                        </div>
+
+                        {snap.reason && (
+                          <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+                            {t("executions.droppedReason", {
+                              reason: snap.reason,
+                            })}
+                          </p>
+                        )}
+
+                        {snap.error && (
+                          <p className="rounded-md bg-destructive/8 px-2.5 py-1.5 text-xs text-destructive">
+                            {snap.error}
+                          </p>
+                        )}
+
+                        {snap.body && (
+                          <div className="rounded-md border bg-muted/20 p-3">
+                            {viewMode === "raw" ? (
+                              <pre className="font-mono text-xs break-words whitespace-pre-wrap">
+                                {snap.body}
+                              </pre>
+                            ) : (
+                              <MarkdownView content={snap.body} />
+                            )}
+                          </div>
+                        )}
                       </div>
-
-                      {snap.reason && (
-                        <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
-                          {t("executions.droppedReason", {
-                            reason: snap.reason,
-                          })}
-                        </p>
-                      )}
-
-                      {snap.error && (
-                        <p className="rounded-md bg-destructive/8 px-2.5 py-1.5 font-mono text-xs text-destructive">
-                          {snap.error}
-                        </p>
-                      )}
-
-                      {snap.body && (
-                        <div className="rounded-md border bg-muted/20 p-3">
-                          {viewMode === "raw" ? (
-                            <pre className="font-mono text-xs break-words whitespace-pre-wrap">
-                              {snap.body}
-                            </pre>
-                          ) : (
-                            <MarkdownView content={snap.body} />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

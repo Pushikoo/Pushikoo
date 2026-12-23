@@ -17,7 +17,9 @@ import {
   PageHeader,
   TableSkeleton,
 } from "@/components/common/StateViews";
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { useClampPage, usePaginationParams } from "@/hooks/usePaginationParams";
+import { useUrlState } from "@/hooks/useUrlState";
 import { ManualSendDialog } from "@/components/common/ManualSendDialog";
 import { MarkdownView } from "@/components/markdown/MarkdownView";
 import { Badge } from "@/components/ui/badge";
@@ -59,20 +61,34 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { buildPreviewText } from "@/lib/markdownText";
+import { formatInstanceLabel, parseInstanceLabel } from "@/lib/pluginName";
 import { formatDateTime, getIntlLocale } from "@/lib/utils";
 
 export function MessagesPage() {
   const { t, i18n } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [getterFilter, setGetterFilter] = useState("all");
+  const locale = getIntlLocale(i18n.language);
+  const [urlSearch, setUrlSearch] = useUrlState("q", "", {
+    resetParams: ["page"],
+  });
+  const [getterFilter, setGetterFilter] = useUrlState("getter", "all", {
+    resetParams: ["page"],
+  });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [viewingMsg, setViewingMsg] = useState<Message | null>(null);
   const [resendIds, setResendIds] = useState<string[] | null>(null);
 
+  const searchState = useDebouncedSearch(urlSearch, 300, (committed) => {
+    if (committed !== urlSearch) {
+      setUrlSearch(committed);
+      setSelectedIds([]);
+    }
+  });
+
   const pagination = usePaginationParams();
   const instancesQuery = useInstancesQuery();
   const messagesQuery = useMessagesQuery({
-    search: search.trim() || undefined,
+    search: searchState.debouncedValue.trim() || undefined,
     getter_instance_id: getterFilter === "all" ? undefined : getterFilter,
     limit: pagination.limit,
     offset: pagination.offset,
@@ -88,8 +104,7 @@ export function MessagesPage() {
   );
 
   const getters = useMemo(
-    () =>
-      (instancesQuery.data ?? []).filter((i) => i.plugin_role === "getter"),
+    () => (instancesQuery.data ?? []).filter((i) => i.plugin_role === "getter"),
     [instancesQuery.data],
   );
 
@@ -98,7 +113,7 @@ export function MessagesPage() {
       { value: "all", label: t("messages.allGetters") },
       ...getters.map((g) => ({
         value: g.id,
-        label: `${g.plugin_name} / ${g.identifier}`,
+        label: formatInstanceLabel(g.plugin_name, g.identifier),
       })),
     ],
     [getters, t],
@@ -114,16 +129,19 @@ export function MessagesPage() {
   const someCurrentPageSelected =
     currentPageSelectedCount > 0 && !allCurrentPageSelected;
 
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    setSelectedIds([]);
-    pagination.resetPage();
-  };
+  const hasActiveFilter =
+    Boolean(searchState.debouncedValue.trim()) || getterFilter !== "all";
 
   const handleGetterChange = (value: string) => {
     setGetterFilter(value);
     setSelectedIds([]);
-    pagination.resetPage();
+  };
+
+  const handleClearFilters = () => {
+    searchState.reset("");
+    setUrlSearch("");
+    setGetterFilter("all");
+    setSelectedIds([]);
   };
 
   const toggleSelect = (id: string) => {
@@ -144,6 +162,9 @@ export function MessagesPage() {
       return prev.filter((id) => !pageIdSet.has(id));
     });
   };
+
+  const imagePlaceholder = t("messages.imagePlaceholder");
+  const untitled = t("messages.untitled");
 
   return (
     <div className="flex flex-col gap-4">
@@ -169,44 +190,39 @@ export function MessagesPage() {
         }
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-          <InputGroup className="h-9 rounded-lg bg-card sm:max-w-xs">
-            <InputGroupAddon align="inline-start">
-              <Search />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder={t("messages.searchPlaceholder")}
-            />
-          </InputGroup>
-          <Select
-            items={getterItems}
-            value={getterFilter}
-            onValueChange={(v) => v && handleGetterChange(v)}
-          >
-            <SelectTrigger className="h-9 w-60 rounded-lg bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {getterItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    <span className="truncate font-mono text-xs">
-                      {item.label}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-        {total > 0 && (
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {t("common.totalCount", { count: total })}
-          </span>
-        )}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <InputGroup className="h-9 rounded-md bg-card sm:max-w-xs">
+          <InputGroupAddon align="inline-start">
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            value={searchState.inputValue}
+            onChange={(e) => searchState.handleChange(e.target.value)}
+            onCompositionStart={searchState.handleCompositionStart}
+            onCompositionEnd={(e) =>
+              searchState.handleCompositionEnd(e.currentTarget.value)
+            }
+            placeholder={t("messages.searchPlaceholder")}
+          />
+        </InputGroup>
+        <Select
+          items={getterItems}
+          value={getterFilter}
+          onValueChange={(v) => v && handleGetterChange(v)}
+        >
+          <SelectTrigger className="h-9 w-56 rounded-md bg-card">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {getterItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  <span className="truncate text-xs">{item.label}</span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
       </div>
 
       <Card className="gap-0 py-0">
@@ -221,14 +237,19 @@ export function MessagesPage() {
           <EmptyState
             icon={<MessageSquareText />}
             title={
-              search || getterFilter !== "all"
-                ? t("common.noResults")
-                : t("messages.emptyTitle")
+              hasActiveFilter ? t("common.noResults") : t("messages.emptyTitle")
             }
-            description={
-              search || getterFilter !== "all"
-                ? undefined
-                : t("messages.emptyDesc")
+            description={hasActiveFilter ? undefined : t("messages.emptyDesc")}
+            action={
+              hasActiveFilter ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleClearFilters}
+                >
+                  {t("common.clearFilters")}
+                </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -247,87 +268,109 @@ export function MessagesPage() {
                 <TableHead>{t("messages.colSource")}</TableHead>
                 <TableHead>{t("messages.colAuthor")}</TableHead>
                 <TableHead>{t("messages.colTime")}</TableHead>
-                <TableHead className="pr-4 text-right">
+                <TableHead className="sticky right-0 bg-muted/95 pr-4 text-right">
                   {t("messages.colActions")}
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {messages.map((msg) => (
-                <TableRow key={msg.id}>
-                  <TableCell className="pl-4">
-                    <Checkbox
-                      checked={selectedIds.includes(msg.id)}
-                      onCheckedChange={() => toggleSelect(msg.id)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex max-w-md min-w-48 flex-col gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setViewingMsg(msg)}
-                        className="truncate text-left text-sm font-medium hover:text-primary hover:underline"
-                      >
-                        {msg.title || t("messages.untitled")}
-                      </button>
-                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                        {msg.source_id}
-                        {msg.covers.length > 1
-                          ? ` (+${msg.covers.length - 1})`
-                          : ""}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {msg.getter_instance_label}
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    {msg.author?.name ?? "—"}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {formatDateTime(
-                      msg.ts,
-                      getIntlLocale(i18n.language),
-                    )}
-                  </TableCell>
-                  <TableCell className="pr-4">
-                    <div className="flex items-center justify-end gap-0.5">
+              {messages.map((msg) => {
+                const preview = buildPreviewText(msg.title, msg.body, {
+                  imagePlaceholder,
+                  emptyFallback: untitled,
+                  maxTitleChars: 40,
+                });
+                const sourceParsed = parseInstanceLabel(
+                  msg.getter_instance_label,
+                );
+                return (
+                  <TableRow key={msg.id}>
+                    <TableCell className="pl-4">
+                      <Checkbox
+                        checked={selectedIds.includes(msg.id)}
+                        onCheckedChange={() => toggleSelect(msg.id)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex max-w-md min-w-48 flex-col gap-0.5">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingMsg(msg)}
+                                  className="truncate text-left text-sm font-medium hover:text-primary hover:underline"
+                                />
+                              }
+                            >
+                              {preview.title}
+                            </TooltipTrigger>
+                            <TooltipContent>{msg.source_id}</TooltipContent>
+                          </Tooltip>
+                          {msg.covers.length > 1 && (
+                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                              (+{msg.covers.length - 1})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
                       <Tooltip>
                         <TooltipTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("common.view")}
-                              onClick={() => setViewingMsg(msg)}
-                            />
-                          }
+                          render={<span className="cursor-default" />}
                         >
-                          <Eye />
+                          {sourceParsed.display}
                         </TooltipTrigger>
-                        <TooltipContent>{t("common.view")}</TooltipContent>
+                        <TooltipContent>{sourceParsed.fullLabel}</TooltipContent>
                       </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("messages.manualResend")}
-                              onClick={() => setResendIds([msg.id])}
-                            />
-                          }
-                        >
-                          <Send />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t("messages.manualResend")}
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {msg.author?.name ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground tabular-nums">
+                      {formatDateTime(msg.ts, locale)}
+                    </TableCell>
+                    <TableCell className="sticky right-0 bg-card pr-4">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("common.view")}
+                                onClick={() => setViewingMsg(msg)}
+                              />
+                            }
+                          >
+                            <Eye />
+                          </TooltipTrigger>
+                          <TooltipContent>{t("common.view")}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("messages.manualResend")}
+                                onClick={() => setResendIds([msg.id])}
+                              />
+                            }
+                          >
+                            <Send />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {t("messages.manualResend")}
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
@@ -372,6 +415,9 @@ function MessageDetailDialog({
 }) {
   const { t, i18n } = useTranslation();
   const locale = getIntlLocale(i18n.language);
+  const sourceParsed = message
+    ? parseInstanceLabel(message.getter_instance_label)
+    : null;
 
   return (
     <Dialog open={Boolean(message)} onOpenChange={(open) => !open && onClose()}>
@@ -392,7 +438,9 @@ function MessageDetailDialog({
               )}
               <span>{formatDateTime(message.ts, locale)}</span>
               <span aria-hidden="true">·</span>
-              <span>{message.getter_instance_label}</span>
+              <span title={sourceParsed?.fullLabel}>
+                {sourceParsed?.display}
+              </span>
             </DialogDescription>
           )}
         </DialogHeader>
@@ -494,8 +542,13 @@ function MessageFields({
     ["fieldTs", formatDateTime(message.ts, locale)],
     ["fieldCreated", formatDateTime(message.created_at, locale)],
     ["fieldGetter", message.getter_instance_label],
-    ["fieldSourceId", message.source_id],
-    ["fieldCovers", message.covers.length > 1 && message.covers.join(", ")],
+    ["fieldSourceId", <span className="font-mono text-xs">{message.source_id}</span>],
+    [
+      "fieldCovers",
+      message.covers.length > 1 && (
+        <span className="font-mono text-xs">{message.covers.join(", ")}</span>
+      ),
+    ],
     ["fieldDetails", message.details.join(" · ")],
     [
       "fieldUrls",
@@ -515,7 +568,10 @@ function MessageFields({
         </pre>
       ),
     ],
-    ["fieldMessageId", message.id],
+    [
+      "fieldMessageId",
+      <span className="font-mono text-xs">{message.id}</span>,
+    ],
   ];
 
   return (

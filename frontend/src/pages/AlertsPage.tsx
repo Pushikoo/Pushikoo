@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   Bell,
   CheckCircle2,
+  ChevronRight,
   ExternalLink,
   Info,
   Plus,
@@ -38,15 +39,19 @@ import {
 } from "@/components/common/StateViews";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import {
-  AlertSeverityBadge,
+  AlertSeverityDot,
   AlertStageBadge,
   AlertStatusBadge,
   DeliveryStatusBadge,
 } from "@/components/common/StatusBadges";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -56,7 +61,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -67,7 +71,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useClampPage, usePaginationParams } from "@/hooks/usePaginationParams";
-import { formatDateTime, getIntlLocale } from "@/lib/utils";
+import {
+  formatInstanceLabel,
+  parseInstanceLabel,
+  shortPluginName,
+} from "@/lib/pluginName";
+import { toastError } from "@/lib/toastError";
+import {
+  cn,
+  formatDateTime,
+  formatRelativeTime,
+  getIntlLocale,
+} from "@/lib/utils";
 
 type StatusFilter = "open" | "all" | "resolved";
 type SeverityFilter = "all" | AlertSeverity;
@@ -102,6 +117,7 @@ function formatAlertDuration(
 
 export function AlertsPage() {
   const { t, i18n } = useTranslation();
+  const locale = getIntlLocale(i18n.language);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const statusFilter = parseStatusFilter(searchParams.get("status"));
@@ -144,6 +160,18 @@ export function AlertsPage() {
   );
   const [removingRecipient, setRemovingRecipient] =
     useState<AlertRecipient | null>(null);
+  const [expandedAlertIds, setExpandedAlertIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  const toggleDeliveries = (alertId: string) => {
+    setExpandedAlertIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(alertId)) next.delete(alertId);
+      else next.add(alertId);
+      return next;
+    });
+  };
 
   const availablePushers = useMemo(() => {
     const addedIds = new Set(
@@ -158,7 +186,7 @@ export function AlertsPage() {
     () =>
       availablePushers.map((p) => ({
         value: p.id,
-        label: `${p.plugin_name} / ${p.identifier}`,
+        label: formatInstanceLabel(p.plugin_name, p.identifier),
       })),
     [availablePushers],
   );
@@ -220,8 +248,8 @@ export function AlertsPage() {
     try {
       await retryDelivery.mutateAsync({ alertId, deliveryId });
       toast.add({ title: t("alerts.retrySuccess"), type: "success" });
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+    } catch (err) {
+      toastError(err, "common.actionFailed", t);
     }
   };
 
@@ -231,8 +259,8 @@ export function AlertsPage() {
       await resolveAlert.mutateAsync(resolvingAlert.id);
       toast.add({ title: t("alerts.resolvedSuccess"), type: "success" });
       setResolvingAlert(null);
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+    } catch (err) {
+      toastError(err, "common.actionFailed", t);
     }
   };
 
@@ -248,11 +276,12 @@ export function AlertsPage() {
       setSelectedPusher(null);
       setNewMinSeverity("normal");
       setNewNotifyResolved(true);
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+    } catch (err) {
+      toastError(err, "common.saveFailed", t);
     }
   };
 
+  // ALT-3: No success toast on inline switch/select update; only error toast on failure
   const handleUpdateRecipient = async (
     instanceId: string,
     patch: {
@@ -262,9 +291,8 @@ export function AlertsPage() {
   ) => {
     try {
       await updateRecipient.mutateAsync({ instanceId, patch });
-      toast.add({ title: t("alerts.recipientUpdated"), type: "success" });
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+    } catch (err) {
+      toastError(err, "common.saveFailed", t);
     }
   };
 
@@ -274,8 +302,8 @@ export function AlertsPage() {
       await removeRecipient.mutateAsync(removingRecipient.instance_id);
       toast.add({ title: t("alerts.recipientRemoved"), type: "success" });
       setRemovingRecipient(null);
-    } catch {
-      toast.add({ title: t("common.error"), type: "error" });
+    } catch (err) {
+      toastError(err, "common.deleteFailed", t);
     }
   };
 
@@ -296,7 +324,7 @@ export function AlertsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <ToggleGroup
                 variant="outline"
-                size="sm"
+                size="default"
                 spacing={0}
                 aria-label={t("alerts.filterStatus")}
                 value={[statusFilter]}
@@ -326,7 +354,7 @@ export function AlertsPage() {
                 }
               >
                 <SelectTrigger
-                  className="h-8 w-36 rounded-lg bg-card text-xs"
+                  className="h-9 w-36 rounded-md bg-card"
                   aria-label={t("alerts.filterSeverity")}
                 >
                   <SelectValue />
@@ -346,19 +374,15 @@ export function AlertsPage() {
         </div>
 
         <TabsContent value="alerts">
-          {alertsQuery.isLoading ? (
-            <Card className="gap-0 py-0">
+          <Card className="gap-0 py-0">
+            {alertsQuery.isLoading ? (
               <TableSkeleton rows={4} cols={4} />
-            </Card>
-          ) : alertsQuery.isError ? (
-            <Card className="gap-0 py-0">
+            ) : alertsQuery.isError ? (
               <ErrorState
                 error={alertsQuery.error}
                 onRetry={() => void alertsQuery.refetch()}
               />
-            </Card>
-          ) : alerts.length === 0 ? (
-            <Card className="gap-0 py-0">
+            ) : alerts.length === 0 ? (
               <EmptyState
                 icon={<Bell />}
                 title={
@@ -372,227 +396,259 @@ export function AlertsPage() {
                     : undefined
                 }
               />
-            </Card>
-          ) : (
-            <div className="flex flex-col gap-3.5">
-              {alerts.map((alert) => {
-                const deliveries = alert.deliveries ?? [];
-                const deliveryCount = Math.max(
-                  alert.delivery_count ?? 0,
-                  deliveries.length,
-                );
-                const hiddenDeliveryCount = deliveryCount - deliveries.length;
-                const locale = getIntlLocale(i18n.language);
+            ) : (
+              <>
+                <div className="flex flex-col divide-y divide-border/70">
+                  {alerts.map((alert) => {
+                    const deliveries = alert.deliveries ?? [];
+                    const deliveryCount = Math.max(
+                      alert.delivery_count ?? 0,
+                      deliveries.length,
+                    );
+                    const hiddenDeliveryCount =
+                      deliveryCount - deliveries.length;
+                    const expanded = expandedAlertIds.has(alert.id);
+                    const metaParts: string[] = [
+                      t(`alerts.kind.${alert.kind}`),
+                      t("alerts.duration", {
+                        duration: formatAlertDuration(
+                          alert.created_at,
+                          alert.resolved_at,
+                          t,
+                        ),
+                      }),
+                    ];
+                    if (alert.occurrence_count > 1) {
+                      metaParts.push(
+                        t("alerts.occurrences", {
+                          count: alert.occurrence_count,
+                        }),
+                      );
+                    }
+                    if (alert.plugin_name) {
+                      metaParts.push(shortPluginName(alert.plugin_name));
+                    }
 
-                return (
-                  <Card key={alert.id} className="gap-0 py-0">
-                    <CardContent className="flex flex-col gap-3 p-4">
-                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <AlertSeverityBadge severity={alert.severity} />
-                            <AlertStatusBadge status={alert.status} />
-                            <Badge variant="outline">
-                              {t(`alerts.kind.${alert.kind}`)}
-                            </Badge>
-                            {alert.occurrence_count > 1 && (
-                              <Badge variant="muted" className="tabular-nums">
-                                {t("alerts.occurrences", {
-                                  count: alert.occurrence_count,
-                                })}
-                              </Badge>
-                            )}
-                          </div>
-                          <h3 className="text-[13.5px] font-semibold">
-                            {alert.title}
-                          </h3>
-                          <p className="text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
-                            {alert.message}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground/85 tabular-nums">
-                            <span>
-                              {t("alerts.firstOccurred", {
-                                time: formatDateTime(alert.created_at, locale),
-                              })}
-                            </span>
-                            <span className="opacity-40">·</span>
-                            <span>
-                              {t("alerts.lastOccurred", {
-                                time: formatDateTime(
+                    return (
+                      <div key={alert.id} className="flex flex-col gap-2.5 p-4">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <AlertSeverityDot severity={alert.severity} />
+                              <h3 className="text-sm font-semibold">
+                                {alert.title}
+                              </h3>
+                              <span
+                                className="text-xs text-muted-foreground tabular-nums"
+                                title={formatDateTime(
                                   alert.last_occurred_at,
                                   locale,
-                                ),
-                              })}
-                            </span>
-                            <span className="opacity-40">·</span>
-                            <span>
-                              {t("alerts.duration", {
-                                duration: formatAlertDuration(
-                                  alert.created_at,
-                                  alert.resolved_at,
-                                  t,
-                                ),
-                              })}
-                            </span>
-                            {alert.plugin_name && (
-                              <>
-                                <span className="opacity-40">·</span>
-                                <span>{alert.plugin_name}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex shrink-0 flex-wrap items-center gap-2">
-                          {alert.action_url &&
-                            (isMockMode() ? (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  toast.add({
-                                    title: t("plugins.uiMockHint", {
-                                      url: alert.action_url,
-                                    }),
-                                    type: "info",
-                                  })
-                                }
-                              >
-                                <ExternalLink data-icon="inline-start" />
-                                {t("alerts.actionLink")}
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                nativeButton={false}
-                                render={
-                                  <a
-                                    href={alert.action_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                  />
-                                }
-                              >
-                                <ExternalLink data-icon="inline-start" />
-                                {t("alerts.actionLink")}
-                              </Button>
-                            ))}
-
-                          {alert.status === "open" && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={resolveAlert.isPending}
-                              onClick={() => setResolvingAlert(alert)}
-                            >
-                              <CheckCircle2 data-icon="inline-start" />
-                              {t("alerts.resolveAction")}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-
-                      <Separator className="bg-border/70" />
-
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11.5px] font-medium text-muted-foreground">
-                            {t("alerts.deliveries")}
-                            {deliveryCount > 0 && (
-                              <span className="ml-1.5 font-mono text-[11px] tabular-nums">
-                                ({deliveryCount})
-                              </span>
-                            )}
-                          </span>
-                          {hiddenDeliveryCount > 0 && (
-                            <span className="text-[11px] text-muted-foreground tabular-nums">
-                              {t("alerts.deliveriesTruncated", {
-                                shown: deliveries.length,
-                                total: deliveryCount,
-                                earlier: hiddenDeliveryCount,
-                              })}
-                            </span>
-                          )}
-                        </div>
-                        {deliveries.length === 0 ? (
-                          <p className="text-xs text-muted-foreground">
-                            {t("alerts.noDeliveries")}
-                          </p>
-                        ) : (
-                          <div className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-lg border border-border/70 bg-muted/20">
-                            {deliveries.map((del) => (
-                              <div
-                                key={del.id}
-                                className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                              >
-                                <div className="flex min-w-0 flex-col gap-0.5">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <AlertStageBadge stage={del.stage} />
-                                    <DeliveryStatusBadge status={del.status} />
-                                    <span className="truncate font-mono text-xs font-medium">
-                                      {del.recipient_label}
-                                    </span>
-                                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                                      {t("alerts.attempts", {
-                                        count: del.attempts,
-                                      })}
-                                    </span>
-                                  </div>
-                                  {del.sent_at && (
-                                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                                      {t("alerts.sentAt", {
-                                        time: formatDateTime(
-                                          del.sent_at,
-                                          locale,
-                                        ),
-                                      })}
-                                    </span>
-                                  )}
-                                  {del.status !== "sent" &&
-                                    del.next_retry_at && (
-                                      <span className="text-[11px] text-muted-foreground tabular-nums">
-                                        {t("alerts.nextRetry", {
-                                          time: formatDateTime(
-                                            del.next_retry_at,
-                                            locale,
-                                          ),
-                                        })}
-                                      </span>
-                                    )}
-                                  {del.last_error && (
-                                    <span className="font-mono text-[11px] text-destructive">
-                                      {del.last_error}
-                                    </span>
-                                  )}
-                                </div>
-                                {del.status !== "sent" && (
-                                  <Button
-                                    variant="outline"
-                                    size="xs"
-                                    className="shrink-0"
-                                    disabled={retryDelivery.isPending}
-                                    onClick={() =>
-                                      void handleRetry(alert.id, del.id)
-                                    }
-                                  >
-                                    <RotateCcw data-icon="inline-start" />
-                                    {t("alerts.retryDelivery")}
-                                  </Button>
                                 )}
-                              </div>
-                            ))}
+                              >
+                                {formatRelativeTime(
+                                  alert.last_occurred_at,
+                                  locale,
+                                )}
+                              </span>
+                              {alert.status === "resolved" && (
+                                <AlertStatusBadge status={alert.status} />
+                              )}
+                            </div>
+
+                            <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
+                              {alert.message}
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                              {metaParts.map((part, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-2"
+                                >
+                                  {idx > 0 && (
+                                    <span className="opacity-40">·</span>
+                                  )}
+                                  <span>{part}</span>
+                                </span>
+                              ))}
+                            </div>
                           </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            {alert.action_url &&
+                              (isMockMode() ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    toast.add({
+                                      title: t("plugins.uiMockHint", {
+                                        url: alert.action_url,
+                                      }),
+                                      type: "info",
+                                    })
+                                  }
+                                >
+                                  <ExternalLink data-icon="inline-start" />
+                                  {t("alerts.actionLink")}
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  nativeButton={false}
+                                  render={
+                                    <a
+                                      href={alert.action_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    />
+                                  }
+                                >
+                                  <ExternalLink data-icon="inline-start" />
+                                  {t("alerts.actionLink")}
+                                </Button>
+                              ))}
+
+                            {alert.status === "open" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={resolveAlert.isPending}
+                                onClick={() => setResolvingAlert(alert)}
+                              >
+                                <CheckCircle2 data-icon="inline-start" />
+                                {t("alerts.resolveAction")}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {deliveryCount > 0 && (
+                          <Collapsible
+                            open={expanded}
+                            onOpenChange={() => toggleDeliveries(alert.id)}
+                          >
+                            <CollapsibleTrigger
+                              render={
+                                <button
+                                  type="button"
+                                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                                />
+                              }
+                            >
+                              <ChevronRight
+                                className={cn(
+                                  "size-3.5 transition-transform",
+                                  expanded && "rotate-90",
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span className="tabular-nums">
+                                {t("alerts.notifiedCount", {
+                                  count: deliveryCount,
+                                })}
+                              </span>
+                            </CollapsibleTrigger>
+
+                            <CollapsibleContent className="pt-2">
+                              {hiddenDeliveryCount > 0 && (
+                                <p className="mb-1.5 text-xs text-muted-foreground tabular-nums">
+                                  {t("alerts.deliveriesTruncated", {
+                                    shown: deliveries.length,
+                                    total: deliveryCount,
+                                    earlier: hiddenDeliveryCount,
+                                  })}
+                                </p>
+                              )}
+                              <div className="flex flex-col divide-y divide-border/70 border-l-2 border-border pl-3">
+                                {deliveries.map((del) => {
+                                  const recParsed = parseInstanceLabel(
+                                    del.recipient_label,
+                                  );
+                                  return (
+                                    <div
+                                      key={del.id}
+                                      className="flex flex-col gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+                                    >
+                                      <div className="flex min-w-0 flex-col gap-0.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <AlertStageBadge stage={del.stage} />
+                                          <DeliveryStatusBadge
+                                            status={del.status}
+                                          />
+                                          <Tooltip>
+                                            <TooltipTrigger
+                                              render={
+                                                <span className="truncate text-xs font-medium" />
+                                              }
+                                            >
+                                              {recParsed.display}
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                              {recParsed.fullLabel}
+                                            </TooltipContent>
+                                          </Tooltip>
+                                          <span className="text-xs text-muted-foreground tabular-nums">
+                                            {t("alerts.attempts", {
+                                              count: del.attempts,
+                                            })}
+                                          </span>
+                                        </div>
+                                        {del.sent_at && (
+                                          <span className="text-xs text-muted-foreground tabular-nums">
+                                            {t("alerts.sentAt", {
+                                              time: formatDateTime(
+                                                del.sent_at,
+                                                locale,
+                                              ),
+                                            })}
+                                          </span>
+                                        )}
+                                        {del.status !== "sent" &&
+                                          del.next_retry_at && (
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                              {t("alerts.nextRetry", {
+                                                time: formatDateTime(
+                                                  del.next_retry_at,
+                                                  locale,
+                                                ),
+                                              })}
+                                            </span>
+                                          )}
+                                        {del.last_error && (
+                                          <span className="text-xs text-destructive">
+                                            {del.last_error}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {del.status !== "sent" && (
+                                        <Button
+                                          variant="outline"
+                                          size="xs"
+                                          className="shrink-0"
+                                          disabled={retryDelivery.isPending}
+                                          onClick={() =>
+                                            void handleRetry(alert.id, del.id)
+                                          }
+                                        >
+                                          <RotateCcw data-icon="inline-start" />
+                                          {t("alerts.retryDelivery")}
+                                        </Button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </CollapsibleContent>
+                          </Collapsible>
                         )}
                       </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+                    );
+                  })}
+                </div>
 
-              <Card className="gap-0 overflow-hidden py-0">
                 <PaginationBar
-                  className="border-t-0"
                   page={pagination.page}
                   pageSize={pagination.pageSize}
                   total={alertsTotal}
@@ -600,9 +656,9 @@ export function AlertsPage() {
                   onPageChange={pagination.setPage}
                   onPageSizeChange={pagination.setPageSize}
                 />
-              </Card>
-            </div>
-          )}
+              </>
+            )}
+          </Card>
         </TabsContent>
 
         <TabsContent value="recipients">
@@ -613,40 +669,47 @@ export function AlertsPage() {
             </Alert>
 
             <Card className="gap-0 py-0">
-              <CardContent className="flex flex-col gap-4 p-4">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                  <Select
-                    items={pusherItems}
-                    value={selectedPusher}
-                    onValueChange={(v) => setSelectedPusher(v)}
-                    disabled={availablePushers.length === 0}
-                  >
-                    <SelectTrigger
-                      className="lg:max-w-xs"
-                      aria-label={t("alerts.selectPusherLabel")}
+              <CardContent className="flex flex-col gap-5 p-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_11rem_auto_auto] lg:items-end">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="alert-add-pusher" className="text-xs">
+                      {t("alerts.selectPusherLabel")}
+                    </Label>
+                    <Select
+                      items={pusherItems}
+                      value={selectedPusher}
+                      onValueChange={(v) => setSelectedPusher(v)}
+                      disabled={availablePushers.length === 0}
                     >
-                      <SelectValue
-                        placeholder={
-                          availablePushers.length === 0
-                            ? t("alerts.allPushersAdded")
-                            : t("alerts.selectPusherPlaceholder")
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        {pusherItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            <span className="font-mono text-xs">
-                              {item.label}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+                      <SelectTrigger
+                        id="alert-add-pusher"
+                        className="h-9"
+                        aria-label={t("alerts.selectPusherLabel")}
+                      >
+                        <SelectValue
+                          placeholder={
+                            availablePushers.length === 0
+                              ? t("alerts.allPushersAdded")
+                              : t("alerts.selectPusherPlaceholder")
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {pusherItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              <span className="text-xs">{item.label}</span>
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="alert-add-min-severity" className="text-xs">
+                      {t("alerts.minSeverityLabel")}
+                    </Label>
                     <Select
                       items={minSeverityItems}
                       value={newMinSeverity}
@@ -655,7 +718,8 @@ export function AlertsPage() {
                       }
                     >
                       <SelectTrigger
-                        className="w-36"
+                        id="alert-add-min-severity"
+                        className="h-9"
                         aria-label={t("alerts.minSeverityLabel")}
                       >
                         <SelectValue />
@@ -670,24 +734,24 @@ export function AlertsPage() {
                         </SelectGroup>
                       </SelectContent>
                     </Select>
+                  </div>
 
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        id="new-recipient-notify-resolved"
-                        checked={newNotifyResolved}
-                        onCheckedChange={setNewNotifyResolved}
-                      />
-                      <Label
-                        htmlFor="new-recipient-notify-resolved"
-                        className="cursor-pointer text-xs font-normal whitespace-nowrap"
-                      >
-                        {t("alerts.notifyResolvedLabel")}
-                      </Label>
-                    </div>
+                  <div className="flex h-9 items-center gap-2">
+                    <Switch
+                      id="new-recipient-notify-resolved"
+                      checked={newNotifyResolved}
+                      onCheckedChange={setNewNotifyResolved}
+                    />
+                    <Label
+                      htmlFor="new-recipient-notify-resolved"
+                      className="cursor-pointer text-xs font-normal whitespace-nowrap"
+                    >
+                      {t("alerts.notifyResolvedLabel")}
+                    </Label>
                   </div>
 
                   <Button
-                    size="sm"
+                    size="default"
                     className="w-fit"
                     disabled={!selectedPusher || addRecipient.isPending}
                     onClick={() => void handleAddRecipient()}
@@ -710,22 +774,37 @@ export function AlertsPage() {
                     description={t("alerts.recipientsEmptyDesc")}
                   />
                 ) : (
-                  <div className="flex flex-col divide-y divide-border/70 rounded-lg border border-border/70">
-                    {(recipientsQuery.data ?? []).map((rec) => (
-                      <div
-                        key={rec.instance_id}
-                        className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-sm font-medium">
-                            {rec.identifier}
-                          </span>
-                          <span className="truncate font-mono text-xs text-muted-foreground">
-                            {rec.plugin_name}
-                          </span>
-                        </div>
+                  <div className="overflow-hidden rounded-lg border border-border">
+                    <div className="hidden grid-cols-[minmax(0,1fr)_9.5rem_7rem_2.5rem] items-center gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground sm:grid">
+                      <span>{t("alerts.selectPusherLabel")}</span>
+                      <span>{t("alerts.minSeverityLabel")}</span>
+                      <span className="text-center">
+                        {t("alerts.notifyResolvedLabel")}
+                      </span>
+                      <span />
+                    </div>
+                    <div className="flex flex-col divide-y divide-border/70">
+                      {(recipientsQuery.data ?? []).map((rec) => (
+                        <div
+                          key={rec.instance_id}
+                          className="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_9.5rem_7rem_2.5rem] sm:items-center"
+                        >
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <span className="text-sm font-medium">
+                              {rec.identifier}
+                            </span>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <span className="w-fit max-w-full truncate text-xs text-muted-foreground" />
+                                }
+                              >
+                                {shortPluginName(rec.plugin_name)}
+                              </TooltipTrigger>
+                              <TooltipContent>{rec.plugin_name}</TooltipContent>
+                            </Tooltip>
+                          </div>
 
-                        <div className="flex flex-wrap items-center gap-3">
                           <Select
                             items={minSeverityItems}
                             value={rec.min_severity}
@@ -740,7 +819,7 @@ export function AlertsPage() {
                           >
                             <SelectTrigger
                               size="sm"
-                              className="h-8 w-36 text-xs"
+                              className="h-8 w-full text-xs"
                               aria-label={`${rec.identifier} ${t("alerts.minSeverityLabel")}`}
                             >
                               <SelectValue />
@@ -759,7 +838,7 @@ export function AlertsPage() {
                             </SelectContent>
                           </Select>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 sm:justify-center">
                             <Switch
                               id={`rec-resolved-${rec.instance_id}`}
                               checked={rec.notify_resolved}
@@ -773,30 +852,34 @@ export function AlertsPage() {
                             />
                             <Label
                               htmlFor={`rec-resolved-${rec.instance_id}`}
-                              className="cursor-pointer text-xs font-normal whitespace-nowrap text-muted-foreground"
+                              className="cursor-pointer text-xs font-normal text-muted-foreground sm:hidden"
                             >
                               {t("alerts.notifyResolvedLabel")}
                             </Label>
                           </div>
 
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={t("common.remove")}
-                                  onClick={() => setRemovingRecipient(rec)}
-                                />
-                              }
-                            >
-                              <Trash2 className="text-muted-foreground hover:text-destructive" />
-                            </TooltipTrigger>
-                            <TooltipContent>{t("common.remove")}</TooltipContent>
-                          </Tooltip>
+                          <div className="flex justify-end">
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={t("common.remove")}
+                                    onClick={() => setRemovingRecipient(rec)}
+                                  />
+                                }
+                              >
+                                <Trash2 className="text-muted-foreground hover:text-destructive" />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {t("common.remove")}
+                              </TooltipContent>
+                            </Tooltip>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 )}
               </CardContent>
@@ -805,6 +888,7 @@ export function AlertsPage() {
         </TabsContent>
       </Tabs>
 
+      {/* ALT-1: Resolve uses default (non-destructive) variant */}
       <ConfirmDialog
         open={Boolean(resolvingAlert)}
         onOpenChange={(open) => !open && setResolvingAlert(null)}
@@ -815,12 +899,17 @@ export function AlertsPage() {
         onConfirm={handleResolveConfirm}
       />
 
+      {/* Destructive remove explicitly passes variant="destructive" */}
       <ConfirmDialog
         open={Boolean(removingRecipient)}
         onOpenChange={(open) => !open && setRemovingRecipient(null)}
+        variant="destructive"
         title={t("alerts.removeRecipientTitle", {
           name: removingRecipient
-            ? `${removingRecipient.plugin_name} / ${removingRecipient.identifier}`
+            ? formatInstanceLabel(
+                removingRecipient.plugin_name,
+                removingRecipient.identifier,
+              )
             : "",
         })}
         description={t("alerts.removeRecipientDesc")}

@@ -89,14 +89,17 @@ describe("MessagesPage pagination & cross-page selection", () => {
     );
     expect(screen.getByText("第 21–40 条，共 55 条")).toBeInTheDocument();
 
-    // Changing search resets back to page 1
+    // Changing search resets back to page 1 (after debounce)
     const searchInput = screen.getByPlaceholderText("搜索标题、作者或正文…");
     await user.type(searchInput, "Message 1");
-    await waitFor(() => {
-      expect(listMessages).toHaveBeenLastCalledWith(
-        expect.objectContaining({ search: "Message 1", limit: 20, offset: 0 }),
-      );
-    });
+    await waitFor(
+      () => {
+        expect(listMessages).toHaveBeenLastCalledWith(
+          expect.objectContaining({ search: "Message 1", limit: 20, offset: 0 }),
+        );
+      },
+      { timeout: 1500 },
+    );
     expect(screen.getByTestId("location-search").textContent).not.toContain(
       "page=2",
     );
@@ -174,13 +177,16 @@ describe("MessagesPage pagination & cross-page selection", () => {
     await user.click(screen.getByRole("checkbox", { name: "全选" }));
     expect(screen.getByRole("button", { name: /批量重发 \(20\)/ })).toBeInTheDocument();
 
-    // Search clears all selections
+    // Search clears all selections (after debounce)
     await user.type(screen.getByPlaceholderText("搜索标题、作者或正文…"), "Message 5");
-    await waitFor(() => {
-      expect(
-        screen.queryByRole("button", { name: /批量重发/ }),
-      ).not.toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByRole("button", { name: /批量重发/ }),
+        ).not.toBeInTheDocument();
+      },
+      { timeout: 1500 },
+    );
   });
 });
 

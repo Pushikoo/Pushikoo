@@ -70,16 +70,20 @@ const sampleItem: FlowItem = {
 
 describe("SnapshotDialog deliveries", () => {
   it("renders per-pusher outcomes including dry_run payload", () => {
-    render(<SnapshotDialog item={sampleItem} onClose={() => {}} />);
+    render(
+      <TooltipProvider>
+        <SnapshotDialog item={sampleItem} onClose={() => {}} />
+      </TooltipProvider>,
+    );
 
     expect(screen.getByText("逐 Pusher 投递结果")).toBeInTheDocument();
-    expect(screen.getByText("pushikoo-pusher-onebot / group-a")).toBeInTheDocument();
+    expect(screen.getByText("onebot · group-a")).toBeInTheDocument();
     expect(screen.getByText("已送达")).toBeInTheDocument();
     expect(screen.getByText(/call-1001/)).toBeInTheDocument();
 
-    expect(screen.getByText("pushikoo-pusher-email / ops")).toBeInTheDocument();
-    expect(screen.getByText("空跑（未发送）")).toBeInTheDocument();
-    expect(screen.getByText("模拟将发出的内容与目标（payload）")).toBeInTheDocument();
+    expect(screen.getByText("email · ops")).toBeInTheDocument();
+    expect(screen.getByText("Dry Run")).toBeInTheDocument();
+    expect(screen.getByText("Dry Run 模拟将发出的内容与目标（payload）")).toBeInTheDocument();
     expect(screen.getByText(/simulated-42/)).toBeInTheDocument();
   });
 });
@@ -185,7 +189,7 @@ describe("ExecutionsPage auto-retry hints", () => {
     expect(waitingEl).toBeInTheDocument();
     await user.hover(waitingEl);
     expect(
-      await screen.findByText("插件恢复在线且推送空跑关闭后会自动重试"),
+      await screen.findByText("插件恢复在线且 Dry Run 关闭后会自动重试"),
     ).toBeInTheDocument();
 
     const noRetryRow = screen.getByText("不自动重试条目").closest("tr")!;
@@ -297,5 +301,79 @@ describe("ExecutionsPage node timeline", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("因超过 180 天跳过 2 条")).toBeInTheDocument();
     expect(within(dialog).getAllByText(/跳过 \d+ 条/)).toHaveLength(1);
+  });
+});
+
+describe("ExecutionsPage preview & ignore confirm", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("omits leading dash in SnapshotDialog description when title is empty", () => {
+    const noTitleItem = makeItem({ preview_title: "" });
+    render(
+      <TooltipProvider>
+        <SnapshotDialog item={noTitleItem} onClose={() => {}} />
+      </TooltipProvider>,
+    );
+    expect(
+      screen.getByText("查看消息在每个节点处理后（已规范化为 pushikoo-md-1）的快照。"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^\s*—/)).not.toBeInTheDocument();
+  });
+
+  it("cleans markdown excerpts and confirms before ignoring a failed item", async () => {
+    const user = userEvent.setup();
+    const dismissFlowItem = vi.fn().mockResolvedValue({
+      ...sampleItem,
+      status: "dismissed",
+    });
+    const failedItem = makeItem({
+      id: "item-md-fail",
+      status: "failed",
+      preview_title: "",
+      preview_excerpt: "\\# 公告&#32;详情&#10;![](pushikoo://files/abc)",
+    });
+
+    vi.spyOn(clientModule, "getApiClient").mockReturnValue({
+      listFlows: vi.fn().mockResolvedValue([]),
+      getSummary: vi.fn().mockResolvedValue({
+        items_failed: 1,
+        items_uncertain: 0,
+        alerts_open: 0,
+        alerts_open_critical: 0,
+        alert_deliveries_failed: 0,
+      }),
+      listFlowRuns: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listFlowItems: vi.fn().mockResolvedValue({ items: [failedItem], total: 1 }),
+      dismissFlowItem,
+    } as unknown as clientModule.PushikooApiClient);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TooltipProvider>
+          <Toaster>
+            <MemoryRouter initialEntries={["/executions?tab=items"]}>
+              <ExecutionsPage />
+            </MemoryRouter>
+          </Toaster>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("# 公告 详情 [图片]")).toBeInTheDocument();
+    expect(screen.queryByText(/pushikoo:\/\/files\/abc/)).not.toBeInTheDocument();
+
+    const row = screen.getByText("# 公告 详情 [图片]").closest("tr")!;
+    await user.click(within(row).getByRole("button", { name: "操作" }));
+    await user.click(await screen.findByRole("menuitem", { name: "忽略" }));
+
+    expect(dismissFlowItem).not.toHaveBeenCalled();
+    expect(await screen.findByText("忽略此条目？")).toBeInTheDocument();
+
+    const dialog = screen.getByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "忽略" }));
+    expect(dismissFlowItem).toHaveBeenCalledWith("item-md-fail");
   });
 });

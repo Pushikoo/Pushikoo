@@ -84,6 +84,7 @@ describe("AlertsPage event lifecycle", () => {
   });
 
   it("uses backend severity instead of kind, shows occurrence count > 1, stages, and >20 delivery notice", async () => {
+    const user = userEvent.setup();
     const twentyDeliveries = Array.from({ length: 20 }, (_, i) => ({
       id: `d-${i}`,
       notification_id: `n-${i}`,
@@ -137,13 +138,15 @@ describe("AlertsPage event lifecycle", () => {
 
     expect(await screen.findByText("离线但后端标为提示")).toBeInTheDocument();
     expect(screen.getByText("降级但后端标为严重")).toBeInTheDocument();
-    expect(screen.getByText("提示")).toHaveAttribute("data-variant", "info");
-    expect(screen.getByText("严重")).toHaveAttribute(
-      "data-variant",
-      "destructive",
-    );
+    expect(screen.getByLabelText("提示")).toBeInTheDocument();
+    expect(screen.getByLabelText("严重")).toBeInTheDocument();
     expect(screen.getByText("累计 4 次")).toBeInTheDocument();
     expect(screen.queryByText("累计 1 次")).not.toBeInTheDocument();
+
+    // Deliveries are collapsed by default; expand to inspect stages & truncation notice
+    const toggle = screen.getByRole("button", { name: "已通知 25 人" });
+    await user.click(toggle);
+
     // Notification stage labels
     expect(screen.getByText("首次")).toBeInTheDocument();
     expect(screen.getByText("升级")).toBeInTheDocument();
@@ -173,11 +176,11 @@ describe("AlertsPage event lifecycle", () => {
     renderAlerts();
 
     await screen.findByText("待关闭告警");
-    await user.click(screen.getByRole("button", { name: "关闭告警" }));
+    await user.click(screen.getByRole("button", { name: "标记恢复" }));
     expect(screen.getByText(/再次发生时会重新告警/)).toBeInTheDocument();
 
     // Confirm button inside dialog
-    const confirmButtons = screen.getAllByRole("button", { name: "关闭告警" });
+    const confirmButtons = screen.getAllByRole("button", { name: "标记恢复" });
     await user.click(confirmButtons[confirmButtons.length - 1]!);
 
     await waitFor(() => {
@@ -259,10 +262,10 @@ describe("AlertsPage event lifecycle", () => {
     });
 
     // Add new recipient with critical only & notify_resolved=false
-    await user.click(screen.getByRole("combobox", { name: "选择 Pusher 实例" }));
+    await user.click(screen.getByRole("combobox", { name: "Pusher 实例" }));
     await user.click(
       await screen.findByText(
-        "pushikoo-evative7cloud-aliyunsms-alert / emergency",
+        "evative7cloud-aliyunsms-alert · emergency",
       ),
     );
     await user.click(screen.getByRole("combobox", { name: "最低级别" }));
