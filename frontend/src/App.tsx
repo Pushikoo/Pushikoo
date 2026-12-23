@@ -1,5 +1,14 @@
 import { lazy, Suspense, useEffect } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Navigate,
+  Outlet,
+  Route,
+  RouterProvider,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { ThemeProvider } from "@/lib/theme";
 import { Toaster } from "@/components/ui/toast";
@@ -91,41 +100,53 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export function App() {
-  const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
+function RootLayout() {
+  return (
+    <>
+      <UnauthorizedRedirectBridge />
+      <Suspense fallback={<PageSkeleton />}>
+        <Outlet />
+      </Suspense>
+    </>
+  );
+}
 
+// A data router is required for useBlocker (in-app unsaved-changes prompts).
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<RootLayout />}>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <AuthGuard>
+            <AppLayout />
+          </AuthGuard>
+        }
+      >
+        <Route index element={<OverviewPage />} />
+        <Route path="plugins" element={<PluginsPage />} />
+        <Route path="instances" element={<InstancesPage />} />
+        <Route path="flows" element={<FlowsPage />} />
+        <Route path="crons" element={<CronsPage />} />
+        <Route path="executions" element={<ExecutionsPage />} />
+        <Route path="messages" element={<MessagesPage />} />
+        <Route path="alerts" element={<AlertsPage />} />
+        <Route path="files" element={<FilesPage />} />
+        <Route path="system" element={<SystemPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Route>,
+  ),
+  { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/" },
+);
+
+export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <TooltipProvider>
           <Toaster>
-            <BrowserRouter basename={basename}>
-              <UnauthorizedRedirectBridge />
-              <Suspense fallback={<PageSkeleton />}>
-                <Routes>
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route
-                    element={
-                      <AuthGuard>
-                        <AppLayout />
-                      </AuthGuard>
-                    }
-                  >
-                    <Route index element={<OverviewPage />} />
-                    <Route path="plugins" element={<PluginsPage />} />
-                    <Route path="instances" element={<InstancesPage />} />
-                    <Route path="flows" element={<FlowsPage />} />
-                    <Route path="crons" element={<CronsPage />} />
-                    <Route path="executions" element={<ExecutionsPage />} />
-                    <Route path="messages" element={<MessagesPage />} />
-                    <Route path="alerts" element={<AlertsPage />} />
-                    <Route path="files" element={<FilesPage />} />
-                    <Route path="system" element={<SystemPage />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Route>
-                </Routes>
-              </Suspense>
-            </BrowserRouter>
+            <RouterProvider router={router} />
           </Toaster>
         </TooltipProvider>
       </ThemeProvider>

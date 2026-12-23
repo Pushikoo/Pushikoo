@@ -61,6 +61,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { toastError } from "@/lib/toastError";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { cn, formatBytes } from "@/lib/utils";
 
 const FALLBACK_TIMEZONES = [
@@ -185,16 +186,8 @@ export function SystemPage() {
 
   const { isDirty, errors } = form.formState;
 
-  // Warn on tab close / reload when there are unsaved changes (G-3)
-  useEffect(() => {
-    if (!isDirty) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isDirty]);
+  // Unsaved-changes guard: in-app dialog for navigation, browser prompt for close/reload (G-3)
+  const leaveGuardDialog = useUnsavedChangesGuard(isDirty);
 
   const handleInvalid = (invalidErrors: FieldErrors<FormValues>) => {
     const keys = Object.keys(invalidErrors) as (keyof FormValues)[];
@@ -714,6 +707,7 @@ export function SystemPage() {
           </div>
         </div>
       )}
+      {leaveGuardDialog}
     </form>
   );
 }

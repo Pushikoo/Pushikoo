@@ -38,3 +38,20 @@ if (typeof window !== "undefined" && typeof window.PointerEvent === "undefined")
   // jsdom lacks PointerEvent; Base UI Switch dispatches synthetic pointer clicks
   window.PointerEvent = MouseEvent as unknown as typeof PointerEvent;
 }
+
+if (typeof window !== "undefined" && typeof globalThis.Request === "function") {
+  // Data routers build a Request with jsdom's AbortSignal, which Node's undici
+  // Request rejects. Drop the signal in tests; navigation does not depend on it.
+  const NodeRequest = globalThis.Request;
+  globalThis.Request = class extends NodeRequest {
+    constructor(input: RequestInfo | URL, init?: RequestInit) {
+      if (init?.signal) {
+        const { signal: _signal, ...rest } = init;
+        void _signal;
+        super(input, rest);
+      } else {
+        super(input, init);
+      }
+    }
+  } as typeof Request;
+}
