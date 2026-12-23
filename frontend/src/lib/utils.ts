@@ -56,6 +56,38 @@ export function getIntlLocale(lang?: string): string {
   return "zh-CN";
 }
 
+/**
+ * UTC offset label such as "UTC+8", "UTC-3:30" or "UTC" for the given instant,
+ * in the given IANA zone or the browser's zone when omitted.
+ */
+export function formatUtcOffset(date: Date, timeZone?: string): string {
+  try {
+    const name = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      timeZoneName: "shortOffset",
+    })
+      .formatToParts(date)
+      .find((part) => part.type === "timeZoneName")?.value;
+    if (name?.startsWith("GMT")) {
+      const offset = name.slice(3);
+      return offset === "+0" || offset === "-0" ? "UTC" : `UTC${offset}`;
+    }
+  } catch {
+    // fall through to the numeric offset below
+  }
+  if (timeZone) return timeZone;
+  const minutes = -date.getTimezoneOffset();
+  if (minutes === 0) return "UTC";
+  const sign = minutes > 0 ? "+" : "-";
+  const abs = Math.abs(minutes);
+  const mm = abs % 60;
+  return `UTC${sign}${Math.floor(abs / 60)}${mm ? `:${String(mm).padStart(2, "0")}` : ""}`;
+}
+
+/**
+ * Absolute date and time, always followed by its UTC offset so the zone is explicit.
+ * Without `timeZone` the browser's zone is used.
+ */
 export function formatDateTime(
   iso: string | null | undefined,
   locale = "zh-CN",
@@ -64,8 +96,9 @@ export function formatDateTime(
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
+  let text: string;
   try {
-    return new Intl.DateTimeFormat(locale, {
+    text = new Intl.DateTimeFormat(locale, {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -76,8 +109,9 @@ export function formatDateTime(
       timeZone,
     }).format(date);
   } catch {
-    return date.toLocaleString(locale);
+    text = date.toLocaleString(locale);
   }
+  return `${text} ${formatUtcOffset(date, timeZone)}`;
 }
 
 export function formatRelativeTime(

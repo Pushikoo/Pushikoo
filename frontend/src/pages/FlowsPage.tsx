@@ -41,7 +41,12 @@ import { PipelineEditor } from "@/components/pipeline/PipelineEditor";
 import { validatePipelineOrder } from "@/components/pipeline/pipelineValidation";
 import { formatInstanceLabel } from "@/lib/pluginName";
 import { toastError } from "@/lib/toastError";
-import { cn, formatRelativeTime, getIntlLocale } from "@/lib/utils";
+import {
+  cn,
+  formatDateTime,
+  formatRelativeTime,
+  getIntlLocale,
+} from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -291,7 +296,9 @@ export function FlowsPage() {
                             )}
                             aria-hidden="true"
                           />
-                          <span>
+                          <span
+                            title={formatDateTime(lastRun.started_at, locale)}
+                          >
                             {formatRelativeTime(lastRun.started_at, locale)}
                           </span>
                         </Link>

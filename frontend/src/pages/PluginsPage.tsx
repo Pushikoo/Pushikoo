@@ -75,7 +75,12 @@ import {
 } from "@/components/ui/tooltip";
 import { shortPluginName } from "@/lib/pluginName";
 import { toastError } from "@/lib/toastError";
-import { cn, formatRelativeTime, getIntlLocale } from "@/lib/utils";
+import {
+  cn,
+  formatDateTime,
+  formatRelativeTime,
+  getIntlLocale,
+} from "@/lib/utils";
 
 function hasPluginConfigFields(plugin: PluginInfo): boolean {
   const props = plugin.config_schema?.properties;
@@ -366,7 +371,17 @@ export function PluginsPage() {
                           )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">
+                    <TableCell
+                      className="text-xs text-muted-foreground tabular-nums"
+                      title={
+                        plugin.last_heartbeat_at
+                          ? formatDateTime(
+                              plugin.last_heartbeat_at,
+                              getIntlLocale(i18n.language),
+                            )
+                          : undefined
+                      }
+                    >
                       {formatRelativeTime(
                         plugin.last_heartbeat_at,
                         getIntlLocale(i18n.language),
