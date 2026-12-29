@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
-from pushikoo_sdk.markdown import to_text
+from pushikoo_sdk.markdown import parser, to_text
 from sqlalchemy import event as sa_event
 from sqlalchemy import func, select
 
@@ -681,3 +681,11 @@ async def test_recovery_and_reminder_reach_recipients_by_settings(lab, alert_clo
         default: [f"已恢复：{failed}", f"已恢复：{aborted}"],
         sms: [],
     }
+
+
+def test_alert_links_are_clickable():
+    link = alerts._autolink("https://pushikoo.example/flows/1?x=2")
+    assert link == "<https://pushikoo.example/flows/1?x=2>"
+    html = parser().render(f"原因 {link}")
+    assert '<a href="https://pushikoo.example/flows/1?x=2">' in html
+    assert to_text(alerts._autolink("not a <url>")) == "not a <url>"

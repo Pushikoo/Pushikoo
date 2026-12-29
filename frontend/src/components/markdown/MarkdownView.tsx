@@ -21,8 +21,8 @@ function createPushikooMarkdown(
     html: false,
     linkify: false,
     typographer: false,
-    // Pushers send a soft break as a new line, so show it as one here too.
-    breaks: true,
+    // A soft break is a space; only a hard break starts a new line.
+    breaks: false,
   });
 
   md.use(taskLists, { enabled: false, label: false });

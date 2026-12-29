@@ -1,6 +1,7 @@
 """Event-based alert lifecycle, notification batching, and durable delivery."""
 
 import asyncio
+import re
 from datetime import timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -139,6 +140,13 @@ def _reason(message):
     }.get(message, message)
 
 
+def _autolink(url):
+    """A clickable link; bare URLs are text in pushikoo-md-1."""
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*", url):
+        return f"<{url}>"
+    return escape(url)
+
+
 def _line(alert, target, timezone="Asia/Shanghai", resolved=False, show_link=True):
     timestamp = alert.created_at.astimezone(ZoneInfo(timezone)).strftime("%m-%d %H:%M")
     target = escape(target)
@@ -149,7 +157,7 @@ def _line(alert, target, timezone="Asia/Shanghai", resolved=False, show_link=Tru
         seconds = max(0, int((alert.resolved_at - alert.created_at).total_seconds()))
         duration = f"{seconds // 3600} 小时" if seconds >= 3600 else f"{seconds // 60} 分钟"
         suffix = f"，已恢复，持续 {duration}"
-    link = f" <{escape(alert.action_url)}>" if show_link and alert.action_url else ""
+    link = f" {_autolink(alert.action_url)}" if show_link and alert.action_url else ""
     return f"{target}：{timestamp}{count}，原因：{reason}{suffix}{link}"
 
 
@@ -175,7 +183,7 @@ async def _notification_text(db, events, stage, timezone):
         lines.append(SUGGESTIONS[kind])
     elif kind in ("action_required", "fetch_failed", "node_failed"):
         lines.append("已放弃的内容不会自动补发。")
-    return "\n".join(lines)
+    return "\\\n".join(lines)
 
 
 async def _recipients(db, severity, resolved=False):

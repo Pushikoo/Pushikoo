@@ -3,11 +3,12 @@
 from collections import defaultdict
 from datetime import timedelta
 
+from markdown_it.token import Token
 from pushikoo_sdk import markdown as md
-from pushikoo_sdk.markdown import formatting
 from sqlalchemy import delete, select
 
 from .models import File, FileBlob, FileRef, Message
+from .normalization import format_once
 
 IMAGE_RETENTION = timedelta(days=365)
 
@@ -20,7 +21,7 @@ def drop_images(body, expired):
         kept, links = [], []
         for child in children:
             if child.type == "image" and child.attrs["src"] in urls:
-                child = formatting.text("（图片已过期）")
+                child = Token("text", "", 0, content="（图片已过期）")
             elif child.type == "link_open":
                 links.append(child.attrs["href"] in urls)
                 if links[-1]:
@@ -37,7 +38,7 @@ def drop_images(body, expired):
     for token in tokens:
         if token.children:
             token.children = prune(token.children)
-    return md.format_once(formatting.serialize(tokens, env))
+    return format_once(md.serialize(tokens, env))
 
 
 async def expire_images(state, now):

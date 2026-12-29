@@ -191,11 +191,11 @@ describe("MessagesPage pagination & cross-page selection", () => {
 });
 
 describe("Message details", () => {
-  it("keeps line breaks, shows every field and previews images", async () => {
+  it("renders hard breaks only, shows every field and previews images", async () => {
     const user = userEvent.setup();
     const [message] = makeMessages(1);
     Object.assign(message!, {
-      body: "first\nsecond\n\n![cover](https://example.test/a.png)",
+      body: "first\\\nsecond\nthird\n\n![cover](https://example.test/a.png)",
       details: ["Reposted"],
       urls: ["https://example.test/post"],
       covers: ["SRC-1", "SRC-0"],
@@ -209,7 +209,7 @@ describe("Message details", () => {
 
     await user.click(await screen.findByText("Message 1"));
     const paragraph = await screen.findByText(/first/);
-    expect(paragraph.querySelector("br")).not.toBeNull();
+    expect(paragraph.querySelectorAll("br")).toHaveLength(1);
     expect(screen.getByText("Reposted")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "https://example.test/post" }),

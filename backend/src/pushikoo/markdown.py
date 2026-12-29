@@ -1,4 +1,4 @@
-"""The SDK owns parsing, rewriting, escaping and rendering. The host owns network and storage."""
+"""Host normalization (protocol/markdown.md §4): downloads, storage and reference checks."""
 
 import asyncio
 import logging
@@ -11,6 +11,7 @@ from sqlalchemy import select
 from .downloads import DownloadFailure, fetch_image
 from .files import store
 from .models import File, FileBlob
+from .normalization import format_once
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ async def normalize(state, policy, call_id, payload, input_ids, strict):
             results[url] = None
             failures.append(reason)
     body = await asyncio.to_thread(
-        md.format_once,
+        format_once,
         payload["body"],
         allowed=allowed,
         download=results.__getitem__,

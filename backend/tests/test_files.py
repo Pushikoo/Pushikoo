@@ -2,6 +2,7 @@ import asyncio
 import json
 from datetime import timedelta
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -9,10 +10,11 @@ import httpx
 import pytest
 from lab import fetched
 from PIL import Image
+from pushikoo_sdk import markdown as md
 from sqlalchemy import func, select
 from yarl import URL
 
-from pushikoo import downloads, files, markdown
+from pushikoo import downloads, files, markdown, normalization
 from pushikoo.models import File, FileBlob, FileRef, Message, SystemSettings
 from pushikoo.retention import drop_images
 from pushikoo.rpc import now
@@ -368,3 +370,54 @@ async def test_download_failure_names_the_reason(monkeypatch, error, reason):
             "https://example.org/a?token=secret", None, SimpleNamespace(image_timeout=5)
         )
     assert str(caught.value) == reason
+
+
+PROTOCOL_TESTS = Path(__file__).parents[2] / "protocol" / "markdown-tests"
+
+
+def test_normalization_profile():
+    """protocol/markdown-tests/profile.json and idempotence on the spec examples."""
+    suite = json.loads((PROTOCOL_TESTS / "profile.json").read_text(encoding="utf-8"))
+    allowed = set(suite["allowed"])
+    failures = []
+    for case in suite["cases"]:
+        uploaded = set()
+
+        def download(url, uploaded=uploaded):
+            result = suite["downloads"][url]
+            if result:
+                uploaded.add(result)
+            return result
+
+        try:
+            result = normalization.format_once(
+                case["markdown"],
+                download=download,
+                allowed=allowed,
+                strict=case.get("strict", False),
+            )
+        except ValueError:
+            if not case.get("reject"):
+                raise
+            continue
+        refs = md.references(
+            md.parser(inspect=True).parse(result), allowed | uploaded, normalized=True
+        )
+        second = normalization.format_once(result, download=download, allowed=refs)
+        if case.get("reject") or md.parser().render(result) != case["html"] or second != result:
+            failures.append(case["name"])
+    assert not failures
+    examples = json.loads((PROTOCOL_TESTS / "commonmark.json").read_text("utf-8"))
+    examples += json.loads((PROTOCOL_TESTS / "gfm.json").read_text("utf-8"))
+    unstable = []
+    for case in examples:
+        # Syntax only: official examples include relative URLs, not network inputs.
+        normalized = normalization.format_once(case["markdown"])
+        if normalized != normalization.format_once(normalized):
+            unstable.append(case["example"])
+    assert not unstable
+
+
+def test_line_breaks_in_text_become_soft_breaks():
+    assert normalization.format_once("a&#10;b &#13;&#10; c") == "a\nb\nc\n"
+    assert normalization.format_once("a\\\nb\nc") == "a\\\nb\nc\n"
