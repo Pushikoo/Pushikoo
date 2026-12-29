@@ -128,4 +128,4 @@ Pushers are called only with `--allow-push`, because the message is really sent.
 
 The first two test the parser only. They contain raw HTML and relative image addresses that the body format does not accept. They are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), separately from the code.
 
-In `profile.json`, `allowed` lists existing file IDs and `downloads` maps addresses to new file IDs, or to null for a failed download. Each case has `name`, `markdown`, an optional `strict`, and either `html` or `reject: true`. The SDK runs all three files.
+In `profile.json`, `allowed` lists existing file IDs and `downloads` maps addresses to new file IDs, or to null for a failed download. Each case has `name`, `markdown`, an optional `strict`, and either `html` or `reject: true`. The SDK runs the parser cases; the host runs all three files (`backend/tests/test_files.py`).
